@@ -30,6 +30,7 @@ Button {
                 size: 18
             }
             Text {
+                textFormat: Text.PlainText
                 visible: text !== ""
                 anchors.verticalCenter: parent.verticalCenter
                 text: b.text

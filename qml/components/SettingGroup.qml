@@ -21,6 +21,7 @@ Rectangle {
         anchors.bottomMargin: 16
         spacing: 10
         Text {
+            textFormat: Text.PlainText
             text: g.title
             color: core.theme.text
             font.pixelSize: 16

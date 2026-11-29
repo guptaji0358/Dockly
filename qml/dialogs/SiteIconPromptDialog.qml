@@ -27,6 +27,7 @@ AppDialog {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         wrapMode: Text.Wrap
         color: dlg.th.subtext
@@ -57,6 +58,7 @@ AppDialog {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: copied
         visible: false
         text: "Prompt copied. Paste it in ChatGPT."

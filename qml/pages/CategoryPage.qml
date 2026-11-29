@@ -37,6 +37,7 @@ Item {
             Layout.fillWidth: true
             spacing: 8
             Text {
+                textFormat: Text.PlainText
                 text: page.title
                 color: core.theme.text
                 font.pixelSize: 26
@@ -44,6 +45,7 @@ Item {
                 font.family: core.theme.headingFont
             }
             Text {
+                textFormat: Text.PlainText
                 text: itemModel.count + " item(s)"
                 color: core.theme.subtext
                 Layout.alignment: Qt.AlignBottom
@@ -93,6 +95,7 @@ Item {
                     border.width: 1
                     border.color: on ? core.theme.accent : core.theme.border
                     Text {
+                        textFormat: Text.PlainText
                         id: chipText
                         anchors.centerIn: parent
                         text: chip.modelData.tag === "" ? "All" : "#" + chip.modelData.tag

@@ -53,6 +53,7 @@ Glass {
     }
 
     component Label: Text {
+        textFormat: Text.PlainText
         color: panel.accent
         font.pixelSize: 10
         font.letterSpacing: 3
@@ -108,8 +109,9 @@ Glass {
                 anchors.leftMargin: 16
                 anchors.verticalCenter: parent.verticalCenter
                 spacing: 4
-                Label { text: (panel.info.categoryName || "").toUpperCase() }
+                Label { textFormat: Text.PlainText; text: (panel.info.categoryName || "").toUpperCase() }
                 Text {
+                    textFormat: Text.PlainText
                     visible: panel.collection
                     text: panel.info.memberCount + " items"
                     color: panel.th.subtext
@@ -126,7 +128,7 @@ Glass {
             }
         }
 
-        Label { text: "NAME"; Layout.topMargin: 6 }
+        Label { textFormat: Text.PlainText; text: "NAME"; Layout.topMargin: 6 }
         HudField {
             id: nameField
             Layout.fillWidth: true
@@ -135,7 +137,7 @@ Glass {
             onTextEdited: panel.dirty = true
         }
 
-        Label { text: panel.web ? "URL" : "PATH"; visible: !panel.collection; Layout.topMargin: 8 }
+        Label { textFormat: Text.PlainText; text: panel.web ? "URL" : "PATH"; visible: !panel.collection; Layout.topMargin: 8 }
         RowLayout {
             Layout.fillWidth: true
             visible: !panel.collection
@@ -175,6 +177,7 @@ Glass {
             border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.5)
             Rectangle { x: 11; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: parent.tone }
             Text {
+                textFormat: Text.PlainText
                 id: statusText
                 x: 26
                 anchors.verticalCenter: parent.verticalCenter
@@ -214,6 +217,7 @@ Glass {
                     spacing: 10
                     Icon { name: "open"; size: 20; color: "white"; anchors.verticalCenter: parent.verticalCenter }
                     Text {
+                        textFormat: Text.PlainText
                         text: panel.collection ? "LAUNCH ALL" : "OPEN"
                         color: "white"
                         font.pixelSize: 14

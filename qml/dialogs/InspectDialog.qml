@@ -33,8 +33,9 @@ AppDialog {
                     out.push(r)
         const rank = {main: 0, essential: 1, candidate: 2, unknown: 3}
         out.sort((a, b) => (b.mine - a.mine) || (rank[a.classKey] - rank[b.classKey]) || (a.pid - b.pid))
+        const keep = sel ? sel.key : ""
         shown = out
-        sel = out.length ? out[0] : null
+        sel = out.find(r => r.key === keep) || (out.length ? out[0] : null)
     }
     onShowOthersChanged: rebuild()
     function colorFor(k) {
@@ -57,6 +58,7 @@ AppDialog {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         color: dlg.th.subtext
         wrapMode: Text.Wrap
@@ -70,9 +72,10 @@ AppDialog {
         text: "Also list unrelated and unknown processes"
         checked: dlg.showOthers
         onToggled: dlg.showOthers = checked
-        contentItem: Text { text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text; verticalAlignment: Text.AlignVCenter }
+        contentItem: Text { textFormat: Text.PlainText; text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text; verticalAlignment: Text.AlignVCenter }
     }
     Text {
+        textFormat: Text.PlainText
         visible: dlg.result && dlg.shown.length === 0
         text: "No running process was attributed to this program."
         color: dlg.th.text
@@ -93,11 +96,11 @@ AppDialog {
                 anchors.fill: parent
                 anchors.leftMargin: 8; anchors.rightMargin: 8
                 spacing: 10
-                Text { text: modelData.name; color: dlg.th.text; elide: Text.ElideRight; Layout.preferredWidth: 220 }
-                Text { text: "PID " + modelData.pid + " / parent " + modelData.ppid; color: dlg.th.subtext; Layout.preferredWidth: 170 }
-                Text { text: modelData.classLabel; color: dlg.colorFor(modelData.classKey); font.bold: true; Layout.preferredWidth: 130 }
-                Text { text: modelData.roleLabel || "-"; color: dlg.roleColor(modelData.role); Layout.preferredWidth: 150; elide: Text.ElideRight }
-                Text { text: modelData.cardName !== "" ? modelData.cardName : (modelData.ambiguous.length ? "ambiguous" : "-"); color: dlg.th.subtext; elide: Text.ElideRight; Layout.fillWidth: true }
+                Text { textFormat: Text.PlainText; text: modelData.name; color: dlg.th.text; elide: Text.ElideRight; Layout.preferredWidth: 220 }
+                Text { textFormat: Text.PlainText; text: "PID " + modelData.pid + " / parent " + modelData.ppid; color: dlg.th.subtext; Layout.preferredWidth: 170 }
+                Text { textFormat: Text.PlainText; text: modelData.classLabel; color: dlg.colorFor(modelData.classKey); font.bold: true; Layout.preferredWidth: 130 }
+                Text { textFormat: Text.PlainText; text: modelData.roleLabel || "-"; color: dlg.roleColor(modelData.role); Layout.preferredWidth: 150; elide: Text.ElideRight }
+                Text { textFormat: Text.PlainText; text: modelData.cardName !== "" ? modelData.cardName : (modelData.ambiguous.length ? "ambiguous" : "-"); color: dlg.th.subtext; elide: Text.ElideRight; Layout.fillWidth: true }
             }
             MouseArea { anchors.fill: parent; onClicked: dlg.sel = modelData }
         }
@@ -112,37 +115,37 @@ AppDialog {
             id: detail
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
             spacing: 4
-            Text { Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: dlg.th.text; font.bold: true
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: dlg.th.text; font.bold: true
                    text: dlg.sel ? dlg.sel.name + "  -  " + dlg.sel.classLabel : "" }
-            Text { Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: dlg.th.subtext
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.WrapAnywhere; color: dlg.th.subtext
                    text: dlg.sel ? "Path: " + (dlg.sel.exePath || "(not readable)") : "" }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext
                    text: dlg.sel ? "PID " + dlg.sel.pid + ", parent PID " + dlg.sel.ppid
                          + (dlg.sel.parentName ? " (" + dlg.sel.parentName + ")" : "")
                          + (dlg.sel.parentValid ? "" : " - parent not valid (exited or PID reused)")
                          + (dlg.sel.created ? ", started " + dlg.sel.created : "") : "" }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext
                    text: dlg.sel ? "Software card: " + (dlg.sel.cardName || "none") : "" }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text
                    text: dlg.sel && dlg.sel.evidence.length ? "Evidence:\n - " + dlg.sel.evidence.join("\n - ") : "Evidence: none" }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text
                    text: dlg.sel ? "Why: " + dlg.sel.reason : "" }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text; visible: dlg.sel && !!dlg.sel.roleWhy
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text; visible: dlg.sel && !!dlg.sel.roleWhy
                    text: dlg.sel ? "Guard role: " + dlg.sel.roleLabel + ". " + dlg.sel.roleWhy : "" }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext; visible: dlg.sel && !!dlg.sel.proposal
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext; visible: dlg.sel && !!dlg.sel.proposal
                    text: dlg.sel ? "Proposal (a plan only, nothing has been done): " + dlg.sel.proposal : "" }
             Flow {
                 Layout.fillWidth: true; spacing: 12
                 visible: dlg.sel && dlg.sel.canAllow === true
                 CheckBox { text: "Allow stopping when the program is closed"; checked: dlg.sel ? dlg.sel.allowedClosed : false
                            onToggled: { core.guardSetAllowed(dlg.itemId, dlg.sel.exePath, "closed", checked); core.inspectProcesses(dlg.itemId) }
-                           contentItem: Text { text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
+                           contentItem: Text { textFormat: Text.PlainText; text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
                 CheckBox { text: "Lower priority while open"; checked: dlg.sel ? dlg.sel.allowedLower : false
                            onToggled: { core.guardSetAllowed(dlg.itemId, dlg.sel.exePath, "open-lower", checked); core.inspectProcesses(dlg.itemId) }
-                           contentItem: Text { text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
+                           contentItem: Text { textFormat: Text.PlainText; text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
                 CheckBox { text: "Force stop while open (may break the program)"; checked: dlg.sel ? dlg.sel.allowedForce : false
                            onToggled: { core.guardSetAllowed(dlg.itemId, dlg.sel.exePath, "open-force", checked); core.inspectProcesses(dlg.itemId) }
-                           contentItem: Text { text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
+                           contentItem: Text { textFormat: Text.PlainText; text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
             }
         }
     }
@@ -155,36 +158,36 @@ AppDialog {
             id: guardCol
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: 10 }
             spacing: 6
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text; font.bold: true
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text; font.bold: true
                    text: !dlg.info.available ? "Guard data unavailable"
                          : !dlg.info.master ? "Guard is OFF (master switch). Nothing will be stopped or changed."
                          : !dlg.info.cardOn ? "Guard is OFF for this program. Nothing will be stopped or changed."
                          : "Guard is ON for this program. Actions run only when you press a button below, on this inspection." }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.subtext
                    text: "The program is " + (dlg.result && dlg.result.closedApp ? "closed" : "open") + ". "
                          + (dlg.info.allowedClosed || 0) + " executable(s) on the closed-app allow-list. Dockly cannot prevent a program from starting again (polling has gaps; launchers and services may restart it)."
-                         + (dlg.info.pendingSoft > 0 ? " " + dlg.info.pendingSoft + " priority change(s) can be undone." : "") }
+                         + (dlg.info.pendingSoft > 0 ? " " + dlg.info.pendingSoft + " lowered priority(ies) will be restored when Dockly quits." : "") }
             Flow {
                 Layout.fillWidth: true; spacing: 12
                 CheckBox { text: "Open-app management (soft controls on programs you selected)"; checked: !!dlg.info.openEnabled
                            onToggled: { core.guardSetOpenPolicy(dlg.itemId, checked, !!dlg.info.forceAck); dlg.refreshInfo(); core.inspectProcesses(dlg.itemId) }
-                           contentItem: Text { text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
+                           contentItem: Text { textFormat: Text.PlainText; text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
                 CheckBox { text: "I understand force stop can break the program"; checked: !!dlg.info.forceAck
                            onToggled: { core.guardSetOpenPolicy(dlg.itemId, !!dlg.info.openEnabled, checked); dlg.refreshInfo(); core.inspectProcesses(dlg.itemId) }
-                           contentItem: Text { text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
+                           contentItem: Text { textFormat: Text.PlainText; text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
                 CheckBox { text: "Closed app: force stop if it ignores close (separate policy)"; checked: !!dlg.info.allowForce
                            onToggled: { core.guardSetClosedPolicy(dlg.itemId, dlg.info.graceMs, checked); dlg.refreshInfo() }
-                           contentItem: Text { text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
+                           contentItem: Text { textFormat: Text.PlainText; text: parent.text; leftPadding: parent.indicator.width + 8; color: dlg.th.text } }
             }
             RowLayout {
                 spacing: 8
                 AppButton { text: "Run closed-app policy now"; enabled: !!(dlg.result && dlg.result.closedApp); onClicked: { dlg.lastRun = []; dlg.runNote = "Working..."; core.guardRunClosed(dlg.itemId) } }
                 AppButton { text: "Apply open-app controls now"; enabled: !!(dlg.result && !dlg.result.closedApp); onClicked: { dlg.lastRun = []; dlg.runNote = "Working..."; core.guardRunOpen(dlg.itemId) } }
             }
-            Text { Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text; visible: dlg.runNote !== ""; text: dlg.runNote }
+            Text { textFormat: Text.PlainText; Layout.fillWidth: true; wrapMode: Text.Wrap; color: dlg.th.text; visible: dlg.runNote !== ""; text: dlg.runNote }
             Repeater {
                 model: dlg.lastRun
-                Text { required property var modelData; Layout.fillWidth: true; wrapMode: Text.Wrap
+                Text { textFormat: Text.PlainText; required property var modelData; Layout.fillWidth: true; wrapMode: Text.Wrap
                        color: modelData.acted ? "#3fb950" : dlg.th.subtext
                        text: (modelData.acted ? "DONE: " : "NOT DONE: ") + (modelData.process ? modelData.process + " - " : "") + modelData.outcome + ". " + modelData.explanation }
             }

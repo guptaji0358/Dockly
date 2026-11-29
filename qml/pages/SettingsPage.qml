@@ -13,6 +13,7 @@ Item {
         spacing: 8
 
         Text {
+            textFormat: Text.PlainText
             text: "Settings"
             color: page.th.text
             font.pixelSize: 26
@@ -29,7 +30,7 @@ Item {
             Layout.alignment: Qt.AlignTop
             spacing: 4
             Repeater {
-                model: ["General", "Dock", "Appearance", "Items", "Performance", "Data & About"]
+                model: ["General", "Dock", "Appearance", "Items", "Startup", "Lite mode", "Performance", "Memory", "Data & About"]
                 delegate: Rectangle {
                     required property int index
                     required property string modelData
@@ -39,6 +40,7 @@ Item {
                     radius: 8
                     color: current ? page.th.accent : (hover.hovered ? page.th.surface : "transparent")
                     Text {
+                        textFormat: Text.PlainText
                         anchors.verticalCenter: parent.verticalCenter
                         anchors.left: parent.left
                         anchors.leftMargin: 14
@@ -109,6 +111,7 @@ Item {
                                   {text: "Bottom (above the taskbar)", value: "bottom"}]
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: "With two edges, drag the dots to move the dock (into a corner to bend it) and the bars at the free end of a strip to decide how many icons sit on each edge. The bottom edge works only as one half of a two-edge dock."
                         color: page.th.subtext
                         font.pixelSize: 12
@@ -143,6 +146,7 @@ Item {
                     SettingCheck { key: "dockAutoHide"; text: "Auto-hide after launching an app" }
                     SettingCheck { key: "dockHideFullscreen"; text: "Hide in full-screen apps (rest the pointer on the edge to show)" }
                     Text {
+                        textFormat: Text.PlainText
                         text: "Calm apps: maximised programs (editors, creative suites) where the dock stays hidden and needs a longer rest on the edge. Comma-separated program names."
                         color: page.th.subtext
                         font.pixelSize: 12
@@ -164,6 +168,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: "With the dock off, open the full window from the tray icon."
                         color: page.th.subtext
                         font.pixelSize: 12
@@ -181,7 +186,7 @@ Item {
                     }
                     RowLayout {
                         spacing: 16
-                        Text { text: "Colour theme"; color: page.th.text; Layout.preferredWidth: 170 }
+                        Text { textFormat: Text.PlainText; text: "Colour theme"; color: page.th.text; Layout.preferredWidth: 170 }
                         Repeater {
                             model: page.th.palettes()
                             delegate: Item {
@@ -202,6 +207,7 @@ Item {
                                     Behavior on scale { NumberAnimation { duration: 90 } }
                                 }
                                 Text {
+                                    textFormat: Text.PlainText
                                     anchors.top: dot.bottom
                                     anchors.topMargin: 4
                                     anchors.horizontalCenter: parent.horizontalCenter
@@ -232,7 +238,7 @@ Item {
                     }
                     RowLayout {
                         spacing: 16
-                        Text { text: "Accent colour"; color: page.th.text; Layout.preferredWidth: 170 }
+                        Text { textFormat: Text.PlainText; text: "Accent colour"; color: page.th.text; Layout.preferredWidth: 170 }
                         AppButton {
                             Layout.preferredWidth: 240
                             primary: true
@@ -256,7 +262,7 @@ Item {
                     SettingCheck { key: "recentEnabled"; text: "Recent items" }
                     RowLayout {
                         spacing: 16
-                        Text { text: "Max recent items"; color: page.th.text; Layout.preferredWidth: 170 }
+                        Text { textFormat: Text.PlainText; text: "Max recent items"; color: page.th.text; Layout.preferredWidth: 170 }
                         SpinBox {
                             id: maxRecent
                             from: 1
@@ -293,6 +299,7 @@ Item {
                     function reload() { rows = core.startupRows(); ledger = core.startupLedger() }
                     Component.onCompleted: if (core.settings.values.startupManagement) reload()
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#d29922"
                         text: "Off by default and separate from the process guard. When enabled, Dockly can disable a program's per-user startup entry "
                               + "(HKCU Run or your Startup folder) and keeps its original value, encrypted for your Windows account only, so it can be restored. "
@@ -302,14 +309,14 @@ Item {
                     }
                     SettingCheck { key: "startupManagement"; text: "I understand, allow Dockly to manage per-user startup entries" }
                     Connections { target: core.settings; function onValuesChanged() { if (core.settings.values.startupManagement) startupGroup.reload() } }
-                    Text { visible: startupGroup.note !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#58a6ff"; text: startupGroup.note }
+                    Text { textFormat: Text.PlainText; visible: startupGroup.note !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#58a6ff"; text: startupGroup.note }
                     Repeater {
                         model: core.settings.values.startupManagement ? startupGroup.rows : []
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true; spacing: 10
-                            Text { Layout.preferredWidth: 220; elide: Text.ElideRight; color: "#e6e6e6"; text: modelData.name + " (" + modelData.sourceLabel + ")" }
-                            Text { Layout.fillWidth: true; elide: Text.ElideRight; color: "#9aa0a6"
+                            Text { textFormat: Text.PlainText; Layout.preferredWidth: 220; elide: Text.ElideRight; color: "#e6e6e6"; text: modelData.name + " (" + modelData.sourceLabel + ")" }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: "#9aa0a6"
                                    text: modelData.status === "available" ? "Belongs to " + modelData.cardName : modelData.why }
                             Button {
                                 text: "Disable"; enabled: modelData.status === "available"
@@ -317,14 +324,14 @@ Item {
                             }
                         }
                     }
-                    Text { visible: core.settings.values.startupManagement; color: "#9aa0a6"; text: "Disabled by Dockly:" }
+                    Text { textFormat: Text.PlainText; visible: core.settings.values.startupManagement; color: "#9aa0a6"; text: "Disabled by Dockly:" }
                     Repeater {
                         model: core.settings.values.startupManagement ? startupGroup.ledger : []
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true; spacing: 10
-                            Text { Layout.preferredWidth: 220; elide: Text.ElideRight; color: "#e6e6e6"; text: modelData.name + " (" + modelData.card + ")" }
-                            Text { Layout.fillWidth: true; color: "#9aa0a6"; text: modelData.state }
+                            Text { textFormat: Text.PlainText; Layout.preferredWidth: 220; elide: Text.ElideRight; color: "#e6e6e6"; text: modelData.name + " (" + modelData.card + ")" }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; color: "#9aa0a6"; text: modelData.state }
                             Button {
                                 text: "Restore"; visible: modelData.state === "applied"
                                 onClicked: { const r = core.startupRestore(modelData.id); startupGroup.note = (r.conflict ? "CONFLICT: " : "") + r.message; startupGroup.reload() }
@@ -354,7 +361,7 @@ Item {
                             enabled: core.settings.values.liteAuto
                             opacity: enabled ? 1 : 0.5
                             spacing: 12
-                            Text { text: modelData.label; color: page.th.text; Layout.preferredWidth: 110 }
+                            Text { textFormat: Text.PlainText; text: modelData.label; color: page.th.text; Layout.preferredWidth: 110 }
                             Slider {
                                 id: thr
                                 Layout.fillWidth: true
@@ -362,10 +369,11 @@ Item {
                                 value: core.settings.values[modelData.key]
                                 onMoved: core.settings.set(modelData.key, value)
                             }
-                            Text { text: Math.round(thr.value) + "%"; color: page.th.text; Layout.preferredWidth: 40 }
+                            Text { textFormat: Text.PlainText; text: Math.round(thr.value) + "%"; color: page.th.text; Layout.preferredWidth: 40 }
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         readonly property var p: core.perf
                         text: (p.lite ? (p.autoTriggered ? "Lite mode is ON (usage was high)" : "Lite mode is ON") : "Lite mode is off")
                               + (core.settings.values.liteAuto
@@ -377,6 +385,7 @@ Item {
                         Layout.fillWidth: true
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: "Lite mode only lightens Dockly itself. It never closes or slows your other programs."
                         color: page.th.subtext
                         font.pixelSize: 12
@@ -399,6 +408,7 @@ Item {
                                   {text: "Software (no GPU)", value: "software"}]
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: "Graphics backend applies after a restart."
                         color: page.th.subtext
                         font.pixelSize: 12
@@ -423,6 +433,7 @@ Item {
                         Layout.fillWidth: true
                         spacing: 12
                         Text {
+                            textFormat: Text.PlainText
                             id: memText
                             color: page.th.text
                             font.pixelSize: 13
@@ -446,6 +457,7 @@ Item {
                         }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         text: "Icons are kept on disk, so freeing memory does not slow anything down: pages and images reload the moment you use them."
                         color: page.th.subtext
                         font.pixelSize: 12
@@ -473,8 +485,14 @@ Item {
                                 const f = core.pickFiles("Restore data", "JSON (*.json)", false)
                                 if (f.length === 0)
                                     return
-                                page.host.ask("Restore data",
-                                              "This replaces all current items and settings with the backup. Continue?",
+                                const risky = core.restoreWarnings(f[0])
+                                let text = "This replaces all current items and settings with the backup. Continue?"
+                                if (risky.length > 0)
+                                    text = "These programs in the backup start with extra arguments. Restore only a file you trust.\n\n"
+                                           + risky.slice(0, 8).join("\n")
+                                           + (risky.length > 8 ? "\n... and " + (risky.length - 8) + " more" : "")
+                                           + "\n\n" + text
+                                page.host.ask("Restore data", text,
                                               ["Restore", "Cancel"], i => { if (i === 0) core.restoreFrom(f[0]) })
                             }
                         }

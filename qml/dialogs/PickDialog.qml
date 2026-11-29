@@ -49,6 +49,7 @@ AppDialog {
             checked: dlg.picked[modelData.id] === true
             onToggled: dlg.picked[modelData.id] = checked
             contentItem: Text {
+                textFormat: Text.PlainText
                 text: parent.text
                 color: dlg.th.text
                 verticalAlignment: Text.AlignVCenter
@@ -57,6 +58,7 @@ AppDialog {
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: parent.count === 0
             text: "Nothing to add."

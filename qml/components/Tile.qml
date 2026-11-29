@@ -159,6 +159,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: label
         text: root.name
         color: root.th.text

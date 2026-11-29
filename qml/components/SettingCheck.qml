@@ -15,6 +15,7 @@ CheckBox {
 
     spacing: 10
     contentItem: Text {
+        textFormat: Text.PlainText
         text: box.text
         color: box.th.text
         verticalAlignment: Text.AlignVCenter
@@ -30,6 +31,7 @@ CheckBox {
         border.width: 1.5
         border.color: box.checked || box.hovered ? box.th.accent : box.th.subtext
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: box.checked
             text: "✓"
