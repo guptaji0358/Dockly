@@ -1,6 +1,7 @@
 #include "appsettings.h"
 
 #include <QFile>
+#include <QHash>
 #include <QJsonDocument>
 #include <QSaveFile>
 
@@ -66,9 +67,22 @@ QVariantMap AppSettings::defaults()
         {"liteAuto", true},       // switch Lite mode on by itself while CPU, RAM or GPU stays high
         {"liteCpu", 50},          // percent of CPU that counts as "high" for the automatic switch
         {"liteGpu", 60},          // same for the GPU
-        {"liteRam", 60},          // same for memory
+        {"liteRam", 85},          // same for memory
         {"defaultBrowser", ""},  // empty = the system default; otherwise the browser's exe path
     };
+}
+
+// A hand-edited or restored file must not overflow a timer or pick an impossible port.
+static QVariant inRange(const QString &key, const QVariant &value)
+{
+    static const QHash<QString, QPair<int, int>> ranges = {
+        {"maxRecent", {0, 500}},          {"workspaceDelay", {0, 60000}}, {"memoryIdleTrim", {0, 86400}},
+        {"bridgePort", {0, 65535}},       {"dockCollapseDelay", {0, 60000}}, {"dockIdleHide", {0, 86400}},
+        {"dockOpacity", {0, 100}},        {"liteCpu", {1, 100}},          {"liteGpu", {1, 100}},
+        {"liteRam", {1, 100}},
+    };
+    const auto r = ranges.constFind(key);
+    return r == ranges.cend() ? value : QVariant(qBound(r->first, value.toInt(), r->second));
 }
 
 void AppSettings::set(const QString &key, const QVariant &value)
@@ -79,6 +93,7 @@ void AppSettings::set(const QString &key, const QVariant &value)
     QVariant v = value;
     if (!v.convert(defs.value(key).metaType()))
         return;
+    v = inRange(key, v);
     if (m_values.value(key) == v)
         return;
     m_values[key] = v;
@@ -108,7 +123,7 @@ void AppSettings::fromJson(const QJsonObject &o)
             continue;
         QVariant v = o.value(it.key()).toVariant();
         if (v.convert(it.value().metaType()))
-            next[it.key()] = v;
+            next[it.key()] = inRange(it.key(), v);
     }
     m_values = next;
     emit valuesChanged();
@@ -122,8 +137,12 @@ bool AppSettings::load(const QString &path)
     if (!f.open(QIODevice::ReadOnly))
         return false;
     const QJsonDocument doc = QJsonDocument::fromJson(f.readAll());
-    if (!doc.isObject())
+    if (!doc.isObject()) {
+        QFile::remove(path + QStringLiteral(".bad"));
+        QFile::copy(path, path + QStringLiteral(".bad"));
+        qWarning("settings.json could not be read; defaults are used and a copy was kept as settings.json.bad");
         return false;
+    }
     fromJson(doc.object());
     return true;
 }

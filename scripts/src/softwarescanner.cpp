@@ -638,7 +638,17 @@ LinkInfo resolveShortcut(const QString &lnkPath)
 namespace {
 void collectStartMenu(QVector<RawRecord> &out, QVector<Rejection> &rej)
 {
-    for (const QString &root : QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation)) {
+    QStringList roots = QStandardPaths::standardLocations(QStandardPaths::ApplicationsLocation);
+#ifdef Q_OS_WIN
+    PWSTR common = nullptr; // programs installed for all users
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_CommonPrograms, 0, nullptr, &common))) {
+        const QString dir = QDir::fromNativeSeparators(QString::fromWCharArray(common));
+        if (!roots.contains(dir, Qt::CaseInsensitive))
+            roots << dir;
+    }
+    CoTaskMemFree(common);
+#endif
+    for (const QString &root : std::as_const(roots)) {
         QDirIterator it(root, {"*.lnk"}, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
             const QFileInfo link(it.next());
