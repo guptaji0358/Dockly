@@ -72,3 +72,12 @@ Diagnostics: `--screenshot=file` (also skips the single-instance probe and the d
 Program cards are identified by `Item::normalizedLaunch(target, args)`: same exe with different
 arguments is a different card. Other items dedupe by normalised target per category
 (`Database::findByNorm`). Packaged (Store) apps use target `shell:AppsFolder\<AUMID>`.
+
+## Changes of 2026-11-28
+
+- `library.db`: new column `items.own`; `PRAGMA user_version` 1 keeps path case in link keys.
+- Backups carry `icons` (base64 custom pictures). Restore keeps startup, browser, bridge and guard
+  settings and writes `backups/before-restore-*.json` first.
+- Numeric settings are clamped; default `liteRam` is 85.
+- `<data>/dockly.lock` enforces one instance; the icon cache sits in the data folder when
+  `LH_DATA_DIR` is set.

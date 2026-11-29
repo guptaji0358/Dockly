@@ -14,6 +14,8 @@
 #include "theme.h"
 
 #include <QCache>
+#include <array>
+#include <atomic>
 #include <QFileIconProvider>
 #include <QFutureWatcher>
 #include <memory>
@@ -176,6 +178,8 @@ public:
     Q_INVOKABLE QString checkForUpdates() const;
     Q_INVOKABLE QString aboutText() const;
     Q_INVOKABLE QString dataFolder() const { return m_dataDir; }
+    Q_INVOKABLE QStringList restoreWarnings(const QString &path) const;
+    bool databaseOk() const { return m_db.isOpen(); }
 
     // --- native dialogs (used by QML)
     Q_INVOKABLE QString fileFilter(int category) const;
@@ -184,6 +188,9 @@ public:
     Q_INVOKABLE QString pickColor(const QString &initial);
 
     static LH::Status computeStatus(const Item &it);
+    QString createSiteGroup(const QString &name);       // a collection Dockly manages for a site
+    static LH::Status quickStatus(const Item &it);      // never waits on a network share
+    static bool isNetworkTarget(const QString &target); // UNC path or mapped network drive
 
 public slots:
     void saveNow();
@@ -268,6 +275,9 @@ private:
     QFutureWatcher<QHash<QString, int>> m_checkWatcher;
     QFutureWatcher<ProcInspect::Inspection> m_inspectWatcher;
     QString m_inspectId;
+    QString m_inspectNext;   // requested while an inspection was still running
+    QHash<QString, QString> m_checkedTargets; // id -> target the running status check looked at
+    bool m_checkAgain = false;
     ProcInspect::Inspection m_lastInsp;      // most recent inspection, kept in memory only
     QString m_lastInspId;
     qint64 m_lastInspMs = 0;
@@ -282,4 +292,13 @@ private:
     QHash<QString, Guard::ClosedPolicy> buildClosedPolicies() const;
     QVariantList annotateRows(const QString &cardId, const QVariantList &rows);
     void finishGuardRun(const QVector<Guard::ActionRecord> &r);
+    void removeOwnIcon(const QString &path) const;
+    QString newCollection(const QString &name, bool own);
+    QJsonObject iconsOf(const QJsonObject &data) const;
+    void unpackIcons(const QJsonObject &icons, QJsonObject *data) const;
+    static void capReply(class QNetworkReply *reply);
+    void shutdownGuard();
+    QVector<std::array<QString, 3>> softwareCardsRaw() const;
+    std::atomic_bool m_guardCancel{false};
+    bool m_guardPending = false; // a run was started and its records are not stored yet
 };
