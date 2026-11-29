@@ -112,46 +112,46 @@
                 <div class="view is-active" data-view="home">
                   <div class="section-label">Favorites</div>
                   <div class="card-grid-demo">
-                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" style="background:linear-gradient(135deg,#1fa2ff,#0a6cff);">VS</div><h4>VS Code</h4><p>Software</p><span class="run-dot"></span></article>
-                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" style="background:linear-gradient(135deg,#14b88a,#0d8f6a);">GH</div><h4>GitHub</h4><p>Web shortcut</p></article>
-                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" style="background:linear-gradient(135deg,#ff5d8f,#d94672);">FG</div><h4>Figma</h4><p>Web shortcut</p></article>
-                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" style="background:linear-gradient(135deg,#a855f7,#7c3aed);">SP</div><h4>Spotify</h4><p>Entertainment</p></article>
+                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" data-cat="software"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#software"/></svg></div><h4>VS Code</h4><p>Software</p><span class="run-dot"></span></article>
+                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></div><h4>GitHub</h4><p>Web shortcut</p></article>
+                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></div><h4>Figma</h4><p>Web shortcut</p></article>
+                    <article class="app-card"><span class="fav">★</span><div class="app-card-icon" data-cat="audio"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#audio"/></svg></div><h4>Spotify</h4><p>Entertainment</p></article>
                   </div>
                   <div class="section-label muted-label" style="margin-top:22px;">Recent</div>
                   <div class="recent-strip">
-                    <div class="recent-item"><i style="background:#1fa2ff;">DC</i><span>Docs folder</span></div>
-                    <div class="recent-item"><i style="background:#f5b301;color:#1a1400;">NT</i><span>Notes.md</span></div>
-                    <div class="recent-item"><i style="background:#14b88a;">CL</i><span>Claude</span></div>
-                    <div class="recent-item"><i style="background:#ff5d8f;">YT</i><span>YouTube</span></div>
+                    <div class="recent-item"><i data-cat="folder"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#folder"/></svg></i><span>Docs folder</span></div>
+                    <div class="recent-item"><i data-cat="markdown"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#markdown"/></svg></i><span>Notes.md</span></div>
+                    <div class="recent-item"><i data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></i><span>Claude</span></div>
+                    <div class="recent-item"><i data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></i><span>YouTube</span></div>
                   </div>
                 </div>
 
                 <div class="view" data-view="software">
                   <div class="section-label muted-label">Software hub</div>
                   <div class="list-demo">
-                    <div class="list-row"><div class="li" style="background:#1fa2ff;">VS</div><div><strong>Visual Studio Code</strong><small>C:\Users\...\Code.exe</small></div><span class="meta">Software</span></div>
-                    <div class="list-row"><div class="li" style="background:#7c3aed;">TM</div><div><strong>Terminal</strong><small>Windows Terminal</small></div><span class="meta">Software</span></div>
-                    <div class="list-row"><div class="li" style="background:#14b88a;">FX</div><div><strong>Firefox</strong><small>Browser</small></div><span class="meta">Software</span></div>
-                    <div class="list-row"><div class="li" style="background:#f5b301;color:#1a1400;">FL</div><div><strong>File Explorer</strong><small>System</small></div><span class="meta">Software</span></div>
+                    <div class="list-row"><div class="li" data-cat="software"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#software"/></svg></div><div><strong>Visual Studio Code</strong><small>C:\Users\...\Code.exe</small></div><span class="meta">Software</span></div>
+                    <div class="list-row"><div class="li" data-cat="software"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#software"/></svg></div><div><strong>Terminal</strong><small>Windows Terminal</small></div><span class="meta">Software</span></div>
+                    <div class="list-row"><div class="li" data-cat="software"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#software"/></svg></div><div><strong>Firefox</strong><small>Browser</small></div><span class="meta">Software</span></div>
+                    <div class="list-row"><div class="li" data-cat="software"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#software"/></svg></div><div><strong>File Explorer</strong><small>System</small></div><span class="meta">Software</span></div>
                   </div>
                 </div>
 
                 <div class="view" data-view="web">
                   <div class="section-label muted-label">Web shortcuts</div>
                   <div class="card-grid-demo">
-                    <article class="app-card"><div class="app-card-icon" style="background:linear-gradient(135deg,#14b88a,#0d8f6a);">GH</div><h4>GitHub</h4><p>github.com</p></article>
-                    <article class="app-card"><div class="app-card-icon" style="background:linear-gradient(135deg,#ff5d8f,#d94672);">YT</div><h4>YouTube</h4><p>youtube.com</p></article>
-                    <article class="app-card"><div class="app-card-icon" style="background:linear-gradient(135deg,#1fa2ff,#0a6cff);">CL</div><h4>Claude</h4><p>claude.ai</p></article>
-                    <article class="app-card"><div class="app-card-icon" style="background:linear-gradient(135deg,#f5b301,#d97706);">HN</div><h4>Hacker News</h4><p>news.ycombinator.com</p></article>
+                    <article class="app-card"><div class="app-card-icon" data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></div><h4>GitHub</h4><p>github.com</p></article>
+                    <article class="app-card"><div class="app-card-icon" data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></div><h4>YouTube</h4><p>youtube.com</p></article>
+                    <article class="app-card"><div class="app-card-icon" data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></div><h4>Claude</h4><p>claude.ai</p></article>
+                    <article class="app-card"><div class="app-card-icon" data-cat="web"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#web"/></svg></div><h4>Hacker News</h4><p>news.ycombinator.com</p></article>
                   </div>
                 </div>
 
                 <div class="view" data-view="collections">
                   <div class="section-label muted-label">Collections</div>
                   <div class="list-demo">
-                    <div class="list-row"><div class="li" style="background:#ff5d8f;">DW</div><div><strong>Deep Work</strong><small>VS Code, Terminal, Notes, Spotify</small></div><span class="meta">4 items</span></div>
-                    <div class="list-row"><div class="li" style="background:#1fa2ff;">RS</div><div><strong>Research</strong><small>Browser, Claude, GitHub, Docs</small></div><span class="meta">4 items</span></div>
-                    <div class="list-row"><div class="li" style="background:#14b88a;">AM</div><div><strong>Morning</strong><small>Mail, Calendar, News</small></div><span class="meta">3 items</span></div>
+                    <div class="list-row"><div class="li" data-cat="folder"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#folder"/></svg></div><div><strong>Deep Work</strong><small>VS Code, Terminal, Notes, Spotify</small></div><span class="meta">4 items</span></div>
+                    <div class="list-row"><div class="li" data-cat="folder"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#folder"/></svg></div><div><strong>Research</strong><small>Browser, Claude, GitHub, Docs</small></div><span class="meta">4 items</span></div>
+                    <div class="list-row"><div class="li" data-cat="folder"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#folder"/></svg></div><div><strong>Morning</strong><small>Mail, Calendar, News</small></div><span class="meta">3 items</span></div>
                   </div>
                 </div>
               </div>
@@ -185,6 +185,24 @@
               <div class="kv-row"><div><strong>Categories</strong><br><span>Software, docs, media, web, collections</span></div><span class="pill">Color-coded</span></div>
             </div>
           </div>
+        </div>
+      </div>
+      <div class="container">
+        <div class="icon-legend" data-stagger aria-label="Category icon system">
+          <div class="legend-title">One icon per category</div>
+          <ul>
+            <li data-cat="software"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#software"/></svg><span>Software</span></li>
+            <li data-cat="document"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#document"/></svg><span>Documents</span></li>
+            <li data-cat="pdf"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#pdf"/></svg><span>PDF</span></li>
+            <li data-cat="markdown"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#markdown"/></svg><span>Markdown</span></li>
+            <li data-cat="code"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#code"/></svg><span>Code</span></li>
+            <li data-cat="image"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#image"/></svg><span>Images</span></li>
+            <li data-cat="video"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#video"/></svg><span>Videos</span></li>
+            <li data-cat="audio"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#audio"/></svg><span>Audio</span></li>
+            <li data-cat="artifact"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#artifact"/></svg><span>Artifacts</span></li>
+            <li data-cat="folder"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#folder"/></svg><span>Folders</span></li>
+            <li data-cat="other"><svg class="cat-icon" aria-hidden="true"><use href="assets/img/category-icons.svg#other"/></svg><span>Other / unknown</span></li>
+          </ul>
         </div>
       </div>
     </section>
