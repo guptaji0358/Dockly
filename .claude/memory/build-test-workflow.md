@@ -2,8 +2,10 @@
 
 ## Toolchain (from `scripts/build.ps1`)
 
-Qt **6.12.0 MinGW 64** at `C:\Qt\6.12.0\mingw_64`, MinGW 13.1 (`C:\Qt\Tools\mingw1310_64`), Ninja,
-CMake under `C:\Qt\Tools`. Change `$qtRoot` in `build.ps1` if Qt lives elsewhere. Release build in
+Qt **6.12.1 MinGW 64** at `C:\Qt\6.12.1\mingw_64`, MinGW 15.1 (`C:\Qt\Tools\mingw1510_64`), Ninja,
+CMake under `C:\Qt\Tools` (changed 2026-11-28 after Qt 6.12.0 was replaced). `build.ps1` holds the
+paths (`$qtRoot`, `$qt`, `$mingw`), recreates a `build/` made with another toolkit and re-deploys
+when `dist\.qt-deployed` names another Qt. Release build in
 `.\build`. Qt components: Core Gui Widgets Network Concurrent Sql Svg Qml Quick QuickControls2
 ShaderTools GuiPrivate (+ Test for `core_test`).
 
@@ -31,7 +33,7 @@ Rust 1.100, whose own gcc must link it). Without the switch `DOCKLY_NATIVE` is s
 Runs with `LH_DATA_DIR` set (tests included) leave the `HKCU\...\Run\Dockly` autostart entry
 alone since 2026-11-28; builds older than that rewrite it.
 
-`guard_test` (16) and `guard3_test` (23) are separate executables; `core_test` (QtTest, `scripts/main/core_test.cpp`, ~1390 lines, 57 test cases plus `initTestCase`) is built with the
+`guard_test` (16) and `guard3_test` (28) are separate executables; `core_test` (QtTest, `scripts/main/core_test.cpp`, ~1390 lines, 66 results at the 2026-11-28 audit) is built with the
 project and registered via `add_test`. Run `build\core_test.exe` (needs the Qt DLLs on PATH) or
 `ctest` in `build`. Groups: items/dedupe/status/collections, scanner and naming (synthetic and
 real-machine), catalog, backup/restore, drag-drop routing, quick search ranking and `#` filters,
