@@ -222,9 +222,10 @@ Window {
     property bool inCollection: false
     property string collId
 
-    // the five built-in categories, then one entry per site that has links (100 + n = the n-th site)
+    // the built-in categories, then one entry per site that has links (100 + n = the n-th site)
     readonly property var baseCats: [
         {name: "Apps", cat: 0, icon: "software", col: "#4C8DFF"},
+        {name: "Browsers", cat: 5, icon: "browser", col: "#38BDF8"},
         {name: "Documents", cat: 1, icon: "documents", col: "#FFA94D"},
         {name: "Entertainment", cat: 2, icon: "entertainment", col: "#F06595"},
         {name: "Web", cat: 3, icon: "web", col: "#3DDC97"},
