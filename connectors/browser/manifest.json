@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dockly Connector",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "description": "Add the current page, any link or all open tabs to Dockly as web shortcuts.",
   "permissions": ["activeTab", "contextMenus", "storage", "tabs"],
   "host_permissions": ["http://127.0.0.1/*"],

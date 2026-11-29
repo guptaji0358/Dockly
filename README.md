@@ -43,7 +43,7 @@ The **Sites** tab keeps links to the websites you use most (GitHub, ChatGPT, Cla
 | Effects level: Low | flat gradient background, no motion effects |
 | Effects level: Balanced | animated aurora shader at 30 fps, tilt and floating tiles |
 | Effects level: High | aurora at full rate, star field, parallax, glow halos |
-| Graphics backend | OpenGL, Direct3D 11 or Software (no GPU); applies after restart |
+| Graphics backend | OpenGL, Direct3D 11 or Software (no GPU); applies after restart. With Software the never-ending effects (pulse, floating, orbit turn) stay off to save processor time |
 | Pause effects when in background | stops all animated effects while the window is not active |
 
 ## Build
@@ -88,7 +88,7 @@ catalog instead of becoming cards; the old file is renamed `data.json.migrated`)
 
 * Hover a card: **edit**, **favorite** and **delete** (SVG) buttons appear on it.
 * Click a card: the **detail panel** opens (name, path/URL, browse, save, open, favorite,
-  locate again, delete). Double-click / Enter opens the item, `F2` edits, right-click for more.
+  locate again, delete). Double-click opens the item, right-click for more.
 
 ## Look and feel
 

@@ -6,6 +6,9 @@
 #include <QString>
 #include <QVector>
 
+#include <atomic>
+#include <functional>
+
 // Stage 3.2 / 3.4: the executor. It only ever acts on a Decision that the pure engine marked WouldStop
 // (closed-app) or on a process the user explicitly selected (open-app soft control). All OS access goes
 // through ProcessOps, so tests use a fake adapter and never touch a real process.
@@ -34,6 +37,8 @@ public:
     // Soft, reversible control. `prior` receives the previous priority class so it can be put back.
     virtual bool setPriority(quint32 pid, quint64 created, int priorityClass, int *prior, QString *error) = 0;
     virtual void sleepMs(int ms) = 0;
+    // Current priority class, 0 when it cannot be read.
+    virtual int priorityOf(quint32 pid, quint64 created) { Q_UNUSED(pid) Q_UNUSED(created) return 0; }
 };
 
 ProcessOps *systemOps(); // real Windows adapter (process-lifetime singleton)
@@ -68,13 +73,18 @@ struct ActionRecord {
     bool acted = false;       // the process really changed state
     int priorClass = 0;       // SoftApplied: priority class to put back
     QString exePath;          // for soft-control revert identity checks
+    bool stored = false;      // the restore record was already written, before the change
     QString explanation;
 };
 
 // Closed-app enforcement. `closedCards` = cards with no running Main process. Only decisions that are
 // WouldStop AND belong to a closed card are eligible. Re-verifies identity per process right before acting.
+// `stillClosed` (optional) is asked again before each close request and each forced step, because the user may
+// open the program after the inspection; `cancel` (optional) stops the run, e.g. when Dockly quits.
+using StillClosed = std::function<bool(const QString &cardId)>;
 QVector<ActionRecord> enforceClosed(const DryRunReport &rep, const QSet<QString> &closedCards,
-                                    const QHash<QString, ClosedPolicy> &perCard, ProcessOps *ops);
+                                    const QHash<QString, ClosedPolicy> &perCard, ProcessOps *ops,
+                                    const StillClosed &stillClosed = {}, const std::atomic_bool *cancel = nullptr);
 // Cards that have no Main process in this inspection.
 QSet<QString> closedCardsOf(const ProcInspect::Inspection &insp, const QSet<QString> &cardIds);
 
@@ -98,6 +108,9 @@ struct OpenDecision {
 QString roleLabel(Role r);
 QVector<OpenDecision> planOpen(const ProcInspect::Inspection &insp, const QHash<quint32, ProcessFacts> &facts,
                                const Policy &policy, const QHash<QString, OpenPolicy> &perCard, bool runningCardsOnly = true);
-QVector<ActionRecord> applyOpen(const QVector<OpenDecision> &plan, ProcessOps *ops);
+// `store` (optional) is called before a priority is lowered, with the class to put back; if it cannot save
+// that, the process is left alone, so a crash never leaves a lowered priority without a record.
+using StoreRestore = std::function<bool(const ActionRecord &)>;
+QVector<ActionRecord> applyOpen(const QVector<OpenDecision> &plan, ProcessOps *ops, const StoreRestore &store = {});
 
 }

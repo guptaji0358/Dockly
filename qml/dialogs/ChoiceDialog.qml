@@ -19,6 +19,7 @@ AppDialog {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: dlg.text
         color: dlg.th.subtext

@@ -54,6 +54,7 @@ AppDialog {
         ColumnLayout {
             spacing: 0
             Text {
+                textFormat: Text.PlainText
                 text: dlg.heading.toUpperCase()
                 color: dlg.th.text
                 font.pixelSize: 16
@@ -61,6 +62,7 @@ AppDialog {
                 font.letterSpacing: 4
             }
             Text {
+                textFormat: Text.PlainText
                 text: dlg.entries.length + " found" + (dlg.note !== "" ? "  ·  " + dlg.note : "")
                 color: dlg.th.subtext
                 font.pixelSize: 12
@@ -130,6 +132,7 @@ AppDialog {
                 anchors.rightMargin: 14
                 anchors.verticalCenter: parent.verticalCenter
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     text: row.modelData.name
                     color: dlg.th.text
@@ -138,6 +141,7 @@ AppDialog {
                     elide: Text.ElideRight
                 }
                 Text {
+                    textFormat: Text.PlainText
                     width: parent.width
                     text: row.modelData.sub
                     color: dlg.th.subtext
@@ -154,6 +158,7 @@ AppDialog {
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: list.count === 0
             text: "Nothing to show"
@@ -180,6 +185,7 @@ AppDialog {
                 placeholderText: "New category name, e.g. Work repos (leave empty to add them loose)"
             }
             Text {
+                textFormat: Text.PlainText
                 width: parent.width
                 text: "Tip: pick only your unique repos. Forks and old copies make the list long again. "
                     + "Using a name you already made adds these repos to that category."
@@ -197,6 +203,7 @@ AppDialog {
             anchors.rightMargin: 22
             spacing: 12
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: dlg.pickedCount === 0 ? "TAP ROWS TO SELECT" : dlg.pickedCount + " SELECTED"
                 color: dlg.pickedCount === 0 ? dlg.th.subtext : dlg.th.accent

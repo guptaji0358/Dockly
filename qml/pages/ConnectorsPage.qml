@@ -49,8 +49,8 @@ Item {
             x: 84; y: 20
             width: parent.width - 84 - 180
             spacing: 2
-            Text { text: card.title; color: page.th.text; font.pixelSize: 17; font.weight: Font.DemiBold }
-            Text { text: card.blurb; color: page.th.subtext; font.pixelSize: 12; width: parent.width; wrapMode: Text.Wrap }
+            Text { textFormat: Text.PlainText; text: card.title; color: page.th.text; font.pixelSize: 17; font.weight: Font.DemiBold }
+            Text { textFormat: Text.PlainText; text: card.blurb; color: page.th.subtext; font.pixelSize: 12; width: parent.width; wrapMode: Text.Wrap }
         }
         Rectangle {   // status pill
             anchors.right: parent.right
@@ -63,7 +63,7 @@ Item {
             color: Qt.rgba(tone.r, tone.g, tone.b, 0.14)
             border.width: 1; border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.5)
             Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: parent.tone }
-            Text { id: st; x: 24; anchors.verticalCenter: parent.verticalCenter; text: card.stateText
+            Text { textFormat: Text.PlainText; id: st; x: 24; anchors.verticalCenter: parent.verticalCenter; text: card.stateText
                    color: parent.tone; font.pixelSize: 12 }
         }
         ColumnLayout {
@@ -75,6 +75,7 @@ Item {
     }
 
     component Small: Text {
+        textFormat: Text.PlainText
         color: page.th.subtext
         font.pixelSize: 12
         wrapMode: Text.Wrap
@@ -86,6 +87,7 @@ Item {
         spacing: 8
 
         Text {
+            textFormat: Text.PlainText
             text: "Connectors"
             color: page.th.text
             font.pixelSize: 26
@@ -129,11 +131,13 @@ Item {
                                         onClicked: page.cn.bridgeEnabled = !page.cn.bridgeEnabled }
                         }
                         Text {
+                            textFormat: Text.PlainText
                             Layout.fillWidth: true
                             text: page.cn.bridgeEnabled ? "Browser connector is on" : "Turn on to accept shortcuts from the browser extension"
                             color: page.th.text
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: page.cn.bridgeRunning
                             text: page.cn.received + " added this session"
                             color: page.th.accent
@@ -145,7 +149,7 @@ Item {
                         Layout.fillWidth: true
                         visible: page.cn.bridgeRunning
                         spacing: 6
-                        Text { text: "PAIRING CODE"; color: page.th.accent; font.pixelSize: 10; font.letterSpacing: 3; font.weight: Font.DemiBold }
+                        Text { textFormat: Text.PlainText; text: "PAIRING CODE"; color: page.th.accent; font.pixelSize: 10; font.letterSpacing: 3; font.weight: Font.DemiBold }
                         RowLayout {
                             Layout.fillWidth: true
                             spacing: 8
@@ -224,7 +228,7 @@ Item {
                             onClicked: { page.githubError = ""; page.cn.fetchGithub(gh.text) }
                         }
                     }
-                    Text { visible: page.githubError !== ""; text: page.githubError; color: page.th.missing; font.pixelSize: 12 }
+                    Text { textFormat: Text.PlainText; visible: page.githubError !== ""; text: page.githubError; color: page.th.missing; font.pixelSize: 12 }
                 }
 
                 // ---- VS Code -------------------------------------------------------------
@@ -248,7 +252,7 @@ Item {
                                     picker.openWith("VS Code projects", list, "opens in VS Code")
                             }
                         }
-                        Text { visible: page.vscodeNote !== ""; text: page.vscodeNote; color: page.th.subtext; font.pixelSize: 12 }
+                        Text { textFormat: Text.PlainText; visible: page.vscodeNote !== ""; text: page.vscodeNote; color: page.th.subtext; font.pixelSize: 12 }
                     }
                 }
                 Item { Layout.preferredHeight: 8 }

@@ -2,6 +2,7 @@
 
 #include <algorithm>
 
+#include <QRegularExpression>
 #include <QFile>
 #include <QJsonArray>
 #include <QSet>
@@ -51,6 +52,7 @@ bool Database::open(const QString &dir)
     q.exec("ALTER TABLE items ADD COLUMN tags TEXT NOT NULL DEFAULT ''"); // comma-separated, fails harmlessly when it exists
     q.exec("ALTER TABLE items ADD COLUMN args TEXT NOT NULL DEFAULT ''"); // shortcut arguments; fails harmlessly when it exists
     q.exec("ALTER TABLE items ADD COLUMN guard INTEGER NOT NULL DEFAULT 1"); // Background Process Guard switch (1 = on); existing cards get 1; fails harmlessly when it exists
+    q.exec("ALTER TABLE items ADD COLUMN own INTEGER NOT NULL DEFAULT 0"); // collection made by the user; fails harmlessly when it exists
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_cat ON items(category, name COLLATE NOCASE)");
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_norm ON items(category, norm)");
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_fav ON items(favorite)");
@@ -60,6 +62,35 @@ bool Database::open(const QString &dir)
            " pos INTEGER NOT NULL, PRIMARY KEY(collection_id, item_id))");
     q.exec("CREATE TABLE IF NOT EXISTS recents ("
            " item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE, seq INTEGER NOT NULL)");
+    // damaged or not a database: stay closed, so nothing pretends to save into it or back it up
+    if (!q.exec("SELECT id,guard FROM items LIMIT 1")) {
+        qWarning("library.db cannot be used: %s", qPrintable(q.lastError().text()));
+        q.finish();
+        m_open = false;
+        return false;
+    }
+
+    // v1: duplicate keys of links keep the case of their path (older rows were lowercased as a whole)
+    if (q.exec("PRAGMA user_version") && q.next() && q.value(0).toInt() < 1) {
+        QVector<QPair<QString, QString>> keys;
+        q.exec("SELECT id,target,args FROM items WHERE instr(target,'://')>0");
+        while (q.next())
+            keys.append({q.value(0).toString(), Item::normalizedLaunch(q.value(1).toString(), q.value(2).toString())});
+        l.transaction();
+        QSqlQuery up(l);
+        up.prepare("UPDATE items SET norm=? WHERE id=?");
+        bool ok = true;
+        for (const auto &k : keys) {
+            up.addBindValue(k.second);
+            up.addBindValue(k.first);
+            ok = up.exec() && ok;
+        }
+        if (ok && up.exec("PRAGMA user_version=1"))
+            l.commit();
+        else
+            l.rollback();
+    }
+    q.finish();
 
     QSqlQuery cq(c);
     cq.exec("PRAGMA journal_mode=WAL");
@@ -103,6 +134,7 @@ static Item rowToItem(QSqlQuery &q)
     it.tags = Item::parseTags(q.value(8).toString());
     it.args = q.value(9).toString();
     it.guard = q.value(10).toInt() != 0;
+    it.ownList = q.value(11).toInt() != 0;
     return it;
 }
 
@@ -111,7 +143,7 @@ bool Database::getItem(const QString &id, Item &out) const
     if (!m_open)
         return {};
     QSqlQuery q(lib());
-    q.prepare("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard FROM items WHERE id=?");
+    q.prepare("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard,own FROM items WHERE id=?");
     q.addBindValue(id);
     if (!q.exec() || !q.next())
         return false;
@@ -191,7 +223,7 @@ bool Database::insertItem(const Item &it)
     if (!m_open)
         return {};
     QSqlQuery q(lib());
-    q.prepare("INSERT INTO items(id,category,name,target,norm,favorite,last_opened,status,icon,tags,args,guard) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)");
+    q.prepare("INSERT INTO items(id,category,name,target,norm,favorite,last_opened,status,icon,tags,args,guard,own) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
     q.addBindValue(it.id);
     q.addBindValue(int(it.category));
     q.addBindValue(it.name);
@@ -204,6 +236,7 @@ bool Database::insertItem(const Item &it)
     q.addBindValue(it.tags.isEmpty() ? QStringLiteral("") : it.tags.join(QLatin1Char(','))); // never bind NULL
     q.addBindValue(it.args.isNull() ? QStringLiteral("") : it.args);
     q.addBindValue(it.guard ? 1 : 0);
+    q.addBindValue(it.ownList ? 1 : 0);
     return q.exec();
 }
 
@@ -607,7 +640,7 @@ QJsonObject Database::exportAll() const
         return {};
     QJsonArray items;
     QSqlQuery q(lib());
-    q.exec("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard FROM items ORDER BY rowid");
+    q.exec("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard,own FROM items ORDER BY rowid");
     while (q.next()) {
         Item it = rowToItem(q);
         if (it.category == LH::Collection)
@@ -633,19 +666,26 @@ bool Database::importAll(const QJsonObject &data)
     QSqlDatabase db = lib();
     if (!db.transaction())
         return false;
+    // any failure rolls the whole import back: a half-restored library is worse than none
+    auto fail = [&db] { db.rollback(); return false; };
     QSqlQuery q(db);
-    q.exec("DELETE FROM recents");
-    q.exec("DELETE FROM members");
-    q.exec("DELETE FROM items");
+    if (!q.exec("DELETE FROM recents") || !q.exec("DELETE FROM members") || !q.exec("DELETE FROM items"))
+        return fail();
 
     QList<Item> collections;
     QSet<QString> ids;
     for (const QJsonValue &v : data["items"].toArray()) {
         Item it = Item::fromJson(v.toObject());
-        if (it.id.isEmpty() || ids.contains(it.id))
+        // ids end up in file names (custom icons), so they may not carry a path
+        static const QRegularExpression plainId(QStringLiteral("^[A-Za-z0-9_{}-]{1,64}$"));
+        if (!plainId.match(it.id).hasMatch() || ids.contains(it.id))
             continue;
+        // an icon on a network share would be contacted just by showing the card
+        if (it.icon.startsWith(QLatin1String("//")) || it.icon.startsWith(QLatin1String("\\\\")))
+            it.icon.clear();
         ids.insert(it.id);
-        insertItem(it);
+        if (!insertItem(it))
+            return fail();
         if (it.category == LH::Collection)
             collections.append(it);
     }
@@ -658,5 +698,5 @@ bool Database::importAll(const QJsonObject &data)
     for (int i = recent.size() - 1; i >= 0; --i) // oldest first so seq order matches
         if (ids.contains(recent[i].toString()))
             touchRecent(recent[i].toString());
-    return db.commit();
+    return db.commit() || fail();
 }

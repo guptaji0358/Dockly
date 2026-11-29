@@ -182,6 +182,7 @@ Item {
                         anchors.centerIn: parent
                         spacing: 2
                         Text {
+                            textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.count
                             color: core.theme.accent
@@ -189,6 +190,7 @@ Item {
                             font.weight: Font.Light
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.horizontalCenter: parent.horizontalCenter
                             text: root.coreLabel
                             color: core.theme.subtext
@@ -256,6 +258,7 @@ Item {
                     radius: 10
                     tint: zbMouse.containsMouse ? 0.9 : 0.55
                     Text {
+                        textFormat: Text.PlainText
                         anchors.centerIn: parent
                         text: zb.modelData.t
                         color: core.theme.text
@@ -302,6 +305,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         width: parent.width - 48
         visible: root.spatial && root.count === 0 && root.emptyText !== ""

@@ -33,6 +33,7 @@ Popup {
     contentItem: ColumnLayout {
         spacing: 14
         Text {
+            textFormat: Text.PlainText
             visible: d.title !== ""
             text: d.title.toUpperCase()
             Layout.fillWidth: true

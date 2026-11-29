@@ -45,7 +45,7 @@ private:
     bool m_manual = false;
     bool m_autoOn = false;
     bool m_auto = false;
-    int m_cpuAt = 50, m_gpuAt = 60, m_ramAt = 60;
+    int m_cpuAt = 50, m_gpuAt = 60, m_ramAt = 85;
     int m_cpu = 0, m_ram = 0, m_gpu = -1;
     int m_hot = 0, m_cool = 0;   // consecutive seconds above / well below the threshold
 

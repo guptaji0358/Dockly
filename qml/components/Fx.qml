@@ -20,6 +20,10 @@ QtObject {
     // effects run only while the window is in front (when the user wants that)
     readonly property bool live: animated && (windowActive || !s.pauseWhenInactive)
 
+    // never-ending decoration (pulse, floating, orbit turn): without a GPU every frame of it repaints
+    // the window on the processor
+    readonly property bool ambient: live && !softwareRenderer
+
     readonly property bool aurora: !softwareRenderer && level !== "low" && !lite
     readonly property bool auroraLive: aurora && live
     readonly property int auroraInterval: level === "high" ? 16 : 33
@@ -28,6 +32,6 @@ QtObject {
     readonly property bool glow: level !== "low" && !lite
     readonly property bool haloGlow: level === "high" && !lite
     readonly property bool tilt: level !== "low" && animated
-    readonly property bool floating: level !== "low" && animated && s.floatingTiles
-    readonly property bool spin: level === "high" && animated   // orbit rings slowly turn
+    readonly property bool floating: level !== "low" && animated && !softwareRenderer && s.floatingTiles
+    readonly property bool spin: level === "high" && animated && !softwareRenderer   // orbit rings slowly turn
 }

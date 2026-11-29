@@ -56,3 +56,11 @@ Placement values sent to `/add`: `""` follow site rules, `"__none__"` leave loos
 `bridgeOnlyAcceptsPairedHttpLinks`, `bookmarksAreParsedFromChromeFormat`,
 `sitesFileLinksAutomatically`, `importerPickedGroupIsNotOverridden`,
 `sitesCanBeDefinedByTheUser`, `importersAreSafeToCall`.
+
+## Changes of 2026-11-28
+
+- Extension 1.3.0 first calls `GET /hello?nonce=<hex>`; the bridge answers with
+  HMAC-SHA256(token, "nonce:port"). Only then are the token and URLs sent.
+- Bridge limits: 32 clients, 10 s per request, exact loopback Host; `/site` takes name, hosts, groupBy.
+- A collection with `items.own = 1` (made by the user) is never treated as a site group;
+  Sites creates its groups with `AppCore::createSiteGroup`.

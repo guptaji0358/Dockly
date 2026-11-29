@@ -59,6 +59,7 @@ RowLayout {
 
     spacing: 16
     Text {
+        textFormat: Text.PlainText
         text: row.label
         color: row.th.text
         Layout.preferredWidth: 170
@@ -81,6 +82,7 @@ RowLayout {
         }
 
         contentItem: Text {
+            textFormat: Text.PlainText
             text: combo.displayText
             color: row.th.text
             verticalAlignment: Text.AlignVCenter
@@ -92,6 +94,7 @@ RowLayout {
             border.color: combo.activeFocus || combo.hovered ? row.th.accent : row.th.border
         }
         indicator: Text {
+            textFormat: Text.PlainText
             x: combo.width - width - 12
             y: (combo.height - height) / 2
             text: "▾"
@@ -103,6 +106,7 @@ RowLayout {
             required property var modelData
             width: combo.width
             contentItem: Text {
+                textFormat: Text.PlainText
                 text: opt.modelData.text
                 color: opt.highlighted ? "white" : row.th.text
                 verticalAlignment: Text.AlignVCenter

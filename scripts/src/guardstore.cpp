@@ -42,6 +42,11 @@ private:
     }
 };
 QString nowUtc() { return QDateTime::currentDateTimeUtc().toString(Qt::ISODate); }
+// The table's CHECK constraint names the closed-app mode 'closed-stop'; callers say 'closed'.
+QString storedMode(const QString &mode)
+{
+    return mode == QLatin1String("closed") ? QStringLiteral("closed-stop") : mode;
+}
 }
 
 ValueProtector *dpapiProtector()
@@ -214,8 +219,8 @@ QVariantList GuardStore::recentActions(int limit) const
 void GuardStore::setAllowed(const QString &cardId, const QString &exe, const QString &mode, bool on)
 {
     const QString p = normPath(exe);
-    if (on) exec(QStringLiteral("INSERT OR IGNORE INTO card_policy(card_id,exe_path,mode) VALUES(?,?,?)"), {cardId, p, mode});
-    else exec(QStringLiteral("DELETE FROM card_policy WHERE card_id=? AND exe_path=? AND mode=?"), {cardId, p, mode});
+    if (on) exec(QStringLiteral("INSERT OR IGNORE INTO card_policy(card_id,exe_path,mode) VALUES(?,?,?)"), {cardId, p, storedMode(mode)});
+    else exec(QStringLiteral("DELETE FROM card_policy WHERE card_id=? AND exe_path=? AND mode=?"), {cardId, p, storedMode(mode)});
 }
 
 QSet<QString> GuardStore::allowed(const QString &cardId, const QString &mode) const
@@ -223,7 +228,7 @@ QSet<QString> GuardStore::allowed(const QString &cardId, const QString &mode) co
     QSet<QString> out;
     QSqlQuery q(m_db);
     q.prepare("SELECT exe_path FROM card_policy WHERE card_id=? AND mode=?");
-    q.addBindValue(cardId); q.addBindValue(mode);
+    q.addBindValue(cardId); q.addBindValue(storedMode(mode));
     if (q.exec()) while (q.next()) out.insert(q.value(0).toString());
     return out;
 }

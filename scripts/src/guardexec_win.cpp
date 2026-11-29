@@ -77,9 +77,11 @@ public:
     int requestClose(quint32 pid, quint64 created) override
     {
         QString err;
-        if (HANDLE h = openVerified(pid, created, 0, &err)) CloseHandle(h); else return 0;
+        const HANDLE h = openVerified(pid, created, 0, &err);
+        if (!h) return 0;
         CloseCtx c{pid, 0};
         EnumWindows(closeProc, reinterpret_cast<LPARAM>(&c));
+        CloseHandle(h); // held until now so the pid cannot be reused while its windows are being asked
         return c.n;
     }
     bool forceTerminate(quint32 pid, quint64 created, QString *error) override
@@ -101,6 +103,15 @@ public:
         if (!ok && error) *error = QStringLiteral("SetPriorityClass failed (error %1)").arg(GetLastError());
         CloseHandle(h);
         return ok;
+    }
+    int priorityOf(quint32 pid, quint64 created) override
+    {
+        QString err;
+        const HANDLE h = openVerified(pid, created, 0, &err);
+        if (!h) return 0;
+        const DWORD cls = GetPriorityClass(h);
+        CloseHandle(h);
+        return int(cls);
     }
     void sleepMs(int ms) override { QThread::msleep(ulong(ms)); }
 };

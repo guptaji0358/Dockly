@@ -40,8 +40,10 @@ QString roleLabel(Role r)
 QSet<QString> closedCardsOf(const ProcInspect::Inspection &insp, const QSet<QString> &cardIds)
 {
     QSet<QString> open;
+    // A visible window counts as open too: behind a launcher stub (Update.exe style) the real program
+    // is not the card's Main process.
     for (const auto &v : insp.verdicts)
-        if (v.cls == ProcInspect::Class::Main && !v.cardId.isEmpty())
+        if ((v.cls == ProcInspect::Class::Main || v.proc.hasWindow) && !v.cardId.isEmpty())
             open.insert(v.cardId);
     QSet<QString> closed = cardIds;
     closed.subtract(open);
@@ -87,7 +89,8 @@ ActionRecord baseRecord(const ProcInspect::Verdict &v)
 }
 
 QVector<ActionRecord> enforceClosed(const DryRunReport &rep, const QSet<QString> &closedCards,
-                                    const QHash<QString, ClosedPolicy> &perCard, ProcessOps *ops)
+                                    const QHash<QString, ClosedPolicy> &perCard, ProcessOps *ops,
+                                    const StillClosed &stillClosed, const std::atomic_bool *cancel)
 {
     QVector<ActionRecord> out;
     for (const Decision &d : rep.decisions) {
@@ -102,6 +105,16 @@ QVector<ActionRecord> enforceClosed(const DryRunReport &rep, const QSet<QString>
             continue;
         }
         const ClosedPolicy cp = perCard.value(d.verdict.cardId);
+        auto cancelled = [&] { return cancel && cancel->load(); };
+        auto reopened = [&] { return stillClosed && !stillClosed(d.verdict.cardId); };
+        if (cancelled()) {
+            done(Outcome::Skipped, QStringLiteral("Dockly is quitting: nothing was done."));
+            continue;
+        }
+        if (reopened()) {
+            done(Outcome::Skipped, QStringLiteral("The program has been opened since the inspection: nothing was done."));
+            continue;
+        }
         QString why;
         if (const IdState s = checkIdentity(ops, d.verdict.proc, &why); s != IdState::Same) {
             done(outcomeFor(s), QStringLiteral("Not acted on: %1.").arg(why));
@@ -111,7 +124,7 @@ QVector<ActionRecord> enforceClosed(const DryRunReport &rep, const QSet<QString>
         if (asked > 0) {
             int waited = 0;
             bool gone = false, lost = false;
-            while (waited < cp.graceMs) {
+            while (waited < cp.graceMs && !cancelled()) {
                 ops->sleepMs(100); waited += 100;
                 const LiveIdentity id = ops->identity(d.verdict.proc.pid);
                 if (id.accessDenied || id.unreadable) { lost = true; break; } // state unknown: never call it exited
@@ -127,6 +140,11 @@ QVector<ActionRecord> enforceClosed(const DryRunReport &rep, const QSet<QString>
             done(asked > 0 ? Outcome::StillRunning : Outcome::NoGracefulPath,
                  asked > 0 ? QStringLiteral("Asked to close; still running after %1 ms. Forced termination is not enabled for this card.").arg(cp.graceMs)
                            : QStringLiteral("It has no window to ask. Forced termination is not enabled for this card, so it was left running."));
+            continue;
+        }
+        if (cancelled() || reopened()) {
+            done(asked > 0 ? Outcome::StillRunning : Outcome::Skipped,
+                 QStringLiteral("Not force-terminated: the program was opened again or Dockly is quitting."));
             continue;
         }
         if (const IdState s = checkIdentity(ops, d.verdict.proc, &why); s != IdState::Same) { // re-verify before the forced step
@@ -193,7 +211,7 @@ QVector<OpenDecision> planOpen(const ProcInspect::Inspection &insp, const QHash<
     return out;
 }
 
-QVector<ActionRecord> applyOpen(const QVector<OpenDecision> &plan, ProcessOps *ops)
+QVector<ActionRecord> applyOpen(const QVector<OpenDecision> &plan, ProcessOps *ops, const StoreRestore &store)
 {
     QVector<ActionRecord> out;
     for (const OpenDecision &d : plan) {
@@ -214,10 +232,32 @@ QVector<ActionRecord> applyOpen(const QVector<OpenDecision> &plan, ProcessOps *o
             continue;
         }
         if (d.control == Control::LowerPriority) {
+            const int now = store ? ops->priorityOf(d.verdict.proc.pid, d.verdict.proc.created) : 0;
+            if (store && now != 0x40 && now != 0x4000) {
+                ActionRecord before = r;
+                before.priorClass = now;
+                if (now == 0 || !store(before)) {
+                    done(Outcome::Skipped, QStringLiteral("Its current priority could not be saved first: left as it was."));
+                    continue;
+                }
+                r.stored = true;
+            } else if (store) {
+                done(Outcome::Skipped, QStringLiteral("Its priority is already this low: left as it was."));
+                continue;
+            }
             int prior = 0;
             if (ops->setPriority(d.verdict.proc.pid, d.verdict.proc.created, 0x4000 /*BELOW_NORMAL*/, &prior, &err)) {
-                r.priorClass = prior;
-                done(Outcome::SoftApplied, QStringLiteral("Priority lowered; restorable."));
+                if (prior == 0x40 /*IDLE*/ || prior == 0x4000) {
+                    // already this low: "lowering" an Idle process would raise it, and a second restore
+                    // record would remember the lowered class as the original one
+                    int unused = 0;
+                    if (prior == 0x40)
+                        ops->setPriority(d.verdict.proc.pid, d.verdict.proc.created, prior, &unused, &err);
+                    done(Outcome::Skipped, QStringLiteral("Its priority is already this low: left as it was."));
+                } else {
+                    r.priorClass = prior;
+                    done(Outcome::SoftApplied, QStringLiteral("Priority lowered; restorable."));
+                }
             } else {
                 done(Outcome::Failed, QStringLiteral("Could not lower priority: %1").arg(err));
             }

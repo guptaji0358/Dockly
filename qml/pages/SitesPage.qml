@@ -61,6 +61,7 @@ Item {
             anchors.rightMargin: 10
             spacing: 10
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 text: ban.message
                 color: page.th.text
@@ -80,6 +81,7 @@ Item {
             Layout.fillWidth: true
             spacing: 10
             Text {
+                textFormat: Text.PlainText
                 text: "Sites"
                 color: page.th.text
                 font.pixelSize: 26
@@ -110,6 +112,7 @@ Item {
             AppButton { primary: true; iconName: "add"; text: "New site"; onClicked: siteDialog.openNew() }
         }
         Text {
+            textFormat: Text.PlainText
             Layout.fillWidth: true
             text: "Any link you add to one of these websites is filed here for you. Pick a site, or add your own."
             color: page.th.subtext
@@ -140,6 +143,7 @@ Item {
                         spacing: 8
                         SiteIcon { anchors.verticalCenter: parent.verticalCenter; image: chip.modelData.image; name: chip.modelData.icon; size: 16; color: chip.modelData.color }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.verticalCenter: parent.verticalCenter
                             text: chip.modelData.name
                             color: page.th.text
@@ -147,6 +151,7 @@ Item {
                             font.weight: chip.on ? Font.DemiBold : Font.Normal
                         }
                         Text {
+                            textFormat: Text.PlainText
                             visible: chip.modelData.links > 0
                             anchors.verticalCenter: parent.verticalCenter
                             text: chip.modelData.links
@@ -201,6 +206,7 @@ Item {
                     Layout.fillWidth: true
                     spacing: 10
                     Text {
+                        textFormat: Text.PlainText
                         Layout.fillWidth: true
                         text: page.cur ? page.cur.hostsText + (page.cur.autoFile ? "" : "  ·  not filed automatically") : ""
                         color: page.th.subtext
@@ -225,6 +231,7 @@ Item {
                             Layout.fillWidth: true
                             spacing: 10
                             Text {
+                                textFormat: Text.PlainText
                                 text: grp.modelData.name.toUpperCase()
                                 color: page.cur ? page.cur.color : page.th.accent
                                 font.pixelSize: 13
@@ -232,6 +239,7 @@ Item {
                                 font.weight: Font.DemiBold
                             }
                             Text {
+                                textFormat: Text.PlainText
                                 text: grp.shown.length + (grp.shown.length === 1 ? " link" : " links")
                                 color: page.th.subtext
                                 font.pixelSize: 12
@@ -262,6 +270,7 @@ Item {
                                         width: parent.width - x - 14
                                         anchors.verticalCenter: parent.verticalCenter
                                         Text {
+                                            textFormat: Text.PlainText
                                             width: parent.width
                                             text: tile.modelData.name
                                             color: page.th.text
@@ -270,6 +279,7 @@ Item {
                                             elide: Text.ElideRight
                                         }
                                         Text {
+                                            textFormat: Text.PlainText
                                             visible: page.style !== "compact"
                                             width: parent.width
                                             text: tile.modelData.path
@@ -292,6 +302,7 @@ Item {
                 }
 
                 Text {
+                    textFormat: Text.PlainText
                     visible: page.groups.length === 0
                     Layout.fillWidth: true
                     Layout.topMargin: 30

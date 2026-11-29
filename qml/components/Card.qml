@@ -44,7 +44,7 @@ Item {
     readonly property bool dropHover: dropArea.containsDrag || fileDrop.containsDrag
 
     // idle "floating": grid cards drift up and down; hover settles them back into place
-    readonly property bool floating: animated && grid && core.settings.values.floatingTiles
+    readonly property bool floating: animated && grid && Fx.floating && Fx.live
     property real floatY: 0
     SequentialAnimation on floatY {
         running: root.floating && root.visible
@@ -157,6 +157,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: nameText
         text: root.name
         color: root.th.text
@@ -170,6 +171,7 @@ Item {
         y: root.grid ? iconBox.y + iconBox.height + 14 : (root.compact ? (root.height - height) / 2 : 13)
     }
     Text {
+        textFormat: Text.PlainText
         visible: !root.compact
         text: root.grid ? root.subtitle
                         : (root.status !== 0 ? root.subtitle + " — " + root.target
@@ -321,5 +323,5 @@ Item {
 
     ToolTip.visible: mouse.containsMouse && !root.hovered
     ToolTip.delay: 900
-    ToolTip.text: root.target !== "" ? root.target : root.name
+    ToolTip.text: (root.target !== "" ? root.target : root.name).replace(/</g, "<\u200B")
 }

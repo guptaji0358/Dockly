@@ -166,12 +166,25 @@ QVariantList recordsToList(const QVector<ActionRecord> &rs)
 }
 }
 
+// Called once at quit: stop a running enforcement, keep its records, and put lowered priorities back.
+void AppCore::shutdownGuard()
+{
+    m_guardCancel = true;
+    if (m_guardPending) {
+        m_guardWatcher.waitForFinished();
+        finishGuardRun(m_guardWatcher.result());
+    }
+    if (m_gstore.isOpen() && !m_gstore.pendingSoft().isEmpty())
+        revertPendingSoft(m_gstore, systemOps());
+}
+
 void AppCore::finishGuardRun(const QVector<ActionRecord> &rs)
 {
+    m_guardPending = false;
     QVector<ActionRecord> done = rs;
     for (auto &r : done) {
         m_gstore.logAction(r);
-        if (r.outcome == Outcome::SoftApplied)
+        if (r.outcome == Outcome::SoftApplied && !r.stored)
             m_gstore.addSoft(r);
     }
     emit guardActions(m_guardRunId, recordsToList(done));
@@ -192,8 +205,21 @@ void AppCore::guardRunClosed(const QString &id)
     const DryRunReport rep = dryRun(m_lastInsp, collectFacts(procs), buildGuardPolicy(), nowFiletime());
     const QSet<QString> closed = closedCardsOf(m_lastInsp, {id});
     const auto pol = buildClosedPolicies();
+    const auto raw = softwareCardsRaw();
     m_guardRunId = id;
-    m_guardWatcher.setFuture(QtConcurrent::run([rep, closed, pol] { return enforceClosed(rep, closed, pol, systemOps()); }));
+    m_guardCancel = false;
+    m_guardPending = true;
+    m_guardWatcher.setFuture(QtConcurrent::run([rep, closed, pol, raw, cancel = &m_guardCancel] {
+        QVector<ProcInspect::CardRef> cards;
+        for (const auto &r : raw)
+            cards << ProcInspect::makeCardRef(r[0], r[1], r[2]);
+        // look again right before acting: a failed look counts as "not closed"
+        const StillClosed stillClosed = [&cards](const QString &cardId) {
+            const ProcInspect::Inspection now = ProcInspect::inspectNow(cards);
+            return now.error.isEmpty() && closedCardsOf(now, {cardId}).contains(cardId);
+        };
+        return enforceClosed(rep, closed, pol, systemOps(), stillClosed, cancel);
+    }));
 }
 
 void AppCore::guardRunOpen(const QString &id)
@@ -211,7 +237,9 @@ void AppCore::guardRunOpen(const QString &id)
     QVector<OpenDecision> mine;
     for (const auto &d : plan) if (d.verdict.cardId == id) mine << d;
     m_guardRunId = id;
-    m_guardWatcher.setFuture(QtConcurrent::run([mine] { return applyOpen(mine, systemOps()); }));
+    // Priority changes and forced stops return at once, so they run here, where the database can be
+    // written before each change.
+    finishGuardRun(applyOpen(mine, systemOps(), [this](const ActionRecord &r) { return m_gstore.addSoft(r) != 0; }));
 }
 
 QStringList AppCore::guardRecover()
