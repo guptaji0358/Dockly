@@ -12,6 +12,7 @@ QString Item::categoryKey(LH::Category c)
     case LH::Entertainment: return QStringLiteral("entertainment");
     case LH::Web: return QStringLiteral("web");
     case LH::Collection: return QStringLiteral("collection");
+    case LH::Browser: return QStringLiteral("browser");
     default: return QStringLiteral("software");
     }
 }
@@ -22,6 +23,7 @@ LH::Category Item::categoryFromKey(const QString &key)
     if (key == QLatin1String("entertainment")) return LH::Entertainment;
     if (key == QLatin1String("web")) return LH::Web;
     if (key == QLatin1String("collection")) return LH::Collection;
+    if (key == QLatin1String("browser")) return LH::Browser;
     return LH::Software;
 }
 
@@ -33,6 +35,7 @@ QString Item::categoryLabel(LH::Category c)
     case LH::Entertainment: return QStringLiteral("Entertainment");
     case LH::Web: return QStringLiteral("Web");
     case LH::Collection: return QStringLiteral("Collection");
+    case LH::Browser: return QStringLiteral("Browser");
     default: return QString();
     }
 }
@@ -84,6 +87,8 @@ QJsonObject Item::toJson() const
         o["tags"] = QJsonArray::fromStringList(tags);
     if (lastOpened.isValid())
         o["lastOpened"] = lastOpened.toString(Qt::ISODate);
+    if (!browserType.isEmpty())
+        o["browserType"] = browserType;
     if (category == LH::Collection)
         o["members"] = QJsonArray::fromStringList(members);
     return o;
@@ -100,6 +105,7 @@ Item Item::fromJson(const QJsonObject &o)
     it.guard = o["guard"].toBool(true); // older backups have no key: on
     it.args = o["args"].toString();
     it.icon = o["icon"].toString();
+    it.browserType = o["browserType"].toString();
     for (const QJsonValue &v : o["tags"].toArray())
         it.tags << v.toString();
     it.tags = parseTags(it.tags.join(QLatin1Char(',')));

@@ -1,4 +1,5 @@
 #include "appcore.h"
+#include "browserdiscovery.h"
 #include "connectors.h"
 #include "iconpack.h"
 #include "softwarescanner.h"
@@ -311,6 +312,10 @@ void AppCore::init()
     }
     if (m_db.libraryIsNew() && QFile::exists(m_dataDir + "/data.json"))
         migrateLegacyJson();
+    // Browsers that were saved as software are moved to the Browsers tab on open: say so once.
+    if (const QStringList moved = m_db.movedBrowsers(); !moved.isEmpty())
+        emit message(QStringLiteral("%1 browser shortcut(s) removed from the Software tab and moved to the Browsers tab: %2")
+                         .arg(moved.size()).arg(moved.join(QStringLiteral(", "))));
     // Catalog rows for programs removed since the last scan must not linger until the next one. Only the hidden
     // catalog cache is pruned (file-system check; packaged apps are re-validated by a scan); cards are untouched.
     m_db.pruneCatalog([](const QString &t) { return isPackagedTarget(t) || QFileInfo::exists(t); });
@@ -474,7 +479,8 @@ QString AppCore::addItem(int category, const QString &nameIn, const QString &tar
     return addItemWithArgs(category, nameIn, targetIn, {});
 }
 
-QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QString &targetIn, const QString &args)
+QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QString &targetIn, const QString &args,
+                                 const QString &installDir)
 {
     const auto cat = LH::Category(category);
     QString target = cat == LH::Web ? normalizeUrl(targetIn) : QDir::toNativeSeparators(targetIn.trimmed());
@@ -488,6 +494,13 @@ QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QStr
         if (!existing.isEmpty())
             return existing;
     }
+    // A browser already saved as software is already in the Browsers list: do not add it twice.
+    if (cat == LH::Browser) {
+        const QString asSoftware = m_db.findByNorm(LH::Software, Item::normalizedLaunch(target, {}));
+        Item softwareRow;
+        if (!asSoftware.isEmpty() && m_db.getItem(asSoftware, softwareRow) && !softwareRow.browserType.isEmpty())
+            return asSoftware;
+    }
 
     Item it;
     it.id = newId();
@@ -495,6 +508,14 @@ QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QStr
         it.args = args.simplified();
     it.category = cat;
     it.target = target;
+    if (cat == LH::Browser)
+        it.args = args.simplified();
+    // Browser entries (Browser cards and browser programs) carry their engine, which keeps them out of the Software list.
+    if (cat == LH::Browser || cat == LH::Software) {
+        const QString engine = BrowserDiscovery::engineFor(target, installDir);
+        if (cat == LH::Browser || engine != QLatin1String("other"))
+            it.browserType = engine;
+    }
     it.name = nameIn.trimmed().isEmpty() ? autoName(cat, target) : nameIn.trimmed();
     if (it.name.isEmpty())
         it.name = cat == LH::Collection ? QStringLiteral("New Collection") : target;
@@ -523,8 +544,9 @@ QStringList AppCore::addFiles(int category, const QStringList &paths)
     return ids;
 }
 
-int AppCore::addSoftware(const QVariantList &entries)
+int AppCore::addSoftware(const QVariantList &entries, int category)
 {
+    const auto cat = category == LH::Browser ? LH::Browser : LH::Software;
     int added = 0;
     for (const QVariant &e : entries) {
         const QVariantMap m = e.toMap();
@@ -532,12 +554,15 @@ int AppCore::addSoftware(const QVariantList &entries)
         if (target.isEmpty())
             continue;
         const QString args = m["args"].toString().simplified();
-        const bool had = !m_db.findByNorm(LH::Software, Item::normalizedLaunch(QDir::toNativeSeparators(target), args)).isEmpty();
-        if (!addItemWithArgs(LH::Software, m["name"].toString(), target, args).isEmpty() && !had)
+        const QString norm = Item::normalizedLaunch(QDir::toNativeSeparators(target), args);
+        const bool had = !m_db.findByNorm(cat, norm).isEmpty()
+                         || (cat == LH::Browser && !m_db.findByNorm(LH::Software, norm).isEmpty());
+        if (!addItemWithArgs(cat, m["name"].toString(), target, args, m["installDir"].toString()).isEmpty() && !had)
             ++added;
     }
     if (added)
-        emit message(QStringLiteral("Added %1 program(s).").arg(added));
+        emit message(cat == LH::Browser ? QStringLiteral("Added %1 browser(s).").arg(added)
+                                        : QStringLiteral("Added %1 program(s).").arg(added));
     return added;
 }
 
@@ -793,24 +818,14 @@ bool openWeb(const QString &url, const QString &browserExe)
 }
 } // namespace
 
-QVariantList AppCore::browsers() const
+QVariantList AppCore::browserCards() const
 {
     QVariantList out;
-    QSet<QString> seen;
-    // Browsers register under StartMenuInternet in either hive.
-    for (const char *root : {"HKEY_LOCAL_MACHINE", "HKEY_CURRENT_USER"}) {
-        QSettings reg(QStringLiteral("%1\\SOFTWARE\\Clients\\StartMenuInternet").arg(root), QSettings::NativeFormat);
-        for (const QString &key : reg.childGroups()) {
-            const QString name = reg.value(key + "/Default", key).toString();
-            QString cmd = reg.value(key + "/shell/open/command/Default").toString().trimmed();
-            if (cmd.startsWith('"'))
-                cmd = cmd.mid(1, cmd.indexOf('"', 1) - 1);
-            const QString path = QDir::fromNativeSeparators(cmd);
-            if (path.isEmpty() || !QFileInfo::exists(path) || seen.contains(path.toLower()))
-                continue;
-            seen.insert(path.toLower());
-            out.append(QVariantMap{{"text", name.isEmpty() ? key : name}, {"value", path}});
-        }
+    for (const QString &id : queryIds(LH::ModeCategory, LH::Browser, {}, {})) {
+        const Item it = item(id);
+        if (it.id.isEmpty())
+            continue;
+        out.append(QVariantMap{{"id", it.id}, {"name", it.name}, {"target", it.target}, {"browserType", it.browserType}});
     }
     return out;
 }
@@ -852,6 +867,9 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
             ok = launchPackagedApp(it.target);
             break;
         }
+        ok = launchProgram(it.target, it.args);
+        break;
+    case LH::Browser:
         ok = launchProgram(it.target, it.args);
         break;
     default:
@@ -1229,11 +1247,23 @@ void AppCore::refreshSoftware()
     m_scanWatcher.setFuture(QtConcurrent::run(&scanInstalledSoftwareReport));
 }
 
-QVariantList AppCore::catalogSearch(const QString &search, int limit) const
+QVariantList AppCore::catalogSearch(const QString &search, int limit, int category) const
 {
     if (m_closed)
         return {};
-    return m_db.catalog(search, limit);
+    // Browsers and software come from the same catalog and are split here: the Browsers picker gets only
+    // known browser executables, the Software picker gets everything else.
+    const bool wantBrowsers = category == LH::Browser;
+    QVariantList out;
+    for (const QVariant &v : m_db.catalog(search, 5000)) {
+        if (out.size() >= limit)
+            break;
+        const QVariantMap row = v.toMap();
+        const bool isBrowser = BrowserDiscovery::isKnownEntry(row.value("target").toString(), row.value("installDir").toString());
+        if (isBrowser == wantBrowsers)
+            out.append(v);
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -1516,7 +1546,7 @@ QPixmap AppCore::originalPixmap(const Item &it, int size)
             if (!img.isNull())
                 pm = QPixmap::fromImage(img);
         }
-        if (pm.isNull() && it.category == LH::Software && isPackagedTarget(it.target))
+        if (pm.isNull() && (it.category == LH::Software || it.category == LH::Browser) && isPackagedTarget(it.target))
             pm = QPixmap::fromImage(packagedAppIcon(it.target, size));
         if (pm.isNull()) {
             pm = m_iconProvider.icon(fi).pixmap(size);

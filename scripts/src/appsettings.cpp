@@ -68,6 +68,7 @@ QVariantMap AppSettings::defaults()
         {"liteGpu", 60},          // same for the GPU
         {"liteRam", 60},          // same for memory
         {"defaultBrowser", ""},  // empty = the system default; otherwise the browser's exe path
+        {"knownBrowsers", ""},   // comma-separated exe paths of the browsers the user has already been shown
     };
 }
 

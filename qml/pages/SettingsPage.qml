@@ -8,6 +8,13 @@ Item {
     property var host
     readonly property var th: core.theme
 
+    // "System default", then the browser cards the user added on the Browsers hub
+    function browserOptions() {
+        const out = [{text: "System default", value: ""}]
+        core.browserCards().forEach(c => out.push({text: c.name, value: c.target}))
+        return out
+    }
+
     ColumnLayout {
         anchors.fill: parent
         spacing: 8
@@ -75,7 +82,7 @@ Item {
                     }
                     SettingCombo {
                         key: "defaultBrowser"; label: "Default browser"
-                        options: [{text: "System default", value: ""}].concat(core.browsers())
+                        options: page.browserOptions()
                     }
                     SettingCombo {
                         key: "language"; label: "Language"

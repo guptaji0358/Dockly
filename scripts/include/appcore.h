@@ -139,7 +139,7 @@ public:
     // filter = true and a `token` ("#software ") to put in the box; "#software " then lists that category's items.
     Q_INVOKABLE QVariantList quickSearch(const QString &query, int limit = 8) const;
     Q_INVOKABLE void showLauncher() { emit launcherRequested(); } // for menus, buttons and the tray (no shortcut needed)
-    Q_INVOKABLE QVariantList browsers() const; // installed browsers: [{text, value = exe path}]
+    Q_INVOKABLE QVariantList browserCards() const; // Browser cards the user added: [{id, name, target, browserType}]
 
     // --- drag & drop ------------------------------------------------------
     // Files, folders or URLs (as paths or url strings) dropped on the window; each goes to the
@@ -158,8 +158,10 @@ public:
 
     // --- software catalog (hidden backend; never shown unless the user picks) ---
     Q_INVOKABLE void refreshSoftware();                               // on-demand Start Menu scan
-    Q_INVOKABLE QVariantList catalogSearch(const QString &search, int limit = 200) const;
-    Q_INVOKABLE int addSoftware(const QVariantList &entries);          // [{name, target}], returns added
+    // category = LH::Browser keeps only catalog entries whose exe is a known browser.
+    Q_INVOKABLE QVariantList catalogSearch(const QString &search, int limit = 200, int category = LH::Software) const;
+    // [{name, target}] added as cards of `category` (Software or Browser), returns added
+    Q_INVOKABLE int addSoftware(const QVariantList &entries, int category = LH::Software);
 
     // --- validation --------------------------------------------------------
     Q_INVOKABLE void checkItems();
@@ -206,7 +208,8 @@ protected:
 public:
     const ScanReport &lastScanReport() const { return m_lastScan; }
 private:
-    QString addItemWithArgs(int category, const QString &name, const QString &target, const QString &args);
+    QString addItemWithArgs(int category, const QString &name, const QString &target, const QString &args,
+                            const QString &installDir = {});
     explicit AppCore(QObject *parent = nullptr);
 
     QString settingsPath() const;

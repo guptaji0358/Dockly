@@ -33,6 +33,7 @@ add_library(lhcore STATIC
     ${LH_SRC}/appcore_guard.cpp
     ${LH_INCLUDE}/gamepad.h ${LH_SRC}/gamepad.cpp
     ${LH_INCLUDE}/perfmonitor.h ${LH_SRC}/perfmonitor.cpp
+    ${LH_INCLUDE}/browserdiscovery.h ${LH_SRC}/browserdiscovery.cpp
 )
 
 target_include_directories(lhcore PUBLIC ${LH_INCLUDE})

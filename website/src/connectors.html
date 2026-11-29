@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="author" content="Robin Gupta">
+  <meta name="publisher" content="Robin Gupta Studios">
+  <meta name="copyright" content="Copyright © Robin Gupta">
+  <meta name="application-name" content="Dockly">
+  <meta name="generator" content="Claude Code">
+  <title>Connectors — Dockly</title>
+  <meta name="description" content="Dockly connectors bring browser pages, bookmarks, public GitHub repositories and VS Code workspaces into a local-first desktop launcher.">
+  <meta name="theme-color" content="#060913">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Dockly connectors">
+  <meta property="og:description" content="Connect browser pages, bookmarks, GitHub repositories and VS Code workspaces to Dockly.">
+  <meta property="og:image" content="assets/img/opengraph.svg">
+  <link rel="icon" href="assets/icons/32.png" type="image/png" sizes="32x32">
+  <script>document.documentElement.classList.add("js");</script>
+  <link rel="stylesheet" href="assets/css/styles.css">
+  <script src="assets/js/main.js" defer></script>
+</head>
+<body id="top">
+  <a class="skip-link" href="#main">Skip to content</a>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="index.html" aria-label="Dockly home">
+        <span class="brand-mark"><img src="assets/img/dockly-mark.svg" alt="" width="24" height="24"></span>
+        <span><span class="brand-name">DOCK<span>LY</span></span><span class="brand-sub">Robin Gupta Studios</span></span>
+      </a>
+      <button class="icon-btn nav-toggle" type="button" data-nav-toggle aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
+      </button>
+      <nav class="site-nav" id="primary-nav" aria-label="Primary navigation">
+        <a href="index.html">Overview</a>
+        <a href="features.html">Features</a>
+        <a href="connectors.html">Connectors</a>
+        <a href="get-started.html">Get started</a>
+      </nav>
+      <div class="header-actions">
+        <a class="btn btn--ghost btn--small btn-github" href="https://github.com/guptaji0358/Dockly" target="_blank" rel="noopener noreferrer" aria-label="GitHub — open Dockly repository on GitHub">
+          <img class="gh-icon gh-icon--light" src="branding/logos/github/GitHub_Invertocat_White.svg" alt="" width="18" height="18" aria-hidden="true">
+          <img class="gh-icon gh-icon--dark" src="branding/logos/github/GitHub_Invertocat_Black.svg" alt="" width="18" height="18" aria-hidden="true">
+          <span>GitHub</span>
+        </a>
+        <button class="icon-btn" type="button" data-theme-toggle aria-label="Switch to light theme" aria-pressed="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+        </button>
+        <a class="btn btn--primary btn--small" href="get-started.html">Product guide</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero">
+      <div class="container hero-grid">
+        <div class="hero-copy" data-entrance>
+          <p class="eyebrow">Connectors</p>
+          <h1>Bring outside items into a <span class="accent">local workspace.</span></h1>
+          <p class="lead">Dockly connectors help move useful links and project entry points into your launcher. The browser bridge is local to your machine, and imports are intentional rather than automatic.</p>
+          <div class="hero-actions">
+            <a class="btn btn--primary" href="#integrations">View integrations</a>
+            <a class="btn btn--ghost" href="get-started.html">Product guide</a>
+          </div>
+        </div>
+        <div class="showcase hero-visual">
+          <div class="showcase-bar"><span><span class="dot"></span>Available connectors</span><span>Local-first</span></div>
+          <div class="showcase-body">
+            <div class="kv">
+              <div class="kv-row"><div><strong>Chromium browsers</strong><br><span>Chrome, Edge, Brave extension flow</span></div><span class="pill">Browser</span></div>
+              <div class="kv-row"><div><strong>Bookmarks</strong><br><span>Pick bookmarks to pin as web shortcuts</span></div><span class="pill">Import</span></div>
+              <div class="kv-row"><div><strong>GitHub</strong><br><span>Pin public repositories without sign-in</span></div><span class="pill">Repos</span></div>
+              <div class="kv-row"><div><strong>Visual Studio Code</strong><br><span>Open recent folders/workspaces in VS Code</span></div><span class="pill">Editor</span></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--border" id="integrations">
+      <div class="container">
+        <div class="section-head reveal">
+          <div>
+            <p class="eyebrow">Integration overview</p>
+            <h2>Practical connections, clear boundaries.</h2>
+          </div>
+          <p class="lead">Connectors are designed to add useful entry points to Dockly while keeping control and visibility in the user's hands.</p>
+        </div>
+        <div class="feature-grid" data-stagger>
+          <article class="feature-card reveal">
+            <div class="feature-icon"><img src="assets/icons/48.png" alt="" width="22" height="22" style="border-radius:5px;"></div>
+            <h3>Browser extension</h3>
+            <p>Add the current page, a link, or all tabs as web shortcuts. The popup can show whether a page is already in Dockly and which site it will be filed under.</p>
+            <ul><li>Chrome / Edge / Brave</li><li><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>D</kbd> add page</li><li><kbd>Alt</kbd> + <kbd>Shift</kbd> + <kbd>T</kbd> add all tabs</li></ul>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 4h12v16l-6-4-6 4V4Z"/></svg></div>
+            <h3>Browser bookmarks</h3>
+            <p>Pick bookmarks from supported Chromium browsers and pin selected ones. Dockly imports only what you choose.</p>
+            <ul><li>Selective import</li><li>Becomes normal web shortcut cards</li><li>Can be organized with sites and collections</li></ul>
+          </article>
+          <article class="feature-card reveal">
+            <div class="feature-icon"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 2a10 10 0 0 0-3.2 19.5c.5.1.7-.2.7-.5v-1.8c-2.8.6-3.4-1.2-3.4-1.2-.5-1.1-1.1-1.4-1.1-1.4-.9-.6.1-.6.1-.6 1 .1 1.5 1 1.5 1 .9 1.5 2.4 1.1 3 .8.1-.6.3-1.1.6-1.4-2.2-.2-4.6-1.1-4.6-4.9 0-1.1.4-2 1-2.7-.1-.2-.4-1.3.1-2.7 0 0 .8-.3 2.7 1a9.4 9.4 0 0 1 5 0c1.9-1.3 2.7-1 2.7-1 .5 1.4.2 2.5.1 2.7.6.7 1 1.6 1 2.7 0 3.8-2.4 4.7-4.6 4.9.4.3.7.9.7 1.9v2.8c0 .3.2.6.7.5A10 10 0 0 0 12 2Z"/></svg></div>
+            <h3>GitHub and VS Code</h3>
+            <p>Pin public GitHub repositories for any user without sign-in. Pull recent VS Code folders and workspaces and open them through the <code>vscode://</code> handler.</p>
+            <ul><li>No GitHub sign-in required for public repos</li><li>Recent VS Code workspaces/folders</li><li>Selected items become launcher cards</li></ul>
+          </article>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--border">
+      <div class="container split">
+        <div class="panel reveal">
+          <p class="eyebrow">Local bridge behavior</p>
+          <h2>Designed for local control.</h2>
+          <p>The browser connector uses a local bridge. The application listens on <code>127.0.0.1</code>, requires a pairing code, accepts only <code>http(s)</code> links, and answers cross-origin requests only for browser extensions.</p>
+          <ul class="detail-list" data-stagger>
+            <li><strong>Loopback only</strong><span>The bridge listens on your own machine, not on your network.</span></li>
+            <li><strong>Pairing code</strong><span>The extension must be paired with the code shown in Dockly. Regenerating the code unpairs it.</span></li>
+            <li><strong>User choice</strong><span>Pages, links and tabs are added through explicit user action in the connector flow.</span></li>
+          </ul>
+        </div>
+        <div class="panel reveal">
+          <p class="eyebrow">Setup note</p>
+          <h2>Connector setup details belong in the product guide.</h2>
+          <p>The browser extension source lives in <code>connectors/browser</code> in this repository. Detailed setup and installation instructions are intentionally left as a placeholder for the project owner to provide later.</p>
+          <div class="placeholder" style="margin-top:28px;">
+            <strong>Installation placeholder</strong>
+            <p>Installation, packaging and distribution instructions will be added by the project owner. This page does not provide speculative setup commands or claim downloadable installers.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="section section--border">
+      <div class="container">
+        <div class="cta-band reveal">
+          <div>
+            <p class="eyebrow">Continue</p>
+            <h2>Understand the full product context.</h2>
+            <p>Read the product guide for data locations, shortcuts, known limits and the placeholder area reserved for future installation information.</p>
+          </div>
+          <div class="cta-actions">
+            <a class="btn btn--primary" href="get-started.html">Product guide</a>
+            <a class="btn btn--ghost" href="features.html">Features</a>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-grid" data-stagger>
+        <div>
+          <a class="brand" href="index.html"><span class="brand-mark"><img src="assets/img/dockly-mark.svg" alt="" width="24" height="24"></span><span><span class="brand-name">DOCK<span>LY</span></span><span class="brand-sub">Robin Gupta Studios</span></span></a>
+          <p>A Windows launcher and workspace hub for apps, files, links and collections. Built with C++17 and Qt Quick, designed to feel fast, local and familiar.</p>
+        </div>
+        <div class="footer-col"><strong>Product</strong><a href="index.html">Overview</a><a href="features.html">Features</a><a href="connectors.html">Connectors</a><a href="get-started.html">Get started</a></div>
+        <div class="footer-col"><strong>Details</strong><a href="features.html#capabilities">Capabilities</a><a href="features.html#data">Local data</a><a href="get-started.html#limits">Known limits</a></div>
+        <div class="footer-col"><strong>Identity</strong><a href="https://roveuth.com/logos" target="_blank" rel="noopener noreferrer">Logo source</a><span class="small" style="display:block;padding:5px 0">RGS™</span><span class="small" style="display:block;padding:5px 0">Copyright © Robin Gupta</span></div>
+      </div>
+      <div class="footer-meta">
+        <span>Robin Gupta Studios · Author: Robin Gupta</span>
+        <span class="built-with"><img src="branding/logos/claude-code/claude.png" alt="Claude Code logo" width="20" height="20">Built with Claude Code</span>
+      </div>
+      <div class="footer-bottom">
+        <span>Product information is based on the Dockly application source in this repository.</span>
+        <a href="#top">Back to top</a>
+      </div>
+    </div>
+  </footer>
+</body>
+</html>
