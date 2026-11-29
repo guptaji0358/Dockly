@@ -22,6 +22,20 @@
   --cat-media: #a855f7;
   --cat-web: #14b88a;
   --cat-collection: #ff5d8f;
+  /* One fixed colour per item category / file type (no name-derived colours) */
+  --icon-software: #6ea8ff;
+  --icon-document: #ffb86b;
+  --icon-pdf: #ff6b7a;
+  --icon-markdown: #82aaff;
+  --icon-code: #6ee7a8;
+  --icon-image: #b69cff;
+  --icon-video: #ff7bb0;
+  --icon-audio: #ffd166;
+  --icon-artifact: #aab6c6;
+  --icon-folder: #ffc857;
+  --icon-web: #3ddc97;
+  --icon-browser: #38bdf8;
+  --icon-other: #9aa7b8;
   --radius: 14px;
   --radius-sm: 10px;
   --radius-pill: 999px;
@@ -58,6 +72,20 @@
   --shadow: 0 24px 60px rgba(20, 45, 90, 0.12);
   --shadow-soft: 0 10px 30px rgba(20, 45, 90, 0.08);
   --glow: 0 0 0 1px rgba(var(--accent-rgb), 0.14), 0 12px 36px rgba(10, 108, 255, 0.1);
+  /* Deeper variants keep the same category icon readable on light surfaces */
+  --icon-software: #1d4ed8;
+  --icon-document: #b45309;
+  --icon-pdf: #be123c;
+  --icon-markdown: #1d4ed8;
+  --icon-code: #047857;
+  --icon-image: #6d28d9;
+  --icon-video: #be185d;
+  --icon-audio: #a16207;
+  --icon-artifact: #475569;
+  --icon-folder: #a16207;
+  --icon-web: #0f766e;
+  --icon-browser: #0369a1;
+  --icon-other: #475569;
 }
 
 *, *::before, *::after { box-sizing: border-box; }
@@ -499,6 +527,38 @@ p { text-wrap: pretty; }
 .list-row strong { font-size: 0.86rem; font-weight: 600; display: block; }
 .list-row small { font-size: 0.74rem; color: var(--subtext); }
 .list-row .meta { font-size: 0.74rem; color: var(--subtext); }
+
+/* Consistent category icons: one glyph + one fixed colour per category / file type.
+   The sprite lives in assets/img/category-icons.svg; initials and gradient tiles are gone. */
+.cat-icon { width: 26px; height: 26px; display: block; color: var(--cat-color, var(--icon-other)); }
+[data-cat] { --cat-color: var(--icon-other); }
+[data-cat="software"] { --cat-color: var(--icon-software); }
+[data-cat="document"] { --cat-color: var(--icon-document); }
+[data-cat="pdf"] { --cat-color: var(--icon-pdf); }
+[data-cat="markdown"] { --cat-color: var(--icon-markdown); }
+[data-cat="code"] { --cat-color: var(--icon-code); }
+[data-cat="image"] { --cat-color: var(--icon-image); }
+[data-cat="video"] { --cat-color: var(--icon-video); }
+[data-cat="audio"] { --cat-color: var(--icon-audio); }
+[data-cat="artifact"] { --cat-color: var(--icon-artifact); }
+[data-cat="folder"] { --cat-color: var(--icon-folder); }
+[data-cat="web"] { --cat-color: var(--icon-web); }
+[data-cat="browser"] { --cat-color: var(--icon-browser); }
+[data-cat="other"] { --cat-color: var(--icon-other); }
+
+.app-card-icon[data-cat], .recent-item i[data-cat], .list-row .li[data-cat], .icon-legend li[data-cat] {
+  color: var(--cat-color);
+  background: color-mix(in srgb, var(--cat-color) 16%, transparent);
+}
+.recent-item i[data-cat] .cat-icon, .list-row .li[data-cat] .cat-icon, .icon-legend li[data-cat] .cat-icon {
+  width: 20px; height: 20px;
+}
+
+.icon-legend { margin-top: 28px; padding: 18px 20px; border: 1px solid var(--border-soft); border-radius: var(--radius); background: var(--card); }
+.icon-legend .legend-title { font-size: 0.7rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--subtext); margin-bottom: 14px; }
+.icon-legend ul { display: grid; grid-template-columns: repeat(auto-fit, minmax(118px, 1fr)); gap: 12px 16px; list-style: none; margin: 0; padding: 0; }
+.icon-legend li { display: flex; align-items: center; gap: 9px; font-size: 0.76rem; color: var(--text); }
+.icon-legend li[data-cat] { padding: 6px 8px; border-radius: 9px; }
 
 /* Feature rows / panels */
 .feature-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px; }
