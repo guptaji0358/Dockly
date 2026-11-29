@@ -391,6 +391,85 @@ private slots:
         QCOMPARE(applyOpen(forged, &ops6)[0].outcome, Outcome::SoftApplied);
     }
 
+    // ---- audit regressions ----
+    void closedAllowListIsStored()
+    {
+        Env e; QVERIFY(e.store.open(e.db(), &e.prot));
+        e.store.setAllowed("foo", kHelper, "closed", true);
+        QCOMPARE(e.store.allowed("foo", "closed"), QSet<QString>{normPath(kHelper)});
+        e.store.setAllowed("foo", kHelper, "closed", false);
+        QVERIFY(e.store.allowed("foo", "closed").isEmpty());
+    }
+    void loweringAgainOrFromIdleKeepsTheOriginalPriority()
+    {
+        QHash<quint32, ProcessFacts> f{{10, okFacts(10)}, {20, okFacts(20)}};
+        OpenPolicy op; op.cardId = "foo"; op.enabled = true;
+        op.selected.insert(normPath(kHelper), Control::LowerPriority);
+        const auto plan = planOpen(scene(true), f, policy(), {{"foo", op}});
+        for (const int already : {0x40, 0x4000}) {
+            struct Prio : FakeOps {
+                int now = 0;
+                bool setPriority(quint32, quint64, int cls, int *prior, QString *) override
+                { *prior = now; now = cls; return true; }
+            } ops;
+            ops.live = liveHelper().live; ops.now = already;
+            const auto r = applyOpen(plan, &ops);
+            QCOMPARE(r.size(), 1);
+            QCOMPARE(r[0].outcome, Outcome::Skipped); // so no second restore record is written
+            QCOMPARE(ops.now, already);
+        }
+    }
+    void restoreRecordIsWrittenBeforeThePriorityChanges()
+    {
+        QHash<quint32, ProcessFacts> f{{10, okFacts(10)}, {20, okFacts(20)}};
+        OpenPolicy op; op.cardId = "foo"; op.enabled = true;
+        op.selected.insert(normPath(kHelper), Control::LowerPriority);
+        const auto plan = planOpen(scene(true), f, policy(), {{"foo", op}});
+        struct Prio : FakeOps {
+            int now = 0x20, sets = 0;
+            int priorityOf(quint32, quint64) override { return now; }
+            bool setPriority(quint32, quint64, int cls, int *prior, QString *) override
+            { ++sets; *prior = now; now = cls; return true; }
+        } ops;
+        ops.live = liveHelper().live;
+        int saved = 0;
+        auto r = applyOpen(plan, &ops, [&](const ActionRecord &a) {
+            saved = a.priorClass;
+            return ops.sets == 0; // nothing changed yet
+        });
+        QCOMPARE(saved, 0x20);
+        QCOMPARE(r[0].outcome, Outcome::SoftApplied);
+        QVERIFY(r[0].stored);
+        ops.now = 0x20; ops.sets = 0;
+        r = applyOpen(plan, &ops, [](const ActionRecord &) { return false; });
+        QCOMPARE(r[0].outcome, Outcome::Skipped);
+        QCOMPARE(ops.sets, 0);
+    }
+    void aWindowedProcessMeansTheCardIsOpen()
+    {
+        QVERIFY(!closedCardsOf(scene(false, true), {"foo"}).contains("foo"));
+        QVERIFY(closedCardsOf(scene(false, false), {"foo"}).contains("foo"));
+    }
+    void programReopenedAfterInspectionIsLeftAlone()
+    {
+        QHash<QString, ClosedPolicy> pc{{"foo", {500, true}}};
+        auto ops = liveHelper();
+        auto r = enforceClosed(report(), closed(), pc, &ops, [](const QString &) { return false; });
+        QCOMPARE(r.size(), 1);
+        QCOMPARE(r[0].outcome, Outcome::Skipped);
+        QCOMPARE(ops.forced, 0);
+        int looks = 0; // closed at the first look, open again before the forced step
+        auto ops2 = liveHelper();
+        r = enforceClosed(report(), closed(), pc, &ops2, [&](const QString &) { return ++looks < 2; });
+        QVERIFY(!r[0].acted);
+        QCOMPARE(ops2.forced, 0);
+        std::atomic_bool quit{true};
+        auto ops3 = liveHelper();
+        r = enforceClosed(report(), closed(), pc, &ops3, {}, &quit);
+        QCOMPARE(r[0].outcome, Outcome::Skipped);
+        QCOMPARE(ops3.forced, 0);
+    }
+
     // ---- Stage 3.3 / 3.6 ----
     void startupRequiresConsentAndRefusesAmbiguous()
     {
