@@ -1,0 +1,20 @@
+{
+  "name": "dockly-website",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Marketing and documentation website for Dockly, a Windows launcher and desktop hub.",
+  "author": "Robin Gupta",
+  "publisher": "Robin Gupta Studios",
+  "copyright": "Copyright © Robin Gupta",
+  "trademark": "RGS™",
+  "builtWith": "Claude Code",
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "preview": "node scripts/serve.mjs",
+    "start": "npm run build && npm run preview"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

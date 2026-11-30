@@ -21,10 +21,13 @@ Item {
     }
 
     readonly property string title: category === LH.Software ? "Software Hub"
+                                  : category === LH.Browser ? "Browsers Hub"
                                   : category === LH.Document ? "Documents Hub"
                                   : category === LH.Entertainment ? "Entertainment Hub" : "Web Shortcuts"
     readonly property string empty: category === LH.Software
         ? "No programs added yet.\nClick \"Add Software\" to pick from the detected programs or browse for an .exe."
+        : category === LH.Browser
+        ? "No browsers added yet.\nClick \"Add Browser\" to pick from the browsers found by a scan or browse for an .exe."
         : category === LH.Document ? "No documents yet.\nClick \"Add Document\" to pin files here."
         : category === LH.Entertainment ? "No media yet.\nClick \"Add Media\" to add videos, music or images."
         : "No shortcuts yet.\nClick \"Add URL\" to pin a website."
@@ -54,7 +57,7 @@ Item {
             Item { Layout.fillWidth: true }
 
             AppButton {
-                visible: page.category === LH.Software
+                visible: page.category === LH.Software || page.category === LH.Browser
                 iconName: "scan"
                 text: core.scanning ? "Scanning..." : "Scan this PC"
                 enabled: !core.scanning
@@ -64,6 +67,7 @@ Item {
                 primary: true
                 iconName: "add"
                 text: page.category === LH.Software ? "Add Software"
+                    : page.category === LH.Browser ? "Add Browser"
                     : page.category === LH.Document ? "Add Document"
                     : page.category === LH.Entertainment ? "Add Media" : "Add URL"
                 onClicked: {
@@ -71,6 +75,8 @@ Item {
                         page.host.addUrl()
                     else if (page.category === LH.Software)
                         page.host.addSoftware()
+                    else if (page.category === LH.Browser)
+                        page.host.addBrowsers()
                     else
                         page.host.addFiles(page.category)
                 }

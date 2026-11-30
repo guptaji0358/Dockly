@@ -1,0 +1,12 @@
+{
+  "entries": [
+    {
+      "path": ".claude/Skills",
+      "exclude": ["sub-agent-creator"]
+    },
+    {
+      "path": ".claude",
+      "include_only": ["codelens-real-world-development"]
+    }
+  ]
+}

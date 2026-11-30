@@ -6,9 +6,17 @@ param([switch]$Deploy, [switch]$Native)
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 $qtRoot = 'C:\Qt'
-$qt     = "$qtRoot\6.12.1\mingw_64"
-$mingw  = "$qtRoot\Tools\mingw1510_64"
-$env:PATH = "$mingw\bin;$qtRoot\Tools\Ninja;$qtRoot\Tools\CMake_64\bin;$qt\bin;$env:PATH"
+# Use the newest installed Qt 6 MinGW kit and the newest MinGW compiler under Tools, so the script
+# follows what is installed instead of fixed version numbers.
+$qtKit = Get-ChildItem $qtRoot -Directory | Where-Object { $_.Name -match '^6\.\d+\.\d+$' -and (Test-Path "$($_.FullName)\mingw_64\bin\qmake.exe") } |
+    Sort-Object { [version]$_.Name } -Descending | Select-Object -First 1
+if (-not $qtKit) { Write-Host "No Qt 6 MinGW kit found under $qtRoot"; exit 1 }
+$qt = "$($qtKit.FullName)\mingw_64"
+$mingw = Get-ChildItem "$qtRoot\Tools" -Directory -Filter 'mingw*_64' | Where-Object { Test-Path "$($_.FullName)\bin\g++.exe" } |
+    Sort-Object Name -Descending | Select-Object -First 1
+if (-not $mingw) { Write-Host "No MinGW compiler (mingw*_64\bin\g++.exe) found under $qtRoot\Tools"; exit 1 }
+$gccDir = "$($mingw.FullName)\bin"
+$env:PATH = "$gccDir;$qtRoot\Tools\Ninja;$qtRoot\Tools\CMake_64\bin;$qt\bin;$env:PATH"
 
 # CMake caches absolute paths, so a build folder left over from before the project was moved
 # or renamed is unusable: recreate it. It only holds generated files.
@@ -26,8 +34,9 @@ if (Test-Path $cache) {
 }
 
 cmake -S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release "-DCMAKE_PREFIX_PATH=$qt" `
-      "-DCMAKE_C_COMPILER=$($mingw.Replace('\', '/'))/bin/gcc.exe" `
-      "-DCMAKE_CXX_COMPILER=$($mingw.Replace('\', '/'))/bin/g++.exe" `
+      "-DCMAKE_CXX_COMPILER=$($gccDir.Replace('\', '/'))/g++.exe" `
+      "-DCMAKE_C_COMPILER=$($gccDir.Replace('\', '/'))/gcc.exe" `
+      "-DCMAKE_RC_COMPILER=$($gccDir.Replace('\', '/'))/windres.exe" `
       "-DDOCKLY_NATIVE=$(if ($Native) { 'ON' } else { 'OFF' })"
 if ($LASTEXITCODE) { exit $LASTEXITCODE }
 cmake --build build

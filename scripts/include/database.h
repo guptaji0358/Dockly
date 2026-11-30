@@ -62,6 +62,9 @@ public:
     QJsonObject exportAll() const;
     bool importAll(const QJsonObject &data); // replaces library contents
 
+    // names of browsers this open moved from the Software list to the Browsers tab (empty when none)
+    QStringList movedBrowsers() const { return m_movedBrowsers; }
+
 private:
     QSqlDatabase lib() const { return QSqlDatabase::database(m_libConn); }
     QSqlDatabase cat() const { return QSqlDatabase::database(m_catConn); }
@@ -73,4 +76,5 @@ private:
     QString m_catConn = QStringLiteral("lh_catalog_%1").arg(quintptr(this), 0, 16);
     bool m_libraryIsNew = false;
     bool m_open = false;
+    QStringList m_movedBrowsers;
 };

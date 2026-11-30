@@ -1,11 +1,15 @@
 import QtQuick
 import QtQuick.Controls
 import QtQuick.Layouts
+import LH
 
 // Software browser: programs from the hidden catalog as glowing tiles. Tap tiles to load them
 // into the cargo tray, then add the whole selection. A radar sweep shows while scanning.
+// The same picker serves the Browsers hub (category = LH.Browser): the catalog is filtered to browsers.
 AppDialog {
     id: dlg
+    property int category: LH.Software
+    readonly property bool browsers: category === LH.Browser
     property var entries: []
     property var picked: ({})   // target -> name
     readonly property int pickedCount: Object.keys(picked).length
@@ -17,13 +21,14 @@ AppDialog {
 
     signal customize(string target, string name) // a single program: let the user set name + icon first
 
-    function openPicker() {
+    function openPicker(cat) {
+        category = cat
         picked = ({})
         search.text = ""
         reload()
         open()
     }
-    function reload() { entries = core.catalogSearch(search.text, 300) }
+    function reload() { entries = core.catalogSearch(search.text, 300, category) }
     function toggle(target, name) {
         const p = Object.assign({}, picked)
         if (p[target] !== undefined)
@@ -73,7 +78,7 @@ AppDialog {
             spacing: 0
             Text {
                 textFormat: Text.PlainText
-                text: "SOFTWARE BROWSER"
+                text: dlg.browsers ? "BROWSER PICKER" : "SOFTWARE BROWSER"
                 color: dlg.th.text
                 font.pixelSize: 17
                 font.weight: Font.Bold
@@ -82,6 +87,8 @@ AppDialog {
             Text {
                 textFormat: Text.PlainText
                 text: core.scanning ? "Scanning your Start Menu…"
+                      : dlg.browsers ? (dlg.entries.length === 0 ? "No browsers found yet - scan this PC or browse for an .exe"
+                                                                : dlg.entries.length + " browsers found by the scan")
                       : dlg.total === 0 ? "Nothing detected yet - scan this PC or browse for an .exe"
                       : dlg.total + " programs detected" + (dlg.entries.length >= 300 ? "  ·  showing 300, search to narrow" : "")
                 color: dlg.th.subtext
@@ -101,7 +108,7 @@ AppDialog {
                 anchors.fill: parent
                 leftPadding: 40
                 rightPadding: 12
-                placeholderText: "Filter programs…"
+                placeholderText: dlg.browsers ? "Filter browsers…" : "Filter programs…"
                 color: dlg.th.text
                 placeholderTextColor: dlg.th.subtext
                 verticalAlignment: TextInput.AlignVCenter
@@ -120,12 +127,12 @@ AppDialog {
             iconName: "open"
             tip: "Browse for an .exe…"
             onClicked: {
-                const f = core.pickFiles("Add Software", core.fileFilter(0), true)
+                const f = core.pickFiles(dlg.browsers ? "Add Browser" : "Add Software", core.fileFilter(dlg.category), true)
                 if (f.length === 1) {
                     dlg.close()
                     dlg.customize(f[0], "")
                 } else if (f.length > 1) {
-                    core.addFiles(0, f)
+                    core.addFiles(dlg.category, f)
                     dlg.close()
                 }
             }
@@ -284,13 +291,15 @@ AppDialog {
                 enabled: dlg.pickedCount > 0
                 onClicked: {
                     const list = []
-                    for (const t in dlg.picked)
-                        list.push({target: t, name: dlg.picked[t]})
+                    for (const t in dlg.picked) {
+                        const src = dlg.entries.find(e => e.target === t)
+                        list.push({target: t, name: dlg.picked[t], installDir: src ? src.installDir : ""})
+                    }
                     dlg.close()
                     if (list.length === 1)
                         dlg.customize(list[0].target, list[0].name)
                     else if (list.length > 1)
-                        core.addSoftware(list)
+                        core.addSoftware(list, dlg.category)
                 }
             }
         }

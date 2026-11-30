@@ -6,6 +6,8 @@
 #include "iconpack.h"
 #include "procinspect.h"
 #include "itemmodel.h"
+#include "browserdiscovery.h"
+#include <QDir>
 
 #include <QApplication>
 #include <QClipboard>
@@ -369,7 +371,9 @@ private slots:
     {
         QDir().mkpath(QFileInfo(d.filePath(rel)).absolutePath());
         QFile f(d.filePath(rel));
-        f.open(QIODevice::WriteOnly);
+        // Without a file the duplicate/stale checks below would test nothing, so stop the run loudly.
+        if (!f.open(QIODevice::WriteOnly))
+            qFatal("touch: cannot create %s: %s", qPrintable(f.fileName()), qPrintable(f.errorString()));
         f.write("x");
         return d.filePath(rel);
     }
@@ -1598,6 +1602,62 @@ private slots:
         QCOMPARE(V(r, me).cardId, QString("me"));
         QCOMPARE(V(r, me).cls, Class::Main);
         QVERIFY2(t.elapsed() < 3000, "process inspection should take well under 3 s");
+    }
+    // Browser cards: the category, its JSON form and its database row keep the browser type. Nothing is launched.
+    void browserCategoryRoundTrips()
+    {
+        Item b;
+        b.id = "browser-json";
+        b.category = LH::Browser;
+        b.name = "Test Browser";
+        b.target = "C:/fake/browser.exe";
+        b.browserType = "chromium";
+        const Item back = Item::fromJson(b.toJson());
+        QCOMPARE(back.category, LH::Browser);
+        QCOMPARE(back.browserType, QString("chromium"));
+        QCOMPARE(Item::categoryFromKey(Item::categoryKey(LH::Browser)), LH::Browser);
+        QCOMPARE(Item::categoryLabel(LH::Browser), QString("Browser"));
+        QVERIFY(!Item().toJson().contains("browserType"));
+    }
+
+    // The Browser hub uses the software catalog: the browser filter keeps only known browser executables.
+    void browserCatalogFilterKeepsBrowsers()
+    {
+        for (const QVariant &v : core->catalogSearch({}, 5000, LH::Browser)) {
+            const QVariantMap row = v.toMap();
+            QVERIFY(BrowserDiscovery::isKnownEntry(row.value("target").toString(), row.value("installDir").toString()));
+        }
+        QVERIFY(core->catalogSearch({}, 5000, LH::Browser).size() <= core->catalogSearch({}, 5000).size());
+    }
+
+    // Apps-folder browsers (Chrome, Edge) have a shell:AppsFolder target; their engine is found in the install dir.
+    void shellEntryBrowserEngineFromInstallDir()
+    {
+        QTemporaryDir dir;
+        QVERIFY(dir.isValid());
+        QVERIFY(QFile(dir.filePath("chrome.exe")).open(QIODevice::WriteOnly));
+        QCOMPARE(BrowserDiscovery::engineFor("shell:AppsFolder\\Chrome", dir.path()), QString("chromium"));
+        QVERIFY(BrowserDiscovery::isKnownEntry("shell:AppsFolder\\Chrome", dir.path()));
+        QCOMPARE(BrowserDiscovery::engineFor("shell:AppsFolder\\Chrome", {}), QString("other"));
+        QVERIFY(!BrowserDiscovery::isKnownEntry("shell:AppsFolder\\Notepad", dir.path() + "/missing"));
+    }
+
+    // Adding a browser is user-driven (through the picker or the item dialog): one card per executable,
+    // stored as a Browser card with its engine type. Nothing is launched.
+    void addBrowserDedupesAndStoresType()
+    {
+        const QString exe = m_realFile.fileName(); // an existing file; never launched
+        QCOMPARE(core->addSoftware({QVariantMap{{"name", "Fake Browser"}, {"target", exe}}}, LH::Browser), 1);
+        QCOMPARE(core->addSoftware({QVariantMap{{"name", "Fake Browser again"}, {"target", exe}}}, LH::Browser), 0);
+        QString id;
+        for (const QVariant &v : core->browserCards())
+            if (QDir::toNativeSeparators(v.toMap().value("target").toString()) == QDir::toNativeSeparators(exe))
+                id = v.toMap().value("id").toString();
+        QVERIFY(!id.isEmpty());
+        const Item it = core->item(id);
+        QCOMPARE(it.category, LH::Browser);
+        QCOMPARE(it.browserType, BrowserDiscovery::browserTypeFor(exe));
+        core->removeItem(id);
     }
 };
 

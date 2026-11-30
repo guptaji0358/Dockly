@@ -20,6 +20,7 @@ struct Item {
     QStringList tags; // user labels, lowercase, no spaces or commas
     LH::Status status = LH::Normal; // runtime only, recomputed by validation
     QDateTime lastOpened;
+    QString browserType; // browser cards only: chromium | gecko | other; empty = none
     QStringList members; // collections only; filled for backup export, otherwise queried from the DB
     int memberCount = 0; // runtime: number of members (collections)
 

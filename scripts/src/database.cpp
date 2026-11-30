@@ -1,4 +1,5 @@
 #include "database.h"
+#include "browserdiscovery.h"
 
 #include <algorithm>
 
@@ -52,7 +53,31 @@ bool Database::open(const QString &dir)
     q.exec("ALTER TABLE items ADD COLUMN tags TEXT NOT NULL DEFAULT ''"); // comma-separated, fails harmlessly when it exists
     q.exec("ALTER TABLE items ADD COLUMN args TEXT NOT NULL DEFAULT ''"); // shortcut arguments; fails harmlessly when it exists
     q.exec("ALTER TABLE items ADD COLUMN guard INTEGER NOT NULL DEFAULT 1"); // Background Process Guard switch (1 = on); existing cards get 1; fails harmlessly when it exists
+    q.exec("ALTER TABLE items ADD COLUMN browser_type TEXT NOT NULL DEFAULT ''"); // Browser cards: chromium | gecko | other; fails harmlessly when it exists
     q.exec("ALTER TABLE items ADD COLUMN own INTEGER NOT NULL DEFAULT 0"); // collection made by the user; fails harmlessly when it exists
+    // Browsers saved as regular software before the Browsers tab existed: mark them (rows are kept,
+    // only browser_type is set) so the Software tab can leave them out. Runs on every open; cheap.
+    {
+        QSqlQuery scan(l);
+        QVector<std::pair<QString, QString>> found; // id, engine
+        m_movedBrowsers.clear();
+        if (scan.exec("SELECT id,target,name FROM items WHERE category=0 AND browser_type=''")) {
+            while (scan.next()) {
+                const QString engine = BrowserDiscovery::engineFor(scan.value(1).toString(), QString());
+                if (engine != QLatin1String("other")) {
+                    found.append({scan.value(0).toString(), engine});
+                    m_movedBrowsers.append(scan.value(2).toString());
+                }
+            }
+        }
+        QSqlQuery mark(l);
+        mark.prepare("UPDATE items SET browser_type=? WHERE id=?");
+        for (const auto &[id, engine] : found) {
+            mark.addBindValue(engine);
+            mark.addBindValue(id);
+            mark.exec();
+        }
+    }
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_cat ON items(category, name COLLATE NOCASE)");
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_norm ON items(category, norm)");
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_fav ON items(favorite)");
@@ -134,7 +159,8 @@ static Item rowToItem(QSqlQuery &q)
     it.tags = Item::parseTags(q.value(8).toString());
     it.args = q.value(9).toString();
     it.guard = q.value(10).toInt() != 0;
-    it.ownList = q.value(11).toInt() != 0;
+    it.browserType = q.value(11).toString();
+    it.ownList = q.value(12).toInt() != 0;
     return it;
 }
 
@@ -143,7 +169,7 @@ bool Database::getItem(const QString &id, Item &out) const
     if (!m_open)
         return {};
     QSqlQuery q(lib());
-    q.prepare("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard,own FROM items WHERE id=?");
+    q.prepare("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard,browser_type,own FROM items WHERE id=?");
     q.addBindValue(id);
     if (!q.exec() || !q.next())
         return false;
@@ -193,7 +219,15 @@ QStringList Database::queryIds(int mode, int category, const QString &search, co
         break;
     default:
         sql = "SELECT id FROM items WHERE 1=1";
-        if (category != LH::AllCategories) {
+        // Browsers list = Browser cards plus browsers saved as software; the Software list leaves browsers out.
+        // Nothing is moved or deleted: only the listing changes.
+        if (category == LH::Browser) {
+            sql += " AND (category=? OR (category=? AND browser_type<>''))";
+            binds << int(LH::Browser) << int(LH::Software);
+        } else if (category == LH::Software) {
+            sql += " AND category=? AND browser_type=''";
+            binds << category;
+        } else if (category != LH::AllCategories) {
             sql += " AND category=?";
             binds << category;
         }
@@ -223,7 +257,7 @@ bool Database::insertItem(const Item &it)
     if (!m_open)
         return {};
     QSqlQuery q(lib());
-    q.prepare("INSERT INTO items(id,category,name,target,norm,favorite,last_opened,status,icon,tags,args,guard,own) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)");
+    q.prepare("INSERT INTO items(id,category,name,target,norm,favorite,last_opened,status,icon,tags,args,guard,browser_type,own) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)");
     q.addBindValue(it.id);
     q.addBindValue(int(it.category));
     q.addBindValue(it.name);
@@ -236,6 +270,7 @@ bool Database::insertItem(const Item &it)
     q.addBindValue(it.tags.isEmpty() ? QStringLiteral("") : it.tags.join(QLatin1Char(','))); // never bind NULL
     q.addBindValue(it.args.isNull() ? QStringLiteral("") : it.args);
     q.addBindValue(it.guard ? 1 : 0);
+    q.addBindValue(it.browserType.isNull() ? QStringLiteral("") : it.browserType); // never bind NULL
     q.addBindValue(it.ownList ? 1 : 0);
     return q.exec();
 }
@@ -640,7 +675,7 @@ QJsonObject Database::exportAll() const
         return {};
     QJsonArray items;
     QSqlQuery q(lib());
-    q.exec("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard,own FROM items ORDER BY rowid");
+    q.exec("SELECT id,category,name,target,favorite,last_opened,status,icon,tags,args,guard,browser_type,own FROM items ORDER BY rowid");
     while (q.next()) {
         Item it = rowToItem(q);
         if (it.category == LH::Collection)

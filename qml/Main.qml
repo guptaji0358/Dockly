@@ -52,6 +52,7 @@ ApplicationWindow {
     readonly property var tabs: [
         {icon: "home", name: "Home", full: "Home"},
         {icon: "software", name: "Software", full: "Software Hub"},
+        {icon: "web", name: "Browsers", full: "Browsers"},
         {icon: "documents", name: "Documents", full: "Documents Hub"},
         {icon: "entertainment", name: "Entertainment", full: "Entertainment Hub"},
         {icon: "web", name: "Web", full: "Web Shortcuts"},
@@ -64,6 +65,7 @@ ApplicationWindow {
     // "#tag" filters in the search box; alias is an extra spelling (#docs, #media, #links)
     readonly property var searchTags: [
         {key: "software", alias: "apps", cat: LH.Software, hint: "Installed programs"},
+        {key: "browsers", alias: "browser", cat: LH.Browser, hint: "Installed web browsers"},
         {key: "documents", alias: "docs", cat: LH.Document, hint: "Files and folders"},
         {key: "entertainment", alias: "media", cat: LH.Entertainment, hint: "Music, video, games"},
         {key: "web", alias: "links", cat: LH.Web, hint: "Websites and shortcuts"},
@@ -79,6 +81,9 @@ ApplicationWindow {
     readonly property var allSearchTags: searchTags.concat(
         userTags.filter(t => !searchTags.some(c => c.key === t.tag || c.alias === t.tag))
                 .map(t => ({key: t.tag, alias: "", cat: -1, tag: true, hint: "Tag  ·  " + t.count + " item(s)"})))
+
+    // Ctrl+1..9 -> tab index. Ctrl+1..8 keep their old tabs; Ctrl+9 is the new Browsers tab.
+    readonly property var shortcutTabs: [0, 1, 3, 4, 5, 6, 7, 8, 2]
 
     // ---- actions shared by every page ---------------------------------
 
@@ -140,7 +145,8 @@ ApplicationWindow {
         else if (files.length > 1)
             core.addFiles(category, files) // several: added directly, icons via Edit
     }
-    function addSoftware() { softwareDialog.openPicker() }
+    function addSoftware() { softwareDialog.openPicker(LH.Software) }
+    function addBrowsers() { softwareDialog.openPicker(LH.Browser) }
     function addUrl() { itemDialog.openAdd(LH.Web) }
     function addCollection() { itemDialog.openAdd(LH.Collection) }
     function pickExisting(collectionId) { pickDialog.openFor(collectionId) }
@@ -188,13 +194,13 @@ ApplicationWindow {
         }
         if (startDialog === "software") {
             core.refreshSoftware()
-            softwareDialog.openPicker()
+            softwareDialog.openPicker(LH.Software)
         }
         if (startPage >= 0) {
             tab = startPage
         } else {
             const d = core.settings.values.defaultTab
-            tab = d === "software" ? 1 : (d === "custom" ? 5 : 0)
+            tab = d === "software" ? 1 : (d === "custom" ? 6 : 0)
         }
     }
 
@@ -576,13 +582,14 @@ ApplicationWindow {
         // so hidden pages (and their images and delegates) do not sit in RAM.
         Loader { active: win.keep(0); sourceComponent: HomePage { host: win; search: win.query } }
         Loader { active: win.keep(1); sourceComponent: CategoryPage { host: win; category: LH.Software } }
-        Loader { active: win.keep(2); sourceComponent: CategoryPage { host: win; category: LH.Document } }
-        Loader { active: win.keep(3); sourceComponent: CategoryPage { host: win; category: LH.Entertainment } }
-        Loader { active: win.keep(4); sourceComponent: CategoryPage { host: win; category: LH.Web } }
-        Loader { active: win.keep(5); sourceComponent: CollectionsPage { host: win } }
-        Loader { active: win.keep(6); sourceComponent: SitesPage { host: win } }
-        Loader { active: win.keep(7); sourceComponent: ConnectorsPage { host: win } }
-        Loader { active: win.keep(8); sourceComponent: SettingsPage { host: win } }
+        Loader { active: win.keep(2); sourceComponent: CategoryPage { host: win; category: LH.Browser } }
+        Loader { active: win.keep(3); sourceComponent: CategoryPage { host: win; category: LH.Document } }
+        Loader { active: win.keep(4); sourceComponent: CategoryPage { host: win; category: LH.Entertainment } }
+        Loader { active: win.keep(5); sourceComponent: CategoryPage { host: win; category: LH.Web } }
+        Loader { active: win.keep(6); sourceComponent: CollectionsPage { host: win } }
+        Loader { active: win.keep(7); sourceComponent: SitesPage { host: win } }
+        Loader { active: win.keep(8); sourceComponent: ConnectorsPage { host: win } }
+        Loader { active: win.keep(9); sourceComponent: SettingsPage { host: win } }
     }
 
     // ---- floating detail panel ---------------------------------------------------------
@@ -706,7 +713,7 @@ ApplicationWindow {
                 items.push(drop.text.trim())
             }
             // the tab you're on hints where files of an unknown type go
-            const hints = [-1, LH.Software, LH.Document, LH.Entertainment, LH.Web, -1, -1, -1, -1]
+            const hints = [-1, LH.Software, -1, LH.Document, LH.Entertainment, LH.Web, -1, -1, -1, -1]
             core.addDropped(items, hints[win.tab])
         }
     }
@@ -734,10 +741,10 @@ ApplicationWindow {
     NumberAnimation { id: fade; target: stack; property: "opacity"; from: 0; to: 1; duration: 180 }
 
     Repeater {
-        model: 8
+        model: 9
         delegate: Item {
             required property int index
-            Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: win.tab = index }
+            Shortcut { sequence: "Ctrl+" + (index + 1); onActivated: win.tab = win.shortcutTabs[index] }
         }
     }
 
@@ -928,7 +935,7 @@ ApplicationWindow {
     PickDialog { id: pickDialog }
     PickSoftwareDialog {
         id: softwareDialog
-        onCustomize: (target, name) => itemDialog.openAddTarget(LH.Software, target, name)
+        onCustomize: (target, name) => itemDialog.openAddTarget(softwareDialog.category, target, name)
     }
     ChoiceDialog { id: choice }
     ArgsDialog { id: argsDialog }

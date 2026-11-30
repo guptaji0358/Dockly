@@ -5,7 +5,7 @@
 namespace LH {
 Q_NAMESPACE
 
-enum Category { AllCategories = -1, Software = 0, Document, Entertainment, Web, Collection };
+enum Category { AllCategories = -1, Software = 0, Document, Entertainment, Web, Collection, Browser };
 Q_ENUM_NS(Category)
 
 // Not a stored category: SiteViewBase + n is the view of the n-th site (see Sites::viewIds), listing the
