@@ -27,7 +27,9 @@
     const btn = $("[data-theme-toggle]");
     if (btn) {
       const next = theme === "light" ? "dark" : "light";
-      btn.setAttribute("aria-label", `Switch to ${next} theme`);
+      const label = `Switch to ${next} theme`;
+      btn.setAttribute("aria-label", label);
+      btn.setAttribute("data-tooltip", label);
       btn.setAttribute("aria-pressed", String(theme === "dark"));
     }
   };
@@ -51,11 +53,14 @@
     nav?.classList.remove("is-open");
     navToggle?.setAttribute("aria-expanded", "false");
     navToggle?.setAttribute("aria-label", "Open navigation");
+    navToggle?.setAttribute("data-tooltip", "Open navigation");
   };
   navToggle?.addEventListener("click", () => {
     const open = nav?.classList.toggle("is-open") ?? false;
+    const label = open ? "Close navigation" : "Open navigation";
     navToggle.setAttribute("aria-expanded", String(open));
-    navToggle.setAttribute("aria-label", open ? "Close navigation" : "Open navigation");
+    navToggle.setAttribute("aria-label", label);
+    navToggle.setAttribute("data-tooltip", label);
   });
   $$(".site-nav a").forEach((a) => a.addEventListener("click", closeNav));
   document.addEventListener("click", (e) => {
@@ -84,6 +89,52 @@
       $$("[data-view]", root).forEach((v) => v.classList.toggle("is-active", v.dataset.view === target));
       const label = $("[data-app-title]", root);
       if (label) label.textContent = btn.dataset.appLabel || btn.textContent.trim();
+    });
+  });
+
+  /* App mock layout switcher */
+  $$("[data-app-layout]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const layout = btn.dataset.appLayout;
+      const root = btn.closest("[data-app-demo]");
+      if (!root || !layout) return;
+      root.dataset.layout = layout;
+      $$("[data-app-layout]", root).forEach((b) => {
+        const active = b === btn;
+        b.classList.toggle("is-active", active);
+        b.setAttribute("aria-pressed", String(active));
+      });
+    });
+  });
+
+  /* Copy-to-clipboard icon buttons */
+  $$("[data-copy]").forEach((btn) => {
+    let timer;
+    btn.addEventListener("click", async () => {
+      const text = btn.dataset.copy;
+      if (!text) return;
+      try {
+        await navigator.clipboard.writeText(text);
+      } catch {
+        const area = document.createElement("textarea");
+        area.value = text;
+        area.style.position = "fixed";
+        area.style.opacity = "0";
+        document.body.appendChild(area);
+        area.select();
+        document.execCommand("copy");
+        area.remove();
+      }
+      const idleLabel = btn.dataset.copyLabel || "Copy";
+      btn.classList.add("is-copied");
+      btn.setAttribute("data-tooltip", "Copied!");
+      btn.setAttribute("aria-label", "Copied!");
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        btn.classList.remove("is-copied");
+        btn.setAttribute("data-tooltip", idleLabel);
+        btn.setAttribute("aria-label", idleLabel);
+      }, 1800);
     });
   });
 
