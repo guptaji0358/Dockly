@@ -1061,6 +1061,303 @@
     }
   };
 
+  /* Connectors Page Interactive Showcase */
+  const setupConnectorsExperience = () => {
+    const flow = $("[data-conn-flow]");
+    if (flow) {
+      const flowData = {
+        bridge: {
+          src: "Chrome / Edge / Brave", srcSub: "MV3 Extension · Alt+Shift+D",
+          mid: "127.0.0.1:47821", midSub: "Bearer token · CORS ext-only",
+          dst: "Sites & library.db", dstSub: "Auto-filed web shortcut",
+          log: "<code>POST /add</code> → Host verified (<code>127.0.0.1</code>) → Token valid → Filed into <strong>Sites · GitHub</strong>"
+        },
+        importers: {
+          src: "Bookmarks · GitHub · VS Code", srcSub: "JSON · REST API · state.vscdb",
+          mid: "ConnectorPicker", midSub: "Selective check & group",
+          dst: "library.db", dstSub: "Web & vscode:// cards",
+          log: "Selective import: only user-checked entries become cards (optional new collection for GitHub repos)."
+        },
+        system: {
+          src: "Win32 · XInput · Rust FFI", srcSub: "Registry · Hotkeys · DLL",
+          mid: "Guard & NativeBridge", midSub: "Read-only / DN_ABI_VERSION 2",
+          dst: "catalog.db & UI", dstSub: "On-demand & focus-only",
+          log: "<code>DOCKLY_NATIVE=OFF</code> by default; XInput &amp; <code>dockly_native.dll</code> degrade gracefully when absent."
+        }
+      };
+      const srcEl = $("[data-flow-src]", flow);
+      const srcSubEl = $("[data-flow-src-sub]", flow);
+      const midEl = $("[data-flow-mid]", flow);
+      const midSubEl = $("[data-flow-mid-sub]", flow);
+      const dstEl = $("[data-flow-dst]", flow);
+      const dstSubEl = $("[data-flow-dst-sub]", flow);
+      const logEl = $("[data-flow-log]", flow);
+
+      $$("[data-flow-mode]", flow).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const d = flowData[btn.dataset.flowMode];
+          if (!d) return;
+          $$("[data-flow-mode]", flow).forEach((b) => {
+            const on = b === btn;
+            b.classList.toggle("is-active", on);
+            b.setAttribute("aria-pressed", String(on));
+          });
+          if (srcEl) srcEl.textContent = d.src;
+          if (srcSubEl) srcSubEl.textContent = d.srcSub;
+          if (midEl) midEl.textContent = d.mid;
+          if (midSubEl) midSubEl.textContent = d.midSub;
+          if (dstEl) dstEl.textContent = d.dst;
+          if (dstSubEl) dstSubEl.textContent = d.dstSub;
+          if (logEl) logEl.innerHTML = d.log;
+        });
+      });
+    }
+
+    const cGrid = $("[data-conn-grid]");
+    if (!cGrid) return;
+
+    const cCards = $$("[data-ccat]", cGrid);
+    const catBtns = $$("[data-conn-cat]");
+    const typeSel = $("[data-conn-type]");
+    const sortSel = $("[data-conn-sort]");
+    const searchIn = $("[data-conn-search]");
+    const emptyMsg = $("[data-conn-empty]");
+    const resetBtn = $("[data-conn-reset]");
+
+    cCards.forEach((c, idx) => { c.dataset.cidx = String(idx); });
+
+    let activeCat = "all";
+    let activeType = "all";
+    let searchTerm = "";
+
+    const applyConnFilters = () => {
+      let visible = 0;
+      cCards.forEach((card) => {
+        const catMatch = activeCat === "all" || card.dataset.ccat === activeCat;
+        const typeMatch = activeType === "all" || card.dataset.ctype === activeType;
+        const hay = `${card.dataset.cname || ""} ${card.dataset.ckeys || ""} ${card.textContent || ""}`.toLowerCase();
+        const keyMatch = !searchTerm || hay.includes(searchTerm);
+        const show = catMatch && typeMatch && keyMatch;
+        card.hidden = !show;
+        if (show) {
+          visible += 1;
+          card.classList.add("is-visible");
+        }
+      });
+      if (emptyMsg) emptyMsg.hidden = visible > 0;
+    };
+
+    catBtns.forEach((btn) => {
+      btn.addEventListener("click", () => {
+        activeCat = btn.dataset.connCat || "all";
+        catBtns.forEach((b) => {
+          const on = b === btn;
+          b.classList.toggle("is-active", on);
+          b.setAttribute("aria-pressed", String(on));
+        });
+        applyConnFilters();
+      });
+    });
+
+    typeSel?.addEventListener("change", () => {
+      activeType = typeSel.value || "all";
+      applyConnFilters();
+    });
+
+    sortSel?.addEventListener("change", () => {
+      const mode = sortSel.value || "default";
+      const rank = { implemented: 0, experimental: 1 };
+      const sorted = [...cCards].sort((a, b) => {
+        if (mode === "az") return (a.dataset.cname || "").localeCompare(b.dataset.cname || "");
+        if (mode === "status") {
+          const d = (rank[a.dataset.cstatus] ?? 9) - (rank[b.dataset.cstatus] ?? 9);
+          return d !== 0 ? d : (a.dataset.cname || "").localeCompare(b.dataset.cname || "");
+        }
+        return Number(a.dataset.cidx) - Number(b.dataset.cidx);
+      });
+      sorted.forEach((el) => cGrid.appendChild(el));
+    });
+
+    searchIn?.addEventListener("input", () => {
+      searchTerm = searchIn.value.trim().toLowerCase();
+      applyConnFilters();
+    });
+
+    resetBtn?.addEventListener("click", () => {
+      activeCat = "all";
+      activeType = "all";
+      searchTerm = "";
+      if (typeSel) typeSel.value = "all";
+      if (sortSel) sortSel.value = "default";
+      if (searchIn) searchIn.value = "";
+      catBtns.forEach((b) => {
+        const on = b.dataset.connCat === "all";
+        b.classList.toggle("is-active", on);
+        b.setAttribute("aria-pressed", String(on));
+      });
+      cCards.sort((a, b) => Number(a.dataset.cidx) - Number(b.dataset.cidx)).forEach((el) => cGrid.appendChild(el));
+      applyConnFilters();
+    });
+
+    /* Card 1: Browser Bridge endpoint simulator */
+    const bridgeOut = $("[data-bridge-out]", cGrid);
+    const bridgeMap = {
+      "/ping": '<code>200 OK</code> · <code>{"ok":true,"app":"Dockly","collections":3,"sites":5}</code>',
+      "/match": '<code>200 OK</code> · <code>{"exists":false,"site":"GitHub","group":"guptaji0358"}</code>',
+      "/add": '<code>200 OK</code> · <code>{"ok":true,"added":1}</code> (filed via site rule)'
+    };
+    $$("[data-bridge-ep]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-bridge-ep]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (bridgeOut) bridgeOut.innerHTML = bridgeMap[btn.dataset.bridgeEp] || "";
+      });
+    });
+
+    /* Card 2: Bookmarks source switcher */
+    const bmOut = $("[data-bm-out]", cGrid);
+    const bmMap = {
+      chrome: 'Found 42 <code>http(s)</code> bookmarks in <code>Google\\Chrome\\User Data\\Default\\Bookmarks</code>',
+      edge: 'Found 28 <code>http(s)</code> bookmarks in <code>Microsoft\\Edge\\User Data\\Default\\Bookmarks</code>',
+      brave: 'Found 19 <code>http(s)</code> bookmarks in <code>BraveSoftware\\Brave-Browser\\User Data\\Default\\Bookmarks</code>'
+    };
+    $$("[data-bm-browser]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-bm-browser]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (bmOut) bmOut.innerHTML = bmMap[btn.dataset.bmBrowser] || "";
+      });
+    });
+
+    /* Card 3: GitHub fetch simulator */
+    const ghIn = $("[data-gh-input]", cGrid);
+    const ghOut = $("[data-gh-out]", cGrid);
+    $("[data-gh-run]", cGrid)?.addEventListener("click", () => {
+      const u = (ghIn?.value || "").trim();
+      const valid = /^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$/.test(u);
+      if (!ghOut) return;
+      ghOut.innerHTML = valid
+        ? `<code>200 OK</code> · Ready to open <strong>ConnectorPicker</strong> for <code>${u}</code> (groupable into a collection).`
+        : "Validation error: That doesn't look like a GitHub username.";
+    });
+
+    /* Card 4: VS Code scan simulator */
+    const vscOut = $("[data-vsc-out]", cGrid);
+    $("[data-vsc-scan]", cGrid)?.addEventListener("click", () => {
+      if (vscOut) vscOut.innerHTML = "Found 3 entries → <code>vscode://file/D:/Apps/Dockly</code>, <code>vscode://file/D:/Notes</code>";
+    });
+
+    /* Card 5: Sites rule matcher */
+    const siteOut = $("[data-site-out]", cGrid);
+    const siteMap = {
+      "https://github.com/guptaji0358/Dockly": "Matched site: <strong>GitHub</strong> · Group by path → <code>guptaji0358</code>",
+      "https://claude.ai/new": "Matched site: <strong>Claude</strong> · Group: <code>Claude</code> (mode: <code>none</code>)",
+      "https://chatgpt.com": "Matched site: <strong>ChatGPT</strong> · Group: <code>ChatGPT</code> (mode: <code>none</code>)",
+      "https://gemini.google.com": "Matched site: <strong>Gemini</strong> · Group: <code>Gemini</code> (mode: <code>none</code>)"
+    };
+    $$("[data-site-url]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-site-url]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (siteOut) siteOut.innerHTML = siteMap[btn.dataset.siteUrl] || "";
+      });
+    });
+
+    /* Card 6: Favicon step */
+    const favOut = $("[data-fav-out]", cGrid);
+    const favMap = {
+      html: 'Parses <code>apple-touch-icon</code> &amp; <code>rel="icon"</code>, preferring largest resolution.',
+      ico: 'Falls back to <code>/favicon.ico</code> when HTML tags are absent, then caches PNG.',
+      tile: 'Renders a deterministic colored letter tile if offline or no icon is published.'
+    };
+    $$("[data-fav-step]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-fav-step]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (favOut) favOut.innerHTML = favMap[btn.dataset.favStep] || "";
+      });
+    });
+
+    /* Card 7: Browser engine classifier */
+    const engOut = $("[data-eng-out]", cGrid);
+    const engMap = {
+      "msedge.exe": '<code>msedge.exe</code> → Engine: <strong>chromium</strong> (Extension bridge compatible)',
+      "firefox.exe": '<code>firefox.exe</code> → Engine: <strong>gecko</strong> (Detected in catalog.db)',
+      "arc.exe": '<code>arc.exe</code> → Engine: <strong>chromium</strong> (Extension bridge compatible)'
+    };
+    $$("[data-eng-exe]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-eng-exe]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (engOut) engOut.innerHTML = engMap[btn.dataset.engExe] || "";
+      });
+    });
+
+    /* Card 8: Software catalog sources */
+    const catOut = $("[data-cat-out]", cGrid);
+    const catMap = {
+      start: "Reads <code>.lnk</code> shortcuts, filtering out uninstallers, updaters, and redistributables.",
+      reg: "Reads HKLM/HKCU <code>Uninstall</code> &amp; <code>App Paths</code> keys without walking drives.",
+      uwp: "Discovers packaged Store apps via <code>shell:AppsFolder\\</code> targets."
+    };
+    $$("[data-cat-kind]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-cat-kind]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (catOut) catOut.innerHTML = catMap[btn.dataset.catKind] || "";
+      });
+    });
+
+    /* Card 9: Gamepad test */
+    const padOut = $("[data-pad-out]", cGrid);
+    const padMap = {
+      "D-Pad": "D-Pad → Navigates active grid or Radial Ring selection (focus-only).",
+      A: "Button A → Launches selected card or activates current item.",
+      Y: "Button Y → Toggles Radial Ring command surface."
+    };
+    $$("[data-pad-btn]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-pad-btn]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (padOut) padOut.textContent = padMap[btn.dataset.padBtn] || "";
+      });
+    });
+
+    /* Card 10: Rust Native FFI */
+    const rustOut = $("[data-rust-out]", cGrid);
+    const rustMap = {
+      usb: '<code>dn_device_list(DN_DEVICE_USB)</code> · Returns VID/PID &amp; status; degrades cleanly if DLL absent.',
+      storage: '<code>dn_device_list(DN_DEVICE_STORAGE)</code> · Lists volumes, removable flags &amp; free bytes.',
+      watch: '<code>dn_watch_open()</code> · Tracks device arrival/removal counts safely across threads.'
+    };
+    $$("[data-rust-kind]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-rust-kind]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (rustOut) rustOut.innerHTML = rustMap[btn.dataset.rustKind] || "";
+      });
+    });
+
+    /* Card 11: Hotkeys & Tray */
+    const hkOut = $("[data-hk-out]", cGrid);
+    const hkMap = {
+      launcher: '<kbd>Alt</kbd>+<kbd>Space</kbd> opens Quick Launcher over any full-screen or desktop window.',
+      dock: '<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>D</kbd> toggles the Edge Dock (respects DockGuard).',
+      tray: '<code>--minimized</code> starts Dockly directly in the Windows system tray.'
+    };
+    $$("[data-hk-key]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-hk-key]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (hkOut) hkOut.innerHTML = hkMap[btn.dataset.hkKey] || "";
+      });
+    });
+
+    /* Card 12: Backup & Migration */
+    const bakOut = $("[data-bak-out]", cGrid);
+    const bakMap = {
+      export: '<code>backupTo()</code> writes cards, collections &amp; settings to <code>backups\\</code>.',
+      migrate: 'First-run migration imports legacy <code>data.json</code> → <code>data.json.migrated</code>.'
+    };
+    $$("[data-bak-mode]", cGrid).forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $$("[data-bak-mode]", cGrid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        if (bakOut) bakOut.innerHTML = bakMap[btn.dataset.bakMode] || "";
+      });
+    });
+  };
+
   setupTextReveals();
   prepareStagger();
   setupHeroAmbient();
@@ -1068,6 +1365,7 @@
   setupPreviews();
   setupAppCardFeedback();
   setupFeaturesExperience();
+  setupConnectorsExperience();
   setupPointerEffects();
   setupDividersAndSteps();
   setupSmoothFaq();
