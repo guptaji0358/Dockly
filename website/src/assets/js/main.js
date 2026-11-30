@@ -549,12 +549,525 @@
     update();
   };
 
+  /* Features page: interactive spatial hero, 4-act theater, data inspector & skin studio */
+  const setupFeaturesExperience = () => {
+    /* 1. Hero Spatial & Radial Ring Stage */
+    const heroStage = $("[data-hero-stage]");
+    if (heroStage) {
+      const labelEl = $("[data-hero-stage-label]", heroStage);
+      const statusEl = $("[data-hero-stage-status]", heroStage);
+      const modeNames = {
+        honeycomb: "Honeycomb spatial map",
+        orbit: "Orbit spatial view",
+        ring: "Radial ring (Ctrl+Space)"
+      };
+      const setMode = (mode) => {
+        heroStage.dataset.mode = mode;
+        $$("[data-hero-mode]", heroStage).forEach((btn) => {
+          const active = btn.dataset.heroMode === mode;
+          btn.classList.toggle("is-active", active);
+          btn.setAttribute("aria-pressed", String(active));
+        });
+        if (labelEl) labelEl.textContent = modeNames[mode] || mode;
+      };
+      $$("[data-hero-mode]", heroStage).forEach((btn) => {
+        btn.addEventListener("click", () => setMode(btn.dataset.heroMode));
+      });
+      $$(".hex-node, .ring-node", heroStage).forEach((node) => {
+        node.addEventListener("click", () => {
+          $$(".hex-node", heroStage).forEach((n) => n.classList.remove("is-selected"));
+          if (node.classList.contains("hex-node")) node.classList.add("is-selected");
+          if (statusEl) {
+            statusEl.textContent = `${node.dataset.nodeName} — ${node.dataset.nodeKind}`;
+          }
+        });
+      });
+      $("[data-ring-pulse]", heroStage)?.addEventListener("click", () => {
+        setMode("honeycomb");
+        if (statusEl) statusEl.textContent = "Returned to Honeycomb spatial map";
+      });
+    }
+
+    /* 2. 4-Act Interactive Feature Theater */
+    const theater = $("[data-feature-theater]");
+    if (theater) {
+      const tabs = $$("[data-theater-tab]", theater);
+      const panels = $$("[data-theater-panel]", theater);
+      const activateTab = (name) => {
+        tabs.forEach((t) => {
+          const active = t.dataset.theaterTab === name;
+          t.classList.toggle("is-active", active);
+          t.setAttribute("aria-selected", String(active));
+        });
+        panels.forEach((p) => {
+          const active = p.dataset.theaterPanel === name;
+          p.classList.toggle("is-active", active);
+          p.hidden = !active;
+        });
+      };
+      tabs.forEach((tab, idx) => {
+        tab.addEventListener("click", () => activateTab(tab.dataset.theaterTab));
+        tab.addEventListener("keydown", (e) => {
+          if (!["ArrowDown", "ArrowUp", "ArrowLeft", "ArrowRight"].includes(e.key)) return;
+          e.preventDefault();
+          const dir = (e.key === "ArrowDown" || e.key === "ArrowRight") ? 1 : -1;
+          const next = tabs[(idx + dir + tabs.length) % tabs.length];
+          next.focus();
+          activateTab(next.dataset.theaterTab);
+        });
+      });
+
+      /* Act 1: Layout & Card Size simulator */
+      const simSurface = $("[data-sim-surface]", theater);
+      const simLabel = $("[data-sim-layout-label]", theater);
+      $$("[data-sim-layout]", theater).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const layout = btn.dataset.simLayout;
+          if (simSurface) simSurface.dataset.layout = layout;
+          if (simLabel) simLabel.textContent = layout.charAt(0).toUpperCase() + layout.slice(1);
+          $$("[data-sim-layout]", theater).forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+        });
+      });
+      $("[data-sim-size]", theater)?.addEventListener("input", (e) => {
+        if (simSurface) simSurface.dataset.size = e.target.value;
+      });
+
+      /* Act 2: Quick Launcher (Alt+Space) */
+      const qlInput = $("[data-ql-input]", theater);
+      const qlResults = $("[data-ql-results]", theater);
+      const qlFeedback = $("[data-ql-feedback]", theater);
+      const qlItems = [
+        { name: "Visual Studio Code", cat: "Software", fav: true, recent: true },
+        { name: "GitHub · Dockly", cat: "Web · Sites", fav: true, recent: true },
+        { name: "Morning Stack", cat: "Collection", fav: true, recent: false },
+        { name: "Git Bash", cat: "Software", fav: false, recent: true },
+        { name: "Architecture.pdf", cat: "Documents", fav: false, recent: true },
+        { name: "Sprint Notes.md", cat: "Documents", fav: false, recent: false },
+        { name: "build.ps1", cat: "Documents · Code", fav: false, recent: false }
+      ];
+      let qlSelected = 0;
+      let currentMatches = [];
+      const renderQl = (query = "") => {
+        if (!qlResults) return;
+        const q = query.trim().toLowerCase();
+        currentMatches = q
+          ? qlItems.filter((it) => it.name.toLowerCase().includes(q) || it.cat.toLowerCase().includes(q))
+          : qlItems.filter((it) => it.recent || it.fav);
+        currentMatches.sort((a, b) => Number(b.fav) - Number(a.fav));
+        qlSelected = 0;
+        qlResults.innerHTML = "";
+        if (!currentMatches.length) {
+          qlResults.innerHTML = '<div class="ql-row"><span>No matching items in library.</span></div>';
+          return;
+        }
+        currentMatches.slice(0, 5).forEach((item, i) => {
+          const row = document.createElement("button");
+          row.type = "button";
+          row.className = `ql-row${i === 0 ? " is-selected" : ""}`;
+          row.innerHTML = `<span class="ql-row-main"><strong>${item.name}</strong><small>${item.cat}</small></span>${item.fav ? '<span class="ql-fav" aria-label="Favorite">★</span>' : ""}`;
+          row.addEventListener("click", () => {
+            if (qlFeedback) qlFeedback.textContent = `Launching ${item.name}...`;
+          });
+          qlResults.appendChild(row);
+        });
+      };
+      if (qlInput && qlResults) {
+        renderQl("");
+        qlInput.addEventListener("input", () => renderQl(qlInput.value));
+        qlInput.addEventListener("keydown", (e) => {
+          if (e.key === "Enter" && currentMatches[qlSelected]) {
+            e.preventDefault();
+            const chosen = currentMatches[qlSelected];
+            if (qlFeedback) {
+              qlFeedback.textContent = e.ctrlKey
+                ? `Opening folder for ${chosen.name}...`
+                : `Launching ${chosen.name}...`;
+            }
+          } else if (e.key === "Escape") {
+            qlInput.value = "";
+            renderQl("");
+          }
+        });
+        $$("[data-ql-preset]", theater).forEach((btn) => {
+          btn.addEventListener("click", () => {
+            qlInput.value = btn.dataset.qlPreset || "";
+            renderQl(qlInput.value);
+            qlInput.focus();
+          });
+        });
+      }
+
+      /* Act 3: Sequential Workspace Launcher & Smart Drop Router */
+      const wsBtn = $("[data-ws-launch]", theater);
+      const wsStatus = $("[data-ws-status]", theater);
+      const wsSteps = $$("[data-ws-item]", theater);
+      let wsTimer = null;
+      wsBtn?.addEventListener("click", () => {
+        clearTimeout(wsTimer);
+        wsSteps.forEach((s) => s.classList.remove("is-running", "is-done"));
+        if (reduceMotion) {
+          wsSteps.forEach((s) => s.classList.add("is-done"));
+          if (wsStatus) wsStatus.textContent = "Launched all 4 items";
+          return;
+        }
+        let idx = 0;
+        const stepNext = () => {
+          if (idx > 0) {
+            wsSteps[idx - 1].classList.remove("is-running");
+            wsSteps[idx - 1].classList.add("is-done");
+          }
+          if (idx >= wsSteps.length) {
+            if (wsStatus) wsStatus.textContent = "Workspace ready · 4 launched";
+            return;
+          }
+          wsSteps[idx].classList.add("is-running");
+          if (wsStatus) wsStatus.textContent = `Launching ${idx + 1} of ${wsSteps.length}...`;
+          idx += 1;
+          wsTimer = setTimeout(stepNext, 420);
+        };
+        stepNext();
+      });
+
+      const dropResult = $("[data-drop-result]", theater);
+      $$("[data-drop-target]", theater).forEach((chip) => {
+        chip.addEventListener("click", () => {
+          $$("[data-drop-target]", theater).forEach((c) => c.classList.remove("is-active"));
+          chip.classList.add("is-active");
+          if (dropResult) {
+            dropResult.innerHTML = `<span class="drop-arrow" aria-hidden="true">→</span><span><code>${chip.textContent}</code> routed automatically to <strong>${chip.dataset.dropTarget}</strong></span>`;
+          }
+        });
+      });
+
+      /* Act 4: Target validation & repair */
+      const healBadge = $("[data-heal-badge]", theater);
+      const healPath = $("[data-heal-path]", theater);
+      const healMsg = $("[data-heal-msg]", theater);
+      $("[data-heal-fix]", theater)?.addEventListener("click", () => {
+        if (healBadge) {
+          healBadge.textContent = "Verified";
+          healBadge.classList.remove("is-warn");
+          healBadge.classList.add("is-ok");
+        }
+        if (healPath) healPath.innerHTML = "<code>D:\\Tools\\Dockly\\app.exe</code>";
+        if (healMsg) healMsg.textContent = "Path updated in library.db and re-validated.";
+      });
+      $$("[data-heal-action]", theater).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (!healMsg) return;
+          healMsg.textContent = btn.dataset.healAction === "admin"
+            ? "Queued elevated launch (Run as Administrator)."
+            : "Copied full target path to clipboard.";
+        });
+      });
+    }
+
+    /* 3. Local Data Inspector */
+    const inspector = $("[data-data-inspector]");
+    if (inspector) {
+      const readout = $("[data-db-readout]", inspector);
+      const dbDocs = {
+        library: ["library.db (SQLite · read on demand)", "Holds your active cards, collection membership, custom ordering, and recents. Views load row IDs only and fetch visible cards as needed."],
+        catalog: ["catalog.db (SQLite · hidden catalog)", "Populated only when you click Scan this PC. Queries with search + LIMIT so detected programs never flood your library."],
+        settings: ["settings.json (Preferences)", "Stores your active skin, color preset, GPU effect level, graphics backend, and custom global shortcuts."],
+        cache: ["icons/ & backups/ (Local cache)", "Stores real site favicons, thumbnails, and exported library backups locally on disk."]
+      };
+      $$("[data-db-file]", inspector).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const key = btn.dataset.dbFile;
+          $$("[data-db-file]", inspector).forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+          if (readout && dbDocs[key]) {
+            readout.innerHTML = `<strong>${dbDocs[key][0]}</strong><p>${dbDocs[key][1]}</p>`;
+          }
+        });
+      });
+    }
+
+    /* 4. Live Skin, Accent & Performance Studio */
+    const studio = $("[data-skin-studio]");
+    if (studio) {
+      const meta = $("[data-studio-meta]", studio);
+      const fxNote = $("[data-studio-fx-note]", studio);
+      let curSkin = "Neon";
+      let curAccent = "Ocean";
+      let curFx = "Balanced";
+      const fxDocs = {
+        low: "Low: flat gradient background with zero motion effects for maximum battery life.",
+        balanced: "Balanced: animated aurora shader at 30 fps, pointer tilt, and floating tiles.",
+        high: "High: aurora at full frame rate, star field, parallax, and glow halos."
+      };
+      const syncMeta = () => {
+        if (meta) meta.textContent = `${curSkin} skin · ${curAccent} · ${curFx}`;
+      };
+      $$("[data-studio-skin]", studio).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          studio.dataset.skin = btn.dataset.studioSkin;
+          curSkin = btn.textContent.trim();
+          $$("[data-studio-skin]", studio).forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+          syncMeta();
+        });
+      });
+      $$("[data-studio-accent]", studio).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          studio.dataset.accent = btn.dataset.studioAccent;
+          curAccent = btn.getAttribute("aria-label") || btn.dataset.studioAccent;
+          $$("[data-studio-accent]", studio).forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+          syncMeta();
+        });
+      });
+      $$("[data-studio-fx]", studio).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const fx = btn.dataset.studioFx;
+          curFx = fx.charAt(0).toUpperCase() + fx.slice(1);
+          $$("[data-studio-fx]", studio).forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+          if (fxNote && fxDocs[fx]) fxNote.textContent = fxDocs[fx];
+          syncMeta();
+        });
+      });
+    }
+
+    /* 5. 15-Card Feature Grid: Category Filters, Search & Embedded Live Demos */
+    const grid = $("[data-feature-grid]");
+    if (grid) {
+      const cards = $$(".feature-card", grid);
+      const emptyEl = $("[data-grid-empty]");
+      const searchInput = $("[data-grid-search]");
+      let activeCat = "all";
+
+      const applyFilter = () => {
+        const q = (searchInput?.value || "").trim().toLowerCase();
+        let shown = 0;
+        cards.forEach((card) => {
+          const catOk = activeCat === "all" || card.dataset.fcat === activeCat;
+          const keys = (card.dataset.fkeys || "") + " " + (card.textContent || "");
+          const textOk = !q || keys.toLowerCase().includes(q);
+          const visible = catOk && textOk;
+          card.hidden = !visible;
+          if (visible) shown += 1;
+        });
+        if (emptyEl) emptyEl.hidden = shown > 0;
+      };
+
+      $$("[data-grid-cat]").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          activeCat = btn.dataset.gridCat || "all";
+          $$("[data-grid-cat]").forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
+          applyFilter();
+        });
+      });
+      searchInput?.addEventListener("input", applyFilter);
+      $("[data-grid-reset]")?.addEventListener("click", () => {
+        activeCat = "all";
+        if (searchInput) searchInput.value = "";
+        $$("[data-grid-cat]").forEach((b) => {
+          const active = b.dataset.gridCat === "all";
+          b.classList.toggle("is-active", active);
+          b.setAttribute("aria-pressed", String(active));
+        });
+        applyFilter();
+      });
+
+      /* Card 1: Mini layout switcher */
+      const miniBox = $("[data-mini-layout-box]", grid);
+      $$("[data-mini-layout]", grid).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (miniBox) miniBox.dataset.miniLayoutBox = btn.dataset.miniLayout;
+          $$("[data-mini-layout]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        });
+      });
+
+      /* Card 2: Mini radial ring toggle */
+      const miniRingVis = $("[data-mini-ring-vis]", grid);
+      const miniRingStatus = $("[data-mini-ring-status]", grid);
+      $("[data-mini-ring-toggle]", grid)?.addEventListener("click", () => {
+        const open = miniRingVis?.classList.toggle("is-open") ?? false;
+        if (miniRingStatus) miniRingStatus.textContent = open ? "Open · Inner & Outer rings" : "Closed · Click orb";
+      });
+
+      /* Card 3: DockGuard state switcher */
+      const dgOut = $("[data-dg-readout]", grid);
+      const dgText = {
+        normal: "Dock visible on right edge · Ctrl+Alt+D toggles",
+        fullscreen: "Fullscreen app detected: dock hidden completely (0px edge clutter)",
+        calm: "Calm app (blender.exe): dock stays away; needs deliberate edge rest"
+      };
+      $$("[data-dg-state]", grid).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $$("[data-dg-state]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+          if (dgOut) dgOut.textContent = dgText[btn.dataset.dgState] || "";
+        });
+      });
+
+      /* Card 4: Mini Quick Launcher */
+      const mqlIn = $("[data-mini-ql-input]", grid);
+      const mqlOut = $("[data-mini-ql-out]", grid);
+      const mqlPool = [
+        { name: "VS Code", fav: true },
+        { name: "GitHub · Dockly", fav: true },
+        { name: "Git Bash", fav: false },
+        { name: "Sprint Notes.md", fav: false }
+      ];
+      mqlIn?.addEventListener("input", () => {
+        const q = mqlIn.value.trim().toLowerCase();
+        if (!q) {
+          if (mqlOut) mqlOut.textContent = "Showing recents: ★ VS Code, ★ GitHub · Dockly";
+          return;
+        }
+        const hits = mqlPool.filter((i) => i.name.toLowerCase().includes(q)).sort((a, b) => Number(b.fav) - Number(a.fav));
+        if (mqlOut) mqlOut.textContent = hits.length ? `Top match: ${hits[0].fav ? "★ " : ""}${hits[0].name} (Enter to launch)` : "No matches in library.db";
+      });
+
+      /* Card 5: Running Apps & Focus Cycling */
+      let focusExisting = true;
+      const runOut = $("[data-run-out]", grid);
+      $$("[data-run-focus]", grid).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          focusExisting = btn.dataset.runFocus === "true";
+          $$("[data-run-focus]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        });
+      });
+      $("[data-run-trigger]", grid)?.addEventListener("click", () => {
+        if (runOut) {
+          runOut.textContent = focusExisting
+            ? "Brought existing VS Code window forward (no duplicate launched)."
+            : "Started a fresh VS Code instance (launchNew).";
+        }
+      });
+
+      /* Card 6: Auto-Relocate */
+      const relBadge = $("[data-rel-badge]", grid);
+      const relOut = $("[data-rel-out]", grid);
+      $("[data-rel-fix]", grid)?.addEventListener("click", () => {
+        if (relBadge) {
+          relBadge.textContent = "Verified";
+          relBadge.classList.remove("is-warn");
+          relBadge.classList.add("is-ok");
+        }
+        if (relOut) relOut.innerHTML = "Relocated to <code>D:\\Apps\\Dockly\\app.exe</code>";
+      });
+
+      /* Card 7: Mini sequential workspace */
+      const mwsSteps = $$("[data-mws]", grid);
+      const mwsStatus = $("[data-mini-ws-status]", grid);
+      let mwsTimer = null;
+      $("[data-mini-ws-go]", grid)?.addEventListener("click", () => {
+        clearTimeout(mwsTimer);
+        mwsSteps.forEach((s) => s.classList.remove("is-running", "is-done"));
+        if (reduceMotion) {
+          mwsSteps.forEach((s) => s.classList.add("is-done"));
+          if (mwsStatus) mwsStatus.textContent = "Launched 4 items";
+          return;
+        }
+        let i = 0;
+        const next = () => {
+          if (i > 0) {
+            mwsSteps[i - 1].classList.remove("is-running");
+            mwsSteps[i - 1].classList.add("is-done");
+          }
+          if (i >= mwsSteps.length) {
+            if (mwsStatus) mwsStatus.textContent = "Workspace launched";
+            return;
+          }
+          mwsSteps[i].classList.add("is-running");
+          if (mwsStatus) mwsStatus.textContent = `Launching ${i + 1}/4...`;
+          i += 1;
+          mwsTimer = setTimeout(next, 320);
+        };
+        next();
+      });
+
+      /* Card 8: Smart drop */
+      const mdropOut = $("[data-mdrop-out]", grid);
+      $$("[data-mdrop]", grid).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $$("[data-mdrop]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+          if (mdropOut) mdropOut.textContent = `${btn.textContent} → routed automatically to ${btn.dataset.mdrop}`;
+        });
+      });
+
+      /* Card 9: Sites rule */
+      const msiteOut = $("[data-msite-out]", grid);
+      $$("[data-msite]", grid).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          $$("[data-msite]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+          if (msiteOut) msiteOut.textContent = btn.dataset.msite || "";
+        });
+      });
+
+      /* Card 11: Catalog search */
+      const mcatIn = $("[data-mini-cat-input]", grid);
+      const mcatOut = $("[data-mini-cat-out]", grid);
+      const catPool = ["Git for Windows", "Visual Studio Code", "OBS Studio"];
+      mcatIn?.addEventListener("input", () => {
+        const q = mcatIn.value.trim().toLowerCase();
+        const hits = q ? catPool.filter((c) => c.toLowerCase().includes(q)) : catPool;
+        if (mcatOut) mcatOut.textContent = hits.length ? `Catalog matches: ${hits.join(", ")}` : "No matches in catalog.db";
+      });
+
+      /* Card 13: ProcInspect */
+      const inspectOut = $("[data-inspect-out]", grid);
+      $("[data-inspect-run]", grid)?.addEventListener("click", () => {
+        if (inspectOut) {
+          inspectOut.textContent = "Main: Code.exe (Verified publisher + install folder + PID-reuse safe parent). 0 processes modified.";
+        }
+      });
+
+      /* Card 14: PerfMonitor Auto-Lite */
+      const perfCpu = $("[data-perf-cpu]", grid);
+      const perfVal = $("[data-perf-val]", grid);
+      const perfOut = $("[data-perf-out]", grid);
+      perfCpu?.addEventListener("input", () => {
+        const val = parseInt(perfCpu.value, 10) || 25;
+        if (perfVal) perfVal.textContent = `${val}%`;
+        if (perfOut) {
+          perfOut.textContent = val >= 50
+            ? `Auto-Lite ACTIVE (${val}% ≥ 50%): animations, glow & blur paused`
+            : "Effects: Full (threshold 50% CPU / 60% RAM)";
+        }
+      });
+
+      /* Card 15: Mini skin switcher */
+      const mskinBox = $("[data-mskin-box]", grid);
+      $$("[data-mskin]", grid).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          if (mskinBox) mskinBox.dataset.mskinBox = btn.dataset.mskin;
+          $$("[data-mskin]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+        });
+      });
+    }
+  };
+
   setupTextReveals();
   prepareStagger();
   setupHeroAmbient();
   setupReveals();
   setupPreviews();
   setupAppCardFeedback();
+  setupFeaturesExperience();
   setupPointerEffects();
   setupDividersAndSteps();
   setupSmoothFaq();
