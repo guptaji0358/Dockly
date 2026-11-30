@@ -100,11 +100,12 @@ Steps:
 5. If this file would exceed 200 lines, condense it or point to an existing linked doc. Do not create a new memory file without asking.
 6. Updating this file never implies permission to commit, push, build, or edit `.claude/`.
 
-Last auto-update: 2026-11-30 — Added autonomous capability discovery, orchestration workflow, skills/automations map, and `.agents/skills.json`.
+Last auto-update: 2026-11-30 — Upgraded `website/` to a cinematic progressive scroll-driven reveal system.
 
 ## Change log (newest first)
 
 | Date | Change | Verified / next |
 |---|---|---|
+| 2026-11-30 | Implemented progressive scroll-based storytelling in `website/src/assets/css/styles.css`, `website/src/assets/js/main.js`, and all 4 HTML pages: masked word-by-word heading reveals, distinct section choreography (`split-left`/`split-right`, `rise-scale`, `wave`, `aperture`, `chapter`), scroll-linked hero depth (`--hero-p`), continuous parallax (`[data-parallax]`), and scroll-linked ambient aurora. | `node scripts/build.mjs` passed (4 pages, 16 assets); browser verification passed across all 4 pages (desktop 1440×900 forward/reverse scroll + mobile 390×844) with 0 console errors. |
+| 2026-11-30 | Added GPU-composited motion graphics, scroll progress, sliding nav indicator, 3D tilt/spotlight, hero ambient graphics, and smooth FAQ transitions in `website/src/assets/css/styles.css` and `website/src/assets/js/main.js`; rebuilt `website/dist/`. | `node scripts/build.mjs` passed (4 pages, 16 assets); browser check passed across all 4 pages with 0 console errors. |
 | 2026-11-30 | Added autonomous skill/automation/MCP discovery & orchestration to `AGENTS.md` and created `.agents/skills.json` to expose existing `.claude/` skills without duplication. `.claude/` untouched. | Verified line count (<=200), JSON syntax, and skill paths. Next: test in new session. |
-| 2026-11-30 | Created single-file `AGENTS.md`; removed the extra `MEMORY.md`, `memory/`, `adapters/`, `GEMINI.md`, `CODEX.md`, `.cursor/`, `.github/` files. `.claude/` untouched. | No commit/push/build; `git status` showed only new files before cleanup. Next: user reviews. |
