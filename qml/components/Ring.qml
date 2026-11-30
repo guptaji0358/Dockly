@@ -193,6 +193,7 @@ Item {
         }
         Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 26; name: "logo"; size: 40; color: ring.th.accent }
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             y: 76
             width: 110
@@ -237,6 +238,7 @@ Item {
                 color: node.on ? "white" : ring.th.text
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.horizontalCenter: parent.horizontalCenter
                 anchors.top: parent.bottom
                 anchors.topMargin: 6
@@ -303,6 +305,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         anchors.horizontalCenter: parent.horizontalCenter
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 26

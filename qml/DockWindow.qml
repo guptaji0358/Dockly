@@ -798,6 +798,7 @@ Window {
             color: dock.th.favorite
         }
         Text {
+            textFormat: Text.PlainText
             visible: dock.view === 2
             anchors.centerIn: parent
             text: "\u2039"
@@ -967,6 +968,7 @@ Window {
                     SiteIcon { anchors.centerIn: parent; image: fly.cat.image ?? ""; name: fly.cat.icon; size: 16; color: fly.cat.col }
                 }
                 Text {
+                    textFormat: Text.PlainText
                     height: 26
                     verticalAlignment: Text.AlignVCenter
                     text: fly.cat.name + "  ·  " + flyModel.count
@@ -978,6 +980,7 @@ Window {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: flyModel.count === 0
                 anchors.centerIn: parent
                 width: parent.width - 40
@@ -1031,6 +1034,7 @@ Window {
                         Behavior on scale { NumberAnimation { duration: 90 } }
                     }
                     Text {
+                        textFormat: Text.PlainText
                         anchors.top: cellIcon.bottom
                         anchors.topMargin: 5
                         anchors.horizontalCenter: parent.horizontalCenter
@@ -1133,6 +1137,7 @@ Window {
             color: dock.th.surface
             border.width: 0
             Text {
+                textFormat: Text.PlainText
                 id: txt
                 anchors.centerIn: parent
                 text: tip.label

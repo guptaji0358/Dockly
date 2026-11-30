@@ -65,13 +65,13 @@ AppDialog {
         }
     }
 
-    Text { text: "Name"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Name"; color: dlg.th.subtext }
     Field { id: nameField; placeholderText: "e.g. ChatGPT" }
 
-    Text { text: "Links on these websites belong to it"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Links on these websites belong to it"; color: dlg.th.subtext }
     Field { id: hostsField; placeholderText: "chatgpt.com, chat.openai.com" }
 
-    Text { text: "Group its links"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Group its links"; color: dlg.th.subtext }
     ComboBox {
         id: combo
         Layout.fillWidth: true
@@ -81,6 +81,7 @@ AppDialog {
         currentIndex: dlg.groupIndex
         onActivated: index => dlg.groupIndex = index
         contentItem: Text {
+            textFormat: Text.PlainText
             text: combo.displayText
             color: dlg.th.text
             verticalAlignment: Text.AlignVCenter
@@ -93,6 +94,7 @@ AppDialog {
             border.color: combo.activeFocus || combo.hovered ? dlg.th.accent : dlg.th.border
         }
         indicator: Text {
+            textFormat: Text.PlainText
             x: combo.width - width - 12
             y: (combo.height - height) / 2
             text: "▾"
@@ -104,6 +106,7 @@ AppDialog {
             required property var modelData
             width: combo.width
             contentItem: Text {
+                textFormat: Text.PlainText
                 text: opt.modelData.text
                 color: opt.highlighted ? "white" : dlg.th.text
                 verticalAlignment: Text.AlignVCenter
@@ -132,6 +135,7 @@ AppDialog {
         spacing: 10
         text: "File new links into it automatically"
         contentItem: Text {
+            textFormat: Text.PlainText
             text: autoBox.text
             color: dlg.th.text
             verticalAlignment: Text.AlignVCenter
@@ -146,6 +150,7 @@ AppDialog {
             border.width: 1.5
             border.color: autoBox.checked || autoBox.hovered ? dlg.th.accent : dlg.th.subtext
             Text {
+                textFormat: Text.PlainText
                 anchors.centerIn: parent
                 visible: autoBox.checked
                 text: "✓"
@@ -156,7 +161,7 @@ AppDialog {
         }
     }
 
-    Text { text: "Colour"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Colour"; color: dlg.th.subtext }
     Flow {
         Layout.fillWidth: true
         spacing: 8
@@ -179,7 +184,7 @@ AppDialog {
         }
     }
 
-    Text { text: "Icon"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Icon"; color: dlg.th.subtext }
     RowLayout {
         Layout.fillWidth: true
         spacing: 12

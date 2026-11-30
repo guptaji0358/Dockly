@@ -67,10 +67,36 @@ bool isValidWebUrl(const QString &target)
            && (scheme == "http" || scheme == "https" || scheme == "ftp" || scheme == "vscode");
 }
 
+// The launcher stub adds resources\\DLLs to this process's DLL search folder, and Windows hands that on
+// to every child process. Taken out for the moment of a launch, so other programs never load our DLLs.
+class OwnDllDirectoryHidden
+{
+public:
+#ifdef Q_OS_WIN
+    OwnDllDirectoryHidden()
+    {
+        const DWORD n = GetDllDirectoryW(DWORD(std::size(m_dir)), m_dir);
+        m_set = n > 0 && n < DWORD(std::size(m_dir));
+        if (m_set)
+            SetDllDirectoryW(nullptr);
+    }
+    ~OwnDllDirectoryHidden()
+    {
+        if (m_set)
+            SetDllDirectoryW(m_dir);
+    }
+
+private:
+    wchar_t m_dir[1024] = {};
+    bool m_set = false;
+#endif
+};
+
 // Starts a program card's target. .exe/.com run as processes (with the shortcut's arguments);
 // every other launch target (.bat, .cmd, .msc, .lnk, .url, .jar ...) goes through the shell.
 bool launchProgram(const QString &target, const QString &args)
 {
+    const OwnDllDirectoryHidden hidden;
     const QString suffix = QFileInfo(target).suffix().toLower();
     const QString dir = QFileInfo(target).absolutePath();
     if (suffix == QLatin1String("exe") || suffix == QLatin1String("com")) {
@@ -90,6 +116,22 @@ bool launchProgram(const QString &target, const QString &args)
 #endif
 }
 
+// A share that is slow or gone makes every file check wait for Windows to time out (20 s and more).
+// Neither call here touches the target itself.
+bool onNetwork(const QString &target)
+{
+    const QString t = QDir::fromNativeSeparators(target.trimmed());
+    if (t.startsWith(QLatin1String("//")))
+        return !t.startsWith(QLatin1String("//?/")) && !t.startsWith(QLatin1String("//./"));
+#ifdef Q_OS_WIN
+    if (t.size() > 2 && t.at(1) == QLatin1Char(':')) {
+        const wchar_t root[] = {wchar_t(t.at(0).unicode()), L':', L'\\', 0};
+        return GetDriveTypeW(root) == DRIVE_REMOTE;
+    }
+#endif
+    return false;
+}
+
 QString autoName(LH::Category c, const QString &target)
 {
     if (c == LH::Web) {
@@ -99,7 +141,8 @@ QString autoName(LH::Category c, const QString &target)
         return host.isEmpty() ? target : host;
     }
     const QString base = QFileInfo(target).completeBaseName();
-    return target.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) ? resolveFriendlyName(base, target) : base;
+    return target.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) && !onNetwork(target)
+               ? resolveFriendlyName(base, target) : base;
 }
 } // namespace
 
@@ -140,6 +183,7 @@ AppCore::AppCore(QObject *parent)
     m_saveTimer.setInterval(400);
     connect(&m_saveTimer, &QTimer::timeout, this, &AppCore::saveNow);
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        shutdownGuard();
         saveNow();
         m_closed = true; // no more database access (late signals from watchers etc.)
         m_db.close();
@@ -204,19 +248,35 @@ AppCore::AppCore(QObject *parent)
             {"closedApp", Guard::closedCardsOf(r, {m_inspectId}).contains(m_inspectId)},
             {"main", counts[0]}, {"essential", counts[1]}, {"candidate", counts[2]},
         });
+        if (!m_inspectNext.isEmpty()) {
+            const QString next = m_inspectNext;
+            m_inspectNext.clear();
+            if (next != m_inspectId)
+                inspectProcesses(next);
+        }
     });
     QTimer::singleShot(3000, this, [this] { // crash recovery, only when a guard database already exists
         if (!m_closed && QFile::exists(QDir(m_dataDir).filePath(QStringLiteral("guard.db"))))
             guardRecover();
     });
     connect(&m_guardWatcher, &QFutureWatcher<QVector<Guard::ActionRecord>>::finished, this, [this] {
-        if (!m_closed)
+        if (!m_closed && m_guardPending)
             finishGuardRun(m_guardWatcher.result());
     });
     connect(&m_checkWatcher, &QFutureWatcher<QHash<QString, int>>::finished, this, [this] {
         m_checking = false;
-        if (!m_closed && m_db.applyStatuses(m_checkWatcher.result()))
+        if (m_closed)
+            return;
+        QHash<QString, int> statuses = m_checkWatcher.result();
+        for (const Item &now : m_db.checkRows())
+            if (statuses.contains(now.id) && m_checkedTargets.value(now.id) != now.target)
+                statuses.remove(now.id); // the result describes the old target
+        if (m_db.applyStatuses(statuses))
             changed();
+        if (m_checkAgain) {
+            m_checkAgain = false;
+            checkItems();
+        }
     });
 
     connect(m_settings, &AppSettings::changed, this, [this](const QString &key) {
@@ -296,7 +356,10 @@ void AppCore::init()
     QDir().mkpath(m_dataDir + "/icons");
     QDir().mkpath(m_dataDir + "/backups");
 
-    m_pixDir = QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix";
+    // a separate profile keeps its icon cache to itself: the cache is cleared at start
+    m_pixDir = qEnvironmentVariableIsEmpty("LH_DATA_DIR")
+                   ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix"
+                   : m_dataDir + "/cache/pix";
     m_pixCache.setMaxCost(4096); // KB
     applyIdleTrim();
     clearPixCache();             // start clean: shell icons may have changed since last run
@@ -318,7 +381,7 @@ void AppCore::init()
                          .arg(moved.size()).arg(moved.join(QStringLiteral(", "))));
     // Catalog rows for programs removed since the last scan must not linger until the next one. Only the hidden
     // catalog cache is pruned (file-system check; packaged apps are re-validated by a scan); cards are untouched.
-    m_db.pruneCatalog([](const QString &t) { return isPackagedTarget(t) || QFileInfo::exists(t); });
+    m_db.pruneCatalog([](const QString &t) { return isPackagedTarget(t) || onNetwork(t) || QFileInfo::exists(t); });
 
     m_sites->load(m_dataDir);
     syncRunning();
@@ -351,6 +414,10 @@ void AppCore::migrateLegacyJson()
         return;
     const QJsonObject old = QJsonDocument::fromJson(f.readAll()).object();
     f.close();
+    if (!old["items"].isArray()) {
+        qWarning("data.json could not be read; it was left in place");
+        return;
+    }
 
     QJsonArray keep;
     // Legacy auto-detected entries are stale discovery results (exe-style names): they are dropped, not copied
@@ -363,7 +430,10 @@ void AppCore::migrateLegacyJson()
     QJsonObject data;
     data["items"] = keep;
     data["recent"] = old["recent"];
-    m_db.importAll(data);
+    if (!m_db.importAll(data)) {
+        qWarning("data.json could not be imported; it was left in place");
+        return;
+    }
     QFile::rename(m_dataDir + "/data.json", m_dataDir + "/data.json.migrated");
 }
 
@@ -456,12 +526,27 @@ LH::Status AppCore::computeStatus(const Item &it)
     }
 }
 
+bool AppCore::isNetworkTarget(const QString &target) { return onNetwork(target); }
+
+// For the interface thread: a network target keeps what the last background check found.
+LH::Status AppCore::quickStatus(const Item &it)
+{
+    if (it.category != LH::Web && it.category != LH::Collection && onNetwork(it.target))
+        return it.status;
+    return computeStatus(it);
+}
+
 void AppCore::checkItems()
 {
-    if (m_checking)
+    if (m_checking) {
+        m_checkAgain = true;
         return;
+    }
     m_checking = true;
     const QVector<Item> rows = m_db.checkRows();
+    m_checkedTargets.clear();
+    for (const Item &it : rows)
+        m_checkedTargets.insert(it.id, it.target);
     m_checkWatcher.setFuture(QtConcurrent::run([rows] {
         QHash<QString, int> out;
         for (const Item &it : rows)
@@ -519,10 +604,13 @@ QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QStr
     it.name = nameIn.trimmed().isEmpty() ? autoName(cat, target) : nameIn.trimmed();
     if (it.name.isEmpty())
         it.name = cat == LH::Collection ? QStringLiteral("New Collection") : target;
-    it.status = computeStatus(it);
+    it.status = quickStatus(it);
+    it.ownList = cat == LH::Collection;
     if (!m_db.insertItem(it))
         return {};
     changed();
+    if (cat != LH::Web && cat != LH::Collection && onNetwork(it.target))
+        checkItems(); // verified on a worker thread
     if (cat == LH::Web && m_autoFile)
         m_sites->autoFile(it.id); // files it into its site's group when a site matches
     return it.id;
@@ -576,11 +664,15 @@ bool AppCore::updateItem(const QString &id, const QString &name, const QString &
         t.clear();
     else if (t.isEmpty())
         return false;
+    if (it.target != t)
+        it.status = LH::Normal; // the old result described the old target
     it.target = t;
     it.name = name.trimmed().isEmpty() ? autoName(it.category, t) : name.trimmed();
-    it.status = computeStatus(it);
+    it.status = quickStatus(it);
     if (!m_db.updateItem(it))
         return false;
+    if (it.category != LH::Web && it.category != LH::Collection && onNetwork(it.target))
+        checkItems();
     clearPixCache();
     ++m_iconVersion;
     changed(); // drop the cached row first, or views reload the icon from the old row
@@ -643,6 +735,18 @@ bool AppCore::autoRelocate(const QString &id)
     return false;
 }
 
+// Deletes a replaced custom icon, but only Dockly's own copy: the stored path comes from the database,
+// which a restored backup or old data can point anywhere.
+void AppCore::removeOwnIcon(const QString &path) const
+{
+    if (path.isEmpty())
+        return;
+    const QString own = QDir::cleanPath(QFileInfo(m_dataDir + "/customicons").absoluteFilePath()) + '/';
+    const QString full = QDir::cleanPath(QFileInfo(path).absoluteFilePath());
+    if (full.startsWith(own, Qt::CaseInsensitive))
+        QFile::remove(full);
+}
+
 bool AppCore::setItemIcon(const QString &id, const QString &imagePath)
 {
     const Item it = item(id);
@@ -657,8 +761,7 @@ bool AppCore::setItemIcon(const QString &id, const QString &imagePath)
                              .arg(QFileInfo(imagePath).suffix().toLower());
     if (!QFile::copy(imagePath, dest))
         return false;
-    if (!it.icon.isEmpty())
-        QFile::remove(it.icon);
+    removeOwnIcon(it.icon);
     m_db.setIcon(id, dest);
     evictIcon(id, false);
     ++m_iconVersion;
@@ -672,7 +775,7 @@ void AppCore::clearItemIcon(const QString &id)
     const Item it = item(id);
     if (it.id.isEmpty() || it.icon.isEmpty())
         return;
-    QFile::remove(it.icon);
+    removeOwnIcon(it.icon);
     m_db.setIcon(id, {});
     evictIcon(id, false);
     ++m_iconVersion;
@@ -696,8 +799,7 @@ void AppCore::removeItem(const QString &id)
     const Item gone = item(id);
     if (gone.id.isEmpty())
         return;
-    if (!gone.icon.isEmpty())
-        QFile::remove(gone.icon);
+    removeOwnIcon(gone.icon);
     m_db.deleteItem(id);
     evictIcon(id, true);
     if (m_selectedId == id)
@@ -730,16 +832,26 @@ void AppCore::setGuard(const QString &id, bool on)
     changed();
 }
 
-void AppCore::inspectProcesses(const QString &id)
+QVector<std::array<QString, 3>> AppCore::softwareCardsRaw() const
 {
-    if (m_closed || m_inspectWatcher.isRunning() || item(id).category != LH::Software)
-        return;
-    m_inspectId = id;
-    QVector<std::array<QString, 3>> raw; // id, name, target; version info is read on the worker thread
+    QVector<std::array<QString, 3>> raw; // id, name, target
     for (const QString &cid : queryIds(LH::ModeCategory, LH::Software, {}, {})) {
         const Item it = item(cid);
         raw.append({it.id, it.name, it.target});
     }
+    return raw;
+}
+
+void AppCore::inspectProcesses(const QString &id)
+{
+    if (m_closed || item(id).category != LH::Software)
+        return;
+    if (m_inspectWatcher.isRunning()) {
+        m_inspectNext = id;
+        return;
+    }
+    m_inspectId = id;
+    const auto raw = softwareCardsRaw(); // version info is read on the worker thread
     m_inspectWatcher.setFuture(QtConcurrent::run([raw] {
         QVector<ProcInspect::CardRef> cards;
         for (const auto &r : raw)
@@ -845,7 +957,9 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
     }
 
     // Validation check before opening (Item Exists?).
-    const LH::Status st = computeStatus(it);
+    const LH::Status st = quickStatus(it);
+    if (st != LH::Normal && onNetwork(it.target))
+        checkItems(); // it may be back: look again for the next try
     if (st != it.status) {
         m_db.applyStatuses({{id, int(st)}});
         changed();
@@ -853,6 +967,7 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
     if (st != LH::Normal)
         return LH::TargetMissing;
 
+    const OwnDllDirectoryHidden hidden;
     bool ok = false;
     switch (it.category) {
     case LH::Web:
@@ -901,7 +1016,7 @@ int AppCore::launchAll(const QString &collectionId)
     int skipped = 0;
     for (const QString &m : m_db.members(collectionId)) {
         const Item it = item(m);
-        if (it.id.isEmpty() || it.category == LH::Collection || computeStatus(it) != LH::Normal)
+        if (it.id.isEmpty() || it.category == LH::Collection || quickStatus(it) != LH::Normal)
             ++skipped;
         else
             queue << m;
@@ -941,6 +1056,7 @@ bool AppCore::launchAsAdmin(const QString &id)
     const QString path = QDir::toNativeSeparators(it.target);
     const QString dir = QDir::toNativeSeparators(QFileInfo(it.target).absolutePath());
     // "runas" shows the UAC prompt; a result above 32 means Windows accepted it (declining the prompt is an error)
+    const OwnDllDirectoryHidden hidden;
     const auto r = reinterpret_cast<quintptr>(ShellExecuteW(nullptr, L"runas", reinterpret_cast<LPCWSTR>(path.utf16()),
                                                             it.args.isEmpty() ? nullptr : reinterpret_cast<LPCWSTR>(it.args.utf16()),
                                                             reinterpret_cast<LPCWSTR>(dir.utf16()), SW_SHOWNORMAL));
@@ -1112,6 +1228,7 @@ void AppCore::showInFolder(const QString &id)
     if (it.id.isEmpty() || it.category == LH::Web || it.category == LH::Collection)
         return;
 #ifdef Q_OS_WIN
+    const OwnDllDirectoryHidden hidden;
     QProcess::startDetached("explorer.exe", {"/select,", QDir::toNativeSeparators(it.target)});
 #else
     QDesktopServices::openUrl(QUrl::fromLocalFile(QFileInfo(it.target).absolutePath()));
@@ -1201,7 +1318,25 @@ void AppCore::moveMember(const QString &collectionId, const QString &itemId, int
 
 QString AppCore::createCollection(const QString &name)
 {
-    return addItem(LH::Collection, name.trimmed().isEmpty() ? QStringLiteral("New Collection") : name, {});
+    return newCollection(name, true);
+}
+
+QString AppCore::createSiteGroup(const QString &name)
+{
+    return newCollection(name, false);
+}
+
+QString AppCore::newCollection(const QString &name, bool own)
+{
+    Item it;
+    it.id = newId();
+    it.category = LH::Collection;
+    it.name = name.trimmed().isEmpty() ? QStringLiteral("New Collection") : name.trimmed();
+    it.ownList = own;
+    if (!m_db.insertItem(it))
+        return {};
+    changed();
+    return it.id;
 }
 
 void AppCore::addToCollection(const QString &collectionId, const QStringList &itemIds)
@@ -1288,6 +1423,16 @@ void AppCore::requestFavicon(const QString &host)
     fetchFavicon(host, QUrl(QStringLiteral("https://%1/").arg(host)));
 }
 
+// A website decides how much it sends: stop a download far larger than any page head or icon.
+void AppCore::capReply(QNetworkReply *reply)
+{
+    constexpr qint64 kMaxBytes = 4 * 1024 * 1024;
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got, qint64) {
+        if (got > kMaxBytes)
+            reply->abort();
+    });
+}
+
 void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
 {
     if (!m_net)
@@ -1297,10 +1442,12 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
     req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Dockly/%1").arg(version()));
     req.setTransferTimeout(8000);
     QNetworkReply *reply = m_net->get(req);
+    capReply(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, host, pageUrl] {
         reply->deleteLater();
         QList<QUrl> candidates;
-        if (reply->error() == QNetworkReply::NoError) {
+        // a page cut off by the size cap still has its <head>
+        if (reply->error() == QNetworkReply::NoError || reply->error() == QNetworkReply::OperationCanceledError) {
             const QString html = QString::fromUtf8(reply->read(256 * 1024));
             const QUrl base = reply->url().isValid() ? reply->url() : pageUrl;
             static const QRegularExpression linkTag("<link\\b[^>]*>", QRegularExpression::CaseInsensitiveOption);
@@ -1316,7 +1463,10 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
                     continue;
                 const QString r = rel.captured(1).toLower();
                 const QUrl u = base.resolved(QUrl(href.captured(1).trimmed()));
-                if (!u.isValid())
+                // web addresses only (never less secure than the page): a page must not make Dockly
+                // open local or network files
+                if (!u.isValid() || (u.scheme() != QLatin1String("https") && u.scheme() != base.scheme())
+                    || (u.scheme() != QLatin1String("https") && u.scheme() != QLatin1String("http")))
                     continue;
                 if (r.contains("apple-touch-icon"))
                     touch << u;
@@ -1345,6 +1495,7 @@ void AppCore::tryIcon(const QString &host, const QList<QUrl> &candidates, const 
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setTransferTimeout(8000);
     QNetworkReply *reply = m_net->get(req);
+    capReply(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, host, candidates, best] {
         reply->deleteLater();
         QImage img;
@@ -1455,7 +1606,7 @@ QPixmap AppCore::pixmapForFile(const QString &path, int size)
     QPixmap pm;
     if (isPackagedTarget(path))
         pm = QPixmap::fromImage(packagedAppIcon(path, size));
-    else
+    else if (!onNetwork(path))
         pm = m_iconProvider.icon(QFileInfo(path)).pixmap(size);
     if (pm.isNull())
         pm = m_iconProvider.icon(QFileIconProvider::File).pixmap(size);
@@ -1534,6 +1685,8 @@ QPixmap AppCore::originalPixmap(const Item &it, int size)
         pm = m_iconProvider.icon(QFileIconProvider::Folder).pixmap(size);
         break;
     default: {
+        if (onNetwork(it.target)) // the shell icon would have to read the share
+            return m_iconProvider.icon(QFileIconProvider::File).pixmap(size);
         const QFileInfo fi(it.target);
         static const QSet<QString> thumbs = {"png", "jpg", "jpeg", "bmp", "gif", "webp"};
         if (it.category == LH::Entertainment && fi.exists() && thumbs.contains(fi.suffix().toLower())) {
@@ -1581,6 +1734,75 @@ void AppCore::applyStartWithWindows()
 #endif
 }
 
+namespace {
+constexpr qint64 kMaxBackupIcon = 4 * 1024 * 1024;
+}
+
+// {item id: {type, data}} for every card whose custom picture is Dockly's own copy.
+QJsonObject AppCore::iconsOf(const QJsonObject &data) const
+{
+    QJsonObject out;
+    const QString own = QDir::cleanPath(QFileInfo(m_dataDir + "/customicons").absoluteFilePath()) + '/';
+    for (const QJsonValue &v : data["items"].toArray()) {
+        const QString path = v.toObject()["icon"].toString();
+        if (path.isEmpty() || !QDir::cleanPath(QFileInfo(path).absoluteFilePath()).startsWith(own, Qt::CaseInsensitive))
+            continue;
+        QFile f(path);
+        if (f.size() > kMaxBackupIcon || !f.open(QIODevice::ReadOnly))
+            continue;
+        out[v.toObject()["id"].toString()] = QJsonObject{{"type", QFileInfo(path).suffix().toLower()},
+                                                         {"data", QString::fromLatin1(f.readAll().toBase64())}};
+    }
+    return out;
+}
+
+// Writes the pictures stored in a backup into customicons and points the cards at them.
+void AppCore::unpackIcons(const QJsonObject &icons, QJsonObject *data) const
+{
+    static const QRegularExpression plainId(QStringLiteral("^[A-Za-z0-9_{}-]{1,64}$"));
+    static const QRegularExpression plainType(QStringLiteral("^[a-z0-9]{1,5}$"));
+    const QString dir = m_dataDir + "/customicons";
+    QJsonArray items = (*data)["items"].toArray();
+    for (int i = 0; i < items.size(); ++i) {
+        QJsonObject item = items[i].toObject();
+        const QString id = item["id"].toString();
+        const QJsonObject icon = icons[id].toObject();
+        const QString type = icon["type"].toString();
+        if (icon.isEmpty() || !plainId.match(id).hasMatch() || !plainType.match(type).hasMatch())
+            continue;
+        const QByteArray bytes = QByteArray::fromBase64(icon["data"].toString().toLatin1());
+        if (bytes.isEmpty() || bytes.size() > kMaxBackupIcon)
+            continue;
+        QDir().mkpath(dir);
+        // a new name each time: an existing picture is never written over
+        const QString dest = QStringLiteral("%1/%2_%3r.%4").arg(dir, id).arg(QDateTime::currentMSecsSinceEpoch()).arg(type);
+        QSaveFile f(dest);
+        if (f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size() && f.commit()) {
+            item["icon"] = dest;
+            items[i] = item;
+        }
+    }
+    (*data)["items"] = items;
+}
+
+// Program cards of a backup that start with extra arguments: shown to the user before a restore,
+// because a card can look like one program and run something else.
+QStringList AppCore::restoreWarnings(const QString &path) const
+{
+    QStringList out;
+    QFile f(path);
+    if (!f.open(QIODevice::ReadOnly))
+        return out;
+    const QJsonObject data = QJsonDocument::fromJson(f.readAll()).object()["data"].toObject();
+    for (const QJsonValue &v : data["items"].toArray()) {
+        const QJsonObject o = v.toObject();
+        const QString args = o["args"].toString().simplified();
+        if (!args.isEmpty() && o["category"].toString() == Item::categoryKey(LH::Software))
+            out << QStringLiteral("%1:  %2 %3").arg(o["name"].toString(), o["target"].toString(), args);
+    }
+    return out;
+}
+
 QString AppCore::defaultBackupPath() const
 {
     return m_dataDir + "/backups/Dockly-"
@@ -1589,11 +1811,16 @@ QString AppCore::defaultBackupPath() const
 
 bool AppCore::backupTo(const QString &path)
 {
+    if (!m_db.isOpen()) { // otherwise an empty "backup" would be written and reported as saved
+        emit message(QStringLiteral("No backup written: the library database could not be opened."));
+        return false;
+    }
     QJsonObject o;
     o["app"] = QStringLiteral("Dockly");
     o["version"] = kBackupFormatVersion;
     o["settings"] = m_settings->toJson();
     o["data"] = m_db.exportAll();
+    o["icons"] = iconsOf(o["data"].toObject());
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) {
         emit message(QStringLiteral("Couldn't write the backup file."));
@@ -1618,8 +1845,13 @@ bool AppCore::restoreFrom(const QString &path)
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     const QString appTag = o["app"].toString();
     // Backups made before the rename carry the old "LauncherHub" tag.
-    if ((appTag != QLatin1String("Dockly") && appTag != QLatin1String("LauncherHub")) || !o["data"].isObject()) {
+    if ((appTag != QLatin1String("Dockly") && appTag != QLatin1String("LauncherHub"))
+        || !o["data"].toObject()["items"].isArray()) { // without an item list there is nothing to restore from
         emit message(QStringLiteral("That file isn't a Dockly backup."));
+        return false;
+    }
+    if (o["version"].toInt() > kBackupFormatVersion) {
+        emit message(QStringLiteral("That backup was made by a newer Dockly and can't be restored here."));
         return false;
     }
     // Older (v1) backups flagged detected programs as autoDetected: keep those out of the cards.
@@ -1631,11 +1863,32 @@ bool AppCore::restoreFrom(const QString &path)
             keep.append(io);
     }
     data["items"] = keep;
+    // the library about to be replaced is kept, so a wrong file can be undone
+    QDir().mkpath(m_dataDir + "/backups");
+    QSaveFile safety(m_dataDir + "/backups/before-restore-"
+                     + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss-zzz") + ".json");
+    const QJsonObject current{{"app", QStringLiteral("Dockly")}, {"version", kBackupFormatVersion},
+                              {"settings", m_settings->toJson()}, {"data", m_db.exportAll()}};
+    QJsonObject whole = current;
+    whole["icons"] = iconsOf(current["data"].toObject());
+    if (!safety.open(QIODevice::WriteOnly) || safety.write(QJsonDocument(whole).toJson()) < 0 || !safety.commit()) {
+        emit message(QStringLiteral("Restore stopped: the current data could not be saved first."));
+        return false;
+    }
+    unpackIcons(o["icons"].toObject(), &data);
     if (!m_db.importAll(data)) {
         emit message(QStringLiteral("Restore failed; your data was left unchanged."));
         return false;
     }
-    m_settings->fromJson(o["settings"].toObject());
+    // A backup file may come from someone else: settings that decide what runs or what may reach this
+    // PC keep their current values.
+    QJsonObject incoming = o["settings"].toObject();
+    const QJsonObject mine = m_settings->toJson();
+    for (const char *key : {"startWithWindows", "startupWorkspace", "defaultBrowser", "bridgeEnabled", "bridgePort",
+                            "startupManagement", "guardEnabled"})
+        incoming[QLatin1String(key)] = mine.value(QLatin1String(key));
+    if (o["settings"].isObject())
+        m_settings->fromJson(incoming);
     select({});
     clearPixCache();
     ++m_iconVersion;
@@ -1643,7 +1896,7 @@ bool AppCore::restoreFrom(const QString &path)
     changed();
     saveNow();
     checkItems();
-    emit message(QStringLiteral("Data restored from backup."));
+    emit message(QStringLiteral("Data restored from backup. Startup, browser and connector settings were left as they were."));
     return true;
 }
 

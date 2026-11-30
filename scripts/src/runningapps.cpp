@@ -192,16 +192,19 @@ bool RunningApps::focus(const QString &id)
     const HWND h = reinterpret_cast<HWND>(wins.at(pick));
     if (!IsWindow(h))
         return false;
+    // never wait on another program's message loop: a hung one would freeze Dockly with it
     if (IsIconic(h))
-        ShowWindow(h, SW_RESTORE);
+        ShowWindowAsync(h, SW_RESTORE);
     // Windows only lets the foreground thread hand out focus: attach to it for the moment
     const DWORD fgThread = GetWindowThreadProcessId(fg, nullptr);
     const DWORD me = GetCurrentThreadId();
-    if (fgThread && fgThread != me)
+    const bool attach = fgThread && fgThread != me && !IsHungAppWindow(fg) && !IsHungAppWindow(h);
+    if (attach)
         AttachThreadInput(me, fgThread, TRUE);
     SetForegroundWindow(h);
-    BringWindowToTop(h);
-    if (fgThread && fgThread != me)
+    if (!IsHungAppWindow(h))
+        BringWindowToTop(h);
+    if (attach)
         AttachThreadInput(me, fgThread, FALSE);
     if (GetForegroundWindow() != h)
         FlashWindow(h, TRUE); // refused (e.g. an elevated program): at least make its taskbar button blink

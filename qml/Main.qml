@@ -259,6 +259,7 @@ ApplicationWindow {
             spacing: 8
             Icon { name: "logo"; size: 16; color: win.th.accent; anchors.verticalCenter: parent.verticalCenter }
             Text {
+                textFormat: Text.PlainText
                 text: win.title
                 color: win.th.subtext
                 font.pixelSize: 12
@@ -285,6 +286,7 @@ ApplicationWindow {
                            ? (modelData.act === 2 ? "#e81123" : Qt.rgba(1, 1, 1, 0.12))
                            : "transparent"
                     Text {
+                        textFormat: Text.PlainText
                         anchors.centerIn: parent
                         text: cap.modelData.act === 1 && titleBar.maxed ? "" : cap.modelData.glyph
                         font.family: "Segoe MDL2 Assets"
@@ -359,6 +361,7 @@ ApplicationWindow {
             Column {
                 anchors.verticalCenter: parent.verticalCenter
                 Text {
+                    textFormat: Text.PlainText
                     text: "DOCKLY"
                     color: win.th.text
                     font.pixelSize: 16
@@ -366,6 +369,7 @@ ApplicationWindow {
                     font.letterSpacing: 5
                 }
                 Text {
+                    textFormat: Text.PlainText
                     text: win.tabs[win.tab].full.toUpperCase()
                     color: win.th.accent
                     font.pixelSize: 10
@@ -463,6 +467,7 @@ ApplicationWindow {
                         radius: win.th.radius === 0 ? 0 : 8
                         color: row.index === tagList.cur || rowMouse.containsMouse ? win.th.cardHover : "transparent"
                         Text {
+                            textFormat: Text.PlainText
                             x: 12
                             anchors.verticalCenter: parent.verticalCenter
                             text: "#" + row.modelData.key
@@ -471,6 +476,7 @@ ApplicationWindow {
                             font.weight: Font.DemiBold
                         }
                         Text {
+                            textFormat: Text.PlainText
                             anchors.right: parent.right
                             anchors.rightMargin: 12
                             anchors.verticalCenter: parent.verticalCenter
@@ -542,6 +548,7 @@ ApplicationWindow {
                 radius: 21
                 tint: 0.5
                 Text {
+                    textFormat: Text.PlainText
                     id: clock
                     anchors.centerIn: parent
                     color: win.th.text
@@ -549,7 +556,7 @@ ApplicationWindow {
                     font.letterSpacing: 2
                     text: Qt.formatTime(new Date(), "hh:mm")
                     Timer {
-                        interval: 15000; running: Fx.live; repeat: true
+                        interval: 15000; running: win.visible; repeat: true; triggeredOnStart: true
                         onTriggered: clock.text = Qt.formatTime(new Date(), "hh:mm")
                     }
                 }
@@ -626,7 +633,7 @@ ApplicationWindow {
             opacity: 0.18
             visible: Fx.glow
             SequentialAnimation on scale {
-                running: Fx.live && Fx.glow
+                running: Fx.ambient && Fx.glow
                 loops: Animation.Infinite
                 NumberAnimation { to: 1.55; duration: 1800; easing.type: Easing.InOutSine }
                 NumberAnimation { to: 1.0; duration: 1800; easing.type: Easing.InOutSine }
@@ -657,6 +664,7 @@ ApplicationWindow {
     }
 
     Text {
+        textFormat: Text.PlainText
         id: toast
         anchors.left: parent.left
         anchors.leftMargin: 28
@@ -721,6 +729,7 @@ ApplicationWindow {
         border.width: 3
         border.color: win.th.accent
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             text: "Drop files, folders or links to add them"
             color: win.th.accent
@@ -749,6 +758,7 @@ ApplicationWindow {
         leftPadding: 16
         rightPadding: 16
         contentItem: Text {
+            textFormat: Text.PlainText
             text: e.text
             color: e.enabled ? win.th.text : win.th.subtext
             font.pixelSize: 14

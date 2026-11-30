@@ -42,10 +42,15 @@ QString Item::categoryLabel(LH::Category c)
 
 QString Item::normalizedTarget(const QString &target)
 {
-    QString t = target.trimmed();
-    if (!t.contains(QLatin1String("://")))
-        t = QDir::cleanPath(t);
-    return t.toLower();
+    const QString t = target.trimmed();
+    const int scheme = t.indexOf(QLatin1String("://"));
+    if (scheme < 0)
+        return QDir::cleanPath(t).toLower(); // Windows paths ignore case
+    // in a link only the scheme and the host do; paths and queries (video ids ...) are case-sensitive
+    int end = scheme + 3;
+    while (end < t.size() && t.at(end) != QLatin1Char('/') && t.at(end) != QLatin1Char('?') && t.at(end) != QLatin1Char('#'))
+        ++end;
+    return t.left(end).toLower() + t.mid(end);
 }
 
 QString Item::normalizedLaunch(const QString &target, const QString &args)
@@ -77,6 +82,8 @@ QJsonObject Item::toJson() const
     o["name"] = name;
     o["target"] = target;
     o["favorite"] = favorite;
+    if (ownList)
+        o["own"] = true;
     if (!guard)
         o["guard"] = false; // written only when switched off; a missing key means on
     if (!args.isEmpty())
@@ -103,6 +110,7 @@ Item Item::fromJson(const QJsonObject &o)
     it.target = o["target"].toString();
     it.favorite = o["favorite"].toBool();
     it.guard = o["guard"].toBool(true); // older backups have no key: on
+    it.ownList = o["own"].toBool(false);
     it.args = o["args"].toString();
     it.icon = o["icon"].toString();
     it.browserType = o["browserType"].toString();

@@ -36,6 +36,7 @@ Item {
     ItemModel { id: searchModel; category: page.parsed.cat; search: page.parsed.rest; tag: page.parsed.tag }
 
     component Heading: Text {
+        textFormat: Text.PlainText
         color: core.theme.accent
         font.pixelSize: 12
         font.weight: Font.DemiBold

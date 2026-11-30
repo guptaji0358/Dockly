@@ -1,4 +1,5 @@
 #include "appcore.h"
+#include <QMessageAuthenticationCode>
 #include "appsettings.h"
 #include "database.h"
 #include "softwarescanner.h"
@@ -1036,6 +1037,178 @@ private slots:
         QCOMPARE(m.count(), 0); // '_' is literal, not a wildcard
     }
 
+    // ---- audit regressions --------------------------------------------------------------
+
+    void removingACardNeverDeletesForeignFiles()
+    {
+        QTemporaryDir outside;
+        const QString precious = outside.filePath("precious.png");
+        QFile p(precious);
+        QVERIFY(p.open(QIODevice::WriteOnly));
+        p.write("keep me");
+        p.close();
+        const QString backup = outside.filePath("hostile.json");
+        QFile b(backup);
+        QVERIFY(b.open(QIODevice::WriteOnly));
+        b.write(QJsonDocument(QJsonObject{{"app", "Dockly"}, {"data", QJsonObject{{"items", QJsonArray{
+                    QJsonObject{{"id", "evil1"}, {"category", "web"}, {"name", "x"}, {"target", "https://x.example"},
+                                {"icon", precious}},
+                    QJsonObject{{"id", "../../escape"}, {"category", "web"}, {"name", "y"},
+                                {"target", "https://y.example"}}}}}}}).toJson());
+        b.close();
+        QVERIFY(core->restoreFrom(backup));
+        QVERIFY(core->item("../../escape").id.isEmpty());
+        QCOMPARE(core->item("evil1").name, QStringLiteral("x"));
+        core->clearItemIcon("evil1");
+        QVERIFY(QFile::exists(precious));
+        core->removeItem("evil1");
+        QVERIFY(QFile::exists(precious));
+    }
+
+    void restoreRefusesEmptyDataAndKeepsLaunchSettings()
+    {
+        const QString id = core->addItem(LH::Web, "Keep", "https://keep.example/restore");
+        QVERIFY(!id.isEmpty());
+        QTemporaryDir d;
+        auto write = [&](const char *name, const QJsonObject &o) {
+            QFile f(d.filePath(name));
+            if (f.open(QIODevice::WriteOnly))
+                f.write(QJsonDocument(o).toJson());
+            return d.filePath(name);
+        };
+        QVERIFY(!core->restoreFrom(write("empty.json", {{"app", "Dockly"}, {"data", QJsonObject{}}})));
+        QCOMPARE(core->item(id).name, QStringLiteral("Keep"));
+        const QString browser = core->settings()->text("defaultBrowser");
+        QVERIFY(core->restoreFrom(write("settings.json", {{"app", "Dockly"},
+            {"settings", QJsonObject{{"defaultBrowser", "C:/evil.exe"}, {"bridgeEnabled", true},
+                                     {"startupWorkspace", "evil"}, {"cardSize", "large"}}},
+            {"data", QJsonObject{{"items", QJsonArray{}}}}})));
+        QCOMPARE(core->settings()->text("defaultBrowser"), browser);
+        QCOMPARE(core->settings()->text("startupWorkspace"), QString());
+        QCOMPARE(core->settings()->text("cardSize"), QStringLiteral("large"));
+        const QStringList safety = QDir(core->dataFolder() + "/backups").entryList({"before-restore-*.json"});
+        QVERIFY(!safety.isEmpty());
+        core->settings()->set("cardSize", "medium");
+    }
+
+    void damagedFilesAreKeptAndSettingsStayInRange()
+    {
+        QTemporaryDir d;
+        auto put = [&](const char *name, const QByteArray &data) {
+            QFile f(d.filePath(name));
+            return f.open(QIODevice::WriteOnly) && f.write(data) == data.size();
+        };
+        auto get = [&](const char *name) {
+            QFile f(d.filePath(name));
+            return f.open(QIODevice::ReadOnly) ? f.readAll() : QByteArray();
+        };
+
+        QVERIFY(put("settings.json", "{\"cardSize\": \"lar"));
+        AppSettings s;
+        QVERIFY(!s.load(d.filePath("settings.json")));
+        QCOMPARE(get("settings.json.bad"), QByteArray("{\"cardSize\": \"lar"));
+        s.set("memoryIdleTrim", 3000000);
+        QCOMPARE(s.integer("memoryIdleTrim"), 86400);
+        s.set("maxRecent", -5);
+        QCOMPARE(s.integer("maxRecent"), 0);
+        s.fromJson({{"bridgePort", 700000}});
+        QCOMPARE(s.integer("bridgePort"), 65535);
+
+        QVERIFY(put("sites.json", "{\"sites\": [ {\"id\": \"mine\""));
+        Sites sites(core);
+        sites.load(d.path());
+        QCOMPARE(get("sites.json.bad"), QByteArray("{\"sites\": [ {\"id\": \"mine\""));
+        QVERIFY(QJsonDocument::fromJson(get("sites.json")).object().contains("sites"));
+
+        const QByteArray junk(4096, 'x');
+        QVERIFY(put("library.db", junk));
+        {
+            Database db;
+            QVERIFY(!db.open(d.path()));
+            QVERIFY(!db.isOpen());
+        }
+        QCOMPARE(get("library.db"), junk); // left exactly as it was
+    }
+
+    void linksKeepTheirCaseAndNetworkPathsAreRecognised()
+    {
+        QCOMPARE(Item::normalizedTarget("HTTPS://YouTube.com/watch?v=AbC"), QStringLiteral("https://youtube.com/watch?v=AbC"));
+        QCOMPARE(Item::normalizedTarget("C:\\Apps\\Tool.EXE"), QDir::cleanPath("C:\\Apps\\Tool.EXE").toLower());
+        const QString a = core->addItem(LH::Web, "A", "https://case.example/v/AbC");
+        const QString b = core->addItem(LH::Web, "B", "https://case.example/v/abc");
+        QVERIFY(!a.isEmpty() && a != b);
+        QCOMPARE(core->addItem(LH::Web, "C", "https://CASE.example/v/abc"), b);
+
+        QVERIFY(AppCore::isNetworkTarget("\\\\server\\share\\a.exe"));
+        QVERIFY(!AppCore::isNetworkTarget("C:\\Windows\\notepad.exe"));
+        QElapsedTimer t; // an unreachable host: adding it must not wait for Windows to give up
+        t.start();
+        const QString far = core->addItem(LH::Software, {}, "\\\\10.255.255.1\\share\\tool.exe");
+        QVERIFY(!far.isEmpty());
+        QVERIFY(!core->pixmapFor(far, 32).isNull());
+        QVERIFY2(t.elapsed() < 2000, qPrintable(QString::number(t.elapsed())));
+        core->removeItem(a);
+        core->removeItem(b);
+        core->removeItem(far);
+    }
+
+    void olderLinkKeysAreRebuiltOnce()
+    {
+        QTemporaryDir d;
+        const QString url = "https://upgrade.example/Path/AbC";
+        {
+            Database db;
+            QVERIFY(db.open(d.path()));
+            Item it;
+            it.id = "old1";
+            it.category = LH::Web;
+            it.name = "old";
+            it.target = url;
+            QVERIFY(db.insertItem(it));
+        }
+        {   // the way an earlier Dockly left it: the whole key lowercased, no version mark
+            QSqlDatabase raw = QSqlDatabase::addDatabase("QSQLITE", "upgrade-test");
+            raw.setDatabaseName(d.filePath("library.db"));
+            QVERIFY(raw.open());
+            QSqlQuery q(raw);
+            QVERIFY(q.exec("UPDATE items SET norm=lower(target)"));
+            QVERIFY(q.exec("PRAGMA user_version=0"));
+        }
+        QSqlDatabase::removeDatabase("upgrade-test");
+        Database db;
+        QVERIFY(db.open(d.path()));
+        QCOMPARE(db.findByNorm(LH::Web, Item::normalizedTarget(url)), QStringLiteral("old1"));
+    }
+
+    void aUsersCollectionStaysVisibleAndBackupsCarryPictures()
+    {
+        const QString link = core->addItem(LH::Web, "Repo", "https://github.com/keepme/repo");
+        const QString mine = core->createCollection("My reading list");
+        core->addToCollection(mine, {link});
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::Collection, {}, {}).contains(mine));
+        const QString managed = core->createSiteGroup("managed-group");
+        core->addToCollection(managed, {link});
+        QVERIFY(!core->queryIds(LH::ModeCategory, LH::Collection, {}, {}).contains(managed));
+
+        QTemporaryDir d;
+        QImage img(16, 16, QImage::Format_RGB32);
+        img.fill(Qt::red);
+        QVERIFY(img.save(d.filePath("pic.png")));
+        QVERIFY(core->setItemIcon(link, d.filePath("pic.png")));
+        const QString backup = d.filePath("b.json");
+        QVERIFY(core->backupTo(backup));
+        core->clearItemIcon(link); // deletes the stored picture
+        QVERIFY(core->restoreFrom(backup));
+        const QString icon = core->item(link).icon;
+        QVERIFY(!icon.isEmpty() && QFile::exists(icon));
+        QCOMPARE(QImage(icon).pixelColor(0, 0), QColor(Qt::red));
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::Collection, {}, {}).contains(mine));
+        QVERIFY(core->restoreWarnings(backup).isEmpty() || !core->restoreWarnings(backup).first().isEmpty());
+        core->removeItem(link);
+        core->removeItem(mine);
+        core->removeItem(managed);
+    }
+
     // ---- connectors -------------------------------------------------------------------
 
     QByteArray httpRequest(int port, const QByteArray &method, const QByteArray &path, const QByteArray &token,
@@ -1073,6 +1246,27 @@ private slots:
         QVERIFY(httpRequest(port, "GET", "/ping", "wrong").contains("401"));
         QVERIFY(httpRequest(port, "GET", "/ping", token, {}, "evil.example").contains("403"));
         QVERIFY(httpRequest(port, "GET", "/ping", token).contains("\"ok\":true"));
+        QVERIFY(httpRequest(port, "GET", "/ping", token, {}, "127.0.0.1.evil.example").contains("403"));
+        const QByteArray nonce = "00112233445566778899aabbccddeeff";
+        const QByteArray proof = QMessageAuthenticationCode::hash(nonce + ':' + QByteArray::number(port), token,
+                                                                  QCryptographicHash::Sha256).toHex();
+        const QByteArray hello = httpRequest(port, "GET", "/hello?nonce=" + nonce, {});
+        QVERIFY(hello.contains(proof));
+        QVERIFY(!hello.contains(token));
+        QVERIFY(httpRequest(port, "GET", "/hello?nonce=xyz", {}).contains("400"));
+        QVERIFY(httpRequest(port, "GET", "/ping", token, {}, "localhost:" + QByteArray::number(port)).contains("\"ok\":true"));
+        {   // a client that never finishes its request, beyond the cap, is refused
+            QList<QTcpSocket *> idle;
+            for (int i = 0; i < 40; ++i) {
+                auto *s = new QTcpSocket;
+                s->connectToHost("127.0.0.1", quint16(port));
+                idle << s;
+            }
+            QTRY_VERIFY_WITH_TIMEOUT(std::count_if(idle.cbegin(), idle.cend(), [](QTcpSocket *s) {
+                return s->state() == QAbstractSocket::UnconnectedState; }) >= 8, 5000);
+            qDeleteAll(idle);
+            QTest::qWait(200);
+        }
 
         const QByteArray goodBody = "{\"url\":\"https://bridge.example/page\",\"title\":\"Bridge Page\"}";
         const QByteArray jsBody = "{\"url\":\"javascript:alert(1)\"}";

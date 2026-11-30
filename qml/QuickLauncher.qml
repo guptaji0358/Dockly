@@ -201,6 +201,7 @@ Window {
             }
         }
         Text {
+            textFormat: Text.PlainText
             anchors.horizontalCenter: parent.horizontalCenter
             anchors.bottom: parent.bottom
             anchors.bottomMargin: 48
@@ -332,6 +333,7 @@ Window {
                     color: ql.th.accent
                 }
                 Text {
+                    textFormat: Text.PlainText
                     visible: row.isFilter && row.modelData.iconName === ""
                     x: 26
                     width: 24
@@ -361,6 +363,7 @@ Window {
                     anchors.rightMargin: 12
                     anchors.verticalCenter: parent.verticalCenter
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         text: row.modelData.name
                         color: ql.th.text
@@ -369,6 +372,7 @@ Window {
                         elide: Text.ElideRight
                     }
                     Text {
+                        textFormat: Text.PlainText
                         width: parent.width
                         visible: text !== ""
                         text: row.modelData.subtitle
@@ -389,6 +393,7 @@ Window {
                     border.width: ql.th.dark ? 0 : 1
                     border.color: ql.th.border
                     Text {
+                        textFormat: Text.PlainText
                         id: tagText
                         anchors.centerIn: parent
                         text: row.modelData.categoryName
@@ -406,6 +411,7 @@ Window {
             }
 
             Text {
+                textFormat: Text.PlainText
                 visible: list.count === 0 && field.text !== ""
                 anchors.centerIn: parent
                 text: "No matches"
@@ -415,6 +421,7 @@ Window {
         }
 
         Text {
+            textFormat: Text.PlainText
             id: hint
             anchors.top: list.bottom
             anchors.topMargin: 6

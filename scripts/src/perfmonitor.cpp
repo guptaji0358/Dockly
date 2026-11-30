@@ -14,6 +14,7 @@ struct PerfMonitor::Gpu
 #ifdef Q_OS_WIN
     PDH_HQUERY query = nullptr;
     PDH_HCOUNTER counter = nullptr;
+    bool failed = false;
     bool primed = false;
 #endif
 };
@@ -151,13 +152,15 @@ int PerfMonitor::readGpu()
     // Windows' own GPU counters (the ones Task Manager shows). Not every machine has them: then -1 and GPU is ignored.
     if (!m_g)
         m_g = new Gpu;
+    if (m_g->failed)
+        return -1;
     if (!m_g->query) {
         if (PdhOpenQueryW(nullptr, 0, &m_g->query) != ERROR_SUCCESS
             || PdhAddEnglishCounterW(m_g->query, LR"(\GPU Engine(*)\Utilization Percentage)", 0, &m_g->counter) != ERROR_SUCCESS) {
             if (m_g->query)
                 PdhCloseQuery(m_g->query);
             m_g->query = nullptr;
-            m_g->primed = true; // don't retry every second
+            m_g->failed = true; // don't retry every second
             return -1;
         }
     }

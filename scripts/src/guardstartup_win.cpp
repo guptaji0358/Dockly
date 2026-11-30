@@ -77,8 +77,15 @@ public:
         if (s == StartupSource::RunKeyHkcu) {
             out->location = QStringLiteral("HKCU\\") + m_sub;
             HKEY k;
-            if (RegOpenKeyExW(HKEY_CURRENT_USER, reinterpret_cast<LPCWSTR>(m_sub.utf16()), 0, KEY_QUERY_VALUE, &k) != ERROR_SUCCESS)
+            const LONG opened = RegOpenKeyExW(HKEY_CURRENT_USER, reinterpret_cast<LPCWSTR>(m_sub.utf16()), 0, KEY_QUERY_VALUE, &k);
+            if (opened == ERROR_FILE_NOT_FOUND)
                 return true; // key absent => entry absent
+            // anything we cannot read is NOT absent: restoring over it could overwrite the user's newer value
+            if (opened != ERROR_SUCCESS) {
+                out->present = true;
+                return false;
+            }
+            bool readable = true;
             DWORD type = 0, size = 0;
             const LONG r = RegQueryValueExW(k, reinterpret_cast<LPCWSTR>(name.utf16()), nullptr, &type, nullptr, &size);
             if (r == ERROR_SUCCESS && (type == REG_SZ || type == REG_EXPAND_SZ)) {
@@ -89,10 +96,16 @@ public:
                     out->meta = QStringLiteral("type=%1").arg(type);
                     out->exeHint = exeOfValue(out->value);
                     out->present = true;
+                } else {
+                    readable = false;
                 }
+            } else if (r != ERROR_FILE_NOT_FOUND) {
+                readable = false;
             }
             RegCloseKey(k);
-            return true;
+            if (!readable)
+                out->present = true;
+            return readable;
         }
         if (s == StartupSource::StartupFolder) {
             out->location = QDir::toNativeSeparators(m_folder);

@@ -24,6 +24,7 @@ public:
     bool getItem(const QString &id, Item &out) const;
     QStringList queryIds(int mode, int category, const QString &search, const QString &collectionId,
                          int recentLimit, const QString &tag = {}) const;
+    bool isOpen() const { return m_open; }
     bool insertItem(const Item &it);
     void setTags(const QString &id, const QStringList &tags);
     QVariantList tagCounts(int category) const; // [{tag, count}], most used first

@@ -79,13 +79,13 @@ AppDialog {
         }
     }
 
-    Text { text: "Name"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Name"; color: dlg.th.subtext }
     Field {
         id: nameField
         placeholderText: dlg.category === LH.Collection ? "Collection name" : "Optional - taken from the target"
         onAccepted: save.clicked()
     }
-    Text { text: dlg.category === LH.Web ? "URL" : "Path"; color: dlg.th.subtext; visible: dlg.category !== LH.Collection }
+    Text { textFormat: Text.PlainText; text: dlg.category === LH.Web ? "URL" : "Path"; color: dlg.th.subtext; visible: dlg.category !== LH.Collection }
     RowLayout {
         Layout.fillWidth: true
         visible: dlg.category !== LH.Collection
@@ -107,13 +107,13 @@ AppDialog {
             }
         }
     }
-    Text { text: "Tags"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Tags"; color: dlg.th.subtext }
     Field {
         id: tagsField
         placeholderText: "work, client-a, ...   (find them with # in the search box)"
         onAccepted: save.clicked()
     }
-    Text { text: "Icon"; color: dlg.th.subtext }
+    Text { textFormat: Text.PlainText; text: "Icon"; color: dlg.th.subtext }
     RowLayout {
         Layout.fillWidth: true
         spacing: 12
@@ -132,11 +132,11 @@ AppDialog {
                 height: 48
                 fillMode: Image.PreserveAspectFit
                 sourceSize: Qt.size(96, 96)
-                asynchronous: true
                 smooth: true
                 mipmap: true
             }
             Text {
+                textFormat: Text.PlainText
                 anchors.top: parent.bottom
                 anchors.topMargin: 3
                 anchors.horizontalCenter: parent.horizontalCenter
@@ -147,6 +147,7 @@ AppDialog {
         }
         IconBox { source: dlg.originalSource; caption: "Original" }
         Text {
+            textFormat: Text.PlainText
             visible: dlg.customSource !== ""
             text: "→"
             color: dlg.th.subtext
@@ -198,8 +199,12 @@ AppDialog {
                     id = dlg.category === LH.Collection ? core.createCollection(nameField.text)
                                                         : core.addItem(dlg.category, nameField.text, targetField.text)
                 }
+                if (id === "" && !dlg.editing)
+                    return
                 if (id !== "") {
-                    core.setItemTags(id, tagsField.text)
+                    // the target may already be a card: an empty field must not wipe its tags
+                    if (dlg.editing || tagsField.text.trim() !== "")
+                        core.setItemTags(id, tagsField.text)
                     if (dlg.pickedIcon !== "")
                         core.setItemIcon(id, dlg.pickedIcon)
                     else if (dlg.removeIcon)

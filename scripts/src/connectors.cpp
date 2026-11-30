@@ -13,6 +13,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMessageAuthenticationCode>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
@@ -22,12 +23,15 @@
 #include <QSqlQuery>
 #include <QStandardPaths>
 #include <QTcpSocket>
+#include <QTimer>
 #include <QUrl>
 
 
 namespace {
 constexpr int kDefaultPort = 47821;
 constexpr int kMaxRequest = 256 * 1024;
+constexpr int kMaxClients = 32;
+constexpr int kRequestTimeoutMs = 10000; // a request that has not finished by then is dropped
 
 QVariantMap entry(const QString &name, const QString &target, const QString &sub = {})
 {
@@ -157,7 +161,15 @@ bool Connectors::listen()
 void Connectors::onConnection()
 {
     while (QTcpSocket *sock = m_server.nextPendingConnection()) {
+        // any local program can connect without the pairing code: bound what that can cost
+        if (m_buffers.size() >= kMaxClients) {
+            sock->abort();
+            sock->deleteLater();
+            continue;
+        }
         m_buffers.insert(sock, {});
+        sock->setReadBufferSize(kMaxRequest + 1);
+        QTimer::singleShot(kRequestTimeoutMs, sock, [sock] { sock->abort(); });
         connect(sock, &QTcpSocket::readyRead, this, [this, sock] { onReadyRead(sock); });
         connect(sock, &QTcpSocket::disconnected, this, [this, sock] {
             m_buffers.remove(sock);
@@ -186,7 +198,13 @@ void Connectors::onReadyRead(QTcpSocket *sock)
         if (c > 0)
             headers.insert(lines[i].left(c).trimmed().toLower(), lines[i].mid(c + 1).trimmed());
     }
-    const int length = headers.value("content-length").toInt();
+    bool lengthOk = true;
+    const int length = headers.contains("content-length") ? headers.value("content-length").toInt(&lengthOk) : 0;
+    if (!lengthOk || length < 0 || length > kMaxRequest) {
+        buf.clear();
+        respond(sock, 400, R"({"ok":false,"error":"bad length"})");
+        return;
+    }
     if (buf.size() < headEnd + 4 + length)
         return; // body still arriving
 
@@ -219,14 +237,34 @@ void Connectors::handle(QTcpSocket *sock, const QByteArray &method, const QByteA
 {
     const QByteArray origin = headers.value("origin");
 
-    // DNS-rebinding guard: the Host header must name the loopback address.
+    // DNS-rebinding guard: the Host header must name the loopback address exactly (a port may follow).
     const QByteArray host = headers.value("host").toLower();
-    if (!(host.startsWith("127.0.0.1") || host.startsWith("localhost"))) {
+    const int colon = host.indexOf(':');
+    const QByteArray hostName = colon < 0 ? host : host.left(colon);
+    bool portOk = true;
+    if (colon >= 0)
+        host.mid(colon + 1).toUShort(&portOk);
+    if (!portOk || (hostName != "127.0.0.1" && hostName != "localhost")) {
         respond(sock, 403, R"({"ok":false,"error":"bad host"})");
         return;
     }
     if (method == "OPTIONS") {
         respond(sock, 204, {}, origin);
+        return;
+    }
+    // The extension asks this first, without the token: only the program that holds the same token (and
+    // answers on this very port) can sign the extension's random number, so another program that took
+    // over the port is never sent the token or any page address.
+    if (method == "GET" && path.startsWith("/hello?nonce=")) {
+        const QByteArray nonce = path.mid(int(qstrlen("/hello?nonce=")));
+        static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{16,64}$"));
+        if (!hex.match(QString::fromLatin1(nonce)).hasMatch()) {
+            respond(sock, 400, R"({"ok":false,"error":"bad nonce"})", origin);
+            return;
+        }
+        const QByteArray proof = QMessageAuthenticationCode::hash(
+            nonce + ':' + QByteArray::number(m_server.serverPort()), m_token.toUtf8(), QCryptographicHash::Sha256).toHex();
+        respond(sock, 200, "{\"ok\":true,\"app\":\"Dockly\",\"proof\":\"" + proof + "\"}", origin);
         return;
     }
     if (headers.value("authorization") != QByteArray("Bearer ") + m_token.toUtf8()) {
@@ -261,7 +299,10 @@ void Connectors::handle(QTcpSocket *sock, const QByteArray &method, const QByteA
     if (method == "POST" && path == "/site") {
         // create a site rule from the extension, then file the links that already match it
         const QJsonObject o = QJsonDocument::fromJson(body).object();
-        if (!m_core->sites()->saveSite(o.toVariantMap())) {
+        // only these fields: an id would overwrite an existing site, an image path would copy a local file
+        const QVariantMap asked = o.toVariantMap();
+        if (!m_core->sites()->saveSite({{"name", asked.value("name")}, {"hosts", asked.value("hosts")},
+                                        {"groupBy", asked.value("groupBy")}})) {
             respond(sock, 400, R"({"ok":false,"error":"a site needs a name and a host"})", origin);
             return;
         }

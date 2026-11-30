@@ -23,6 +23,7 @@ AppDialog {
     }
 
     Text {
+        textFormat: Text.PlainText
         Layout.fillWidth: true
         text: "Arguments passed to \"" + dlg.itemName + "\" this time only (nothing is saved)."
         color: dlg.th.subtext

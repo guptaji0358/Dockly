@@ -13,6 +13,7 @@
 #include <QJsonObject>
 #include <QMap>
 #include <QRegularExpression>
+#include <QSaveFile>
 #include <QUrl>
 #include <QUuid>
 #include <algorithm>
@@ -112,6 +113,10 @@ void Sites::load(const QString &dir)
             m_dismissed.insert(d.toString());
         if (root.contains("sites"))
             return;
+        // damaged or truncated: keep it, the presets are about to be written over it
+        QFile::remove(m_path + QStringLiteral(".bad"));
+        QFile::copy(m_path, m_path + QStringLiteral(".bad"));
+        qWarning("sites.json could not be read; a copy was kept as sites.json.bad");
     }
     seedPresets();
     save();
@@ -137,9 +142,11 @@ void Sites::save() const
     QJsonObject root;
     root["sites"] = arr;
     root["dismissed"] = QJsonArray::fromStringList(QStringList(m_dismissed.cbegin(), m_dismissed.cend()));
-    QFile f(m_path);
-    if (f.open(QIODevice::WriteOnly | QIODevice::Truncate))
+    QSaveFile f(m_path); // never leaves a half-written file behind
+    if (f.open(QIODevice::WriteOnly)) {
         f.write(QJsonDocument(root).toJson(QJsonDocument::Indented));
+        f.commit();
+    }
 }
 
 // ---------------------------------------------------------------------------
@@ -192,7 +199,7 @@ QString Sites::findOrCreateGroup(const QString &name)
         if (c.value("name").toString().compare(name, Qt::CaseInsensitive) == 0)
             return c.value("id").toString();
     }
-    return m_core->createCollection(name);
+    return m_core->createSiteGroup(name);
 }
 
 void Sites::autoFile(const QString &itemId)
@@ -229,7 +236,10 @@ int Sites::siteOfCollection(const QString &collectionId) const
     return site;
 }
 
-bool Sites::isSiteGroup(const QString &collectionId) const { return siteOfCollection(collectionId) >= 0; }
+bool Sites::isSiteGroup(const QString &collectionId) const
+{
+    return !m_core->item(collectionId).ownList && siteOfCollection(collectionId) >= 0;
+}
 
 QVariantList Sites::groups(int siteIndex) const
 {

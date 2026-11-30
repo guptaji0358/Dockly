@@ -41,6 +41,7 @@ Item {
             Layout.fillWidth: true
             spacing: 8
             Text {
+                textFormat: Text.PlainText
                 text: "Collections"
                 color: core.theme.text
                 font.pixelSize: 26
@@ -52,6 +53,7 @@ Item {
 
         // the collections themselves, as a strip of glowing nodes
         Text {
+            textFormat: Text.PlainText
             text: "YOUR COLLECTIONS"
             color: core.theme.accent
             font.pixelSize: 11
@@ -76,6 +78,7 @@ Item {
             Layout.topMargin: 4
             spacing: 8
             Text {
+                textFormat: Text.PlainText
                 Layout.fillWidth: true
                 elide: Text.ElideRight
                 color: core.theme.text

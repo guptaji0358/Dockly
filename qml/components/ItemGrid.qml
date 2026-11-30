@@ -85,6 +85,7 @@ Item {
     }
 
     Text {
+        textFormat: Text.PlainText
         anchors.centerIn: parent
         width: parent.width - 48
         visible: view.count === 0 && root.emptyText !== ""

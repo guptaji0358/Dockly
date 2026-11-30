@@ -16,9 +16,13 @@
 #include <QCryptographicHash>
 #include <QDateTime>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QLocalServer>
 #include <QLocalSocket>
+#include <QLockFile>
 #include <QMessageBox>
+#include <QMutex>
+#include <QThread>
 #include <QFile>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -48,14 +52,24 @@ QString dataDirPath()
 
 // Everything Qt / QML prints is also kept in <data folder>/dockly.log, because a GUI .exe has no console.
 QFile *g_log = nullptr;
+QMutex g_logMutex; // worker threads log too
 void logHandler(QtMsgType, const QMessageLogContext &, const QString &msg)
 {
+    const QMutexLocker lock(&g_logMutex);
     if (g_log && g_log->isOpen()) {
         g_log->write(QDateTime::currentDateTime().toString("yyyy-MM-dd hh:mm:ss  ").toUtf8() + msg.toUtf8() + '\n');
         g_log->flush();
     }
     fprintf(stderr, "%s\n", msg.toLocal8Bit().constData());
 }
+// Declared right after the log file, so it runs just before the file is destroyed.
+struct LogDetach {
+    ~LogDetach()
+    {
+        const QMutexLocker lock(&g_logMutex);
+        g_log = nullptr;
+    }
+};
 // Show the window and really put it in front. Windows refuses to let a freshly started (or tray-hidden)
 // program steal focus from the app you are working in, so a plain show() can leave Dockly behind a
 // maximised window with only a blinking taskbar button - which looks like "nothing happened".
@@ -161,23 +175,36 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     const QString dir = dataDirPath();
     QDir().mkpath(dir);
     const QString instanceKey = "Dockly-" + QString::fromLatin1(QCryptographicHash::hash(dir.toUtf8(), QCryptographicHash::Md5).toHex().left(12));
+    QLockFile instanceLock(dir + "/dockly.lock");
+    instanceLock.setStaleLockTime(0); // only a lock whose process is gone counts as stale
     if (!cli.isSet(shot) && !cli.isSet(uiScript)) {
-        QLocalSocket probe;
-        probe.connectToServer(instanceKey);
-        if (probe.waitForConnected(250)) {
-            probe.write("show\n");
-            probe.waitForBytesWritten(500);
-            if (probe.waitForReadyRead(1500) && !cli.isSet(minimized))
-                return 0; // the running instance answered and is showing its window
-            if (probe.state() == QLocalSocket::ConnectedState && cli.isSet(minimized))
-                return 0; // autostart while already running: nothing to do
-        }
+        // if the folder cannot hold a lock file at all, start anyway
+        const bool taken = !instanceLock.tryLock(100) && instanceLock.error() == QLockFile::LockFailedError;
+        QElapsedTimer waited;
+        waited.start();
+        do { // the lock holder may still be starting and not listening yet
+            QLocalSocket probe;
+            probe.connectToServer(instanceKey);
+            if (probe.waitForConnected(250)) { // someone is there: never open a second copy
+                if (!cli.isSet(minimized)) {
+                    probe.write("show\n");
+                    probe.waitForBytesWritten(500);
+                    probe.waitForReadyRead(5000);
+                }
+                return 0;
+            }
+            if (taken)
+                QThread::msleep(100);
+        } while (taken && waited.elapsed() < 5000);
+        if (taken)
+            return 0;
     }
     QLocalServer instanceServer;
     QLocalServer::removeServer(instanceKey);
     instanceServer.listen(instanceKey);
 
     QFile logFile(dir + "/dockly.log");
+    const LogDetach logDetach;
     if (logFile.size() > 512 * 1024)
         logFile.remove();
     if (logFile.open(QIODevice::Append | QIODevice::Text)) {
@@ -191,6 +218,10 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
 
     AppCore *core = AppCore::instance();
     core->init();
+    if (!core->databaseOk() && !cli.isSet(shot))
+        QMessageBox::warning(nullptr, "Dockly",
+                             "Dockly couldn't open its library database, so your cards are not shown and nothing can be saved.\n\n"
+                             "The file was left as it is:\n" + QDir::toNativeSeparators(dir + "/library.db"));
     if (cli.isSet(demo) && core->queryIds(LH::ModeCategory, LH::AllCategories, QString(), QString()).isEmpty()) {
         const QString win = qEnvironmentVariable("windir", "C:/Windows");
         const QList<QPair<QString, QString>> soft = {
@@ -220,6 +251,7 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     qmlRegisterUncreatableMetaObject(LH::staticMetaObject, "LH", 1, 0, "LH", "Enums only");
     qmlRegisterType<ItemModel>("LH", 1, 0, "ItemModel");
 
+    DockGuard dockGuard; // declared before the engine so it outlives the bindings that read it
     QQmlApplicationEngine engine;
     engine.addImageProvider("item", new ItemImageProvider);
     engine.addImageProvider("icon", new IconImageProvider);
@@ -235,10 +267,24 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     QScreen *primary = QGuiApplication::primaryScreen();
     engine.rootContext()->setContextProperty("workArea", QRectF(primary->availableGeometry()));
     engine.rootContext()->setContextProperty("screenRect", QRectF(primary->geometry()));
-    QObject::connect(primary, &QScreen::availableGeometryChanged, &engine, [&engine](const QRect &r) {
-        engine.rootContext()->setContextProperty("workArea", QRectF(r));
+    // keep both rectangles current: resolution, scaling, taskbar and which screen is primary can all change
+    const auto publishScreen = [&engine] {
+        if (const QScreen *s = QGuiApplication::primaryScreen()) {
+            engine.rootContext()->setContextProperty("workArea", QRectF(s->availableGeometry()));
+            engine.rootContext()->setContextProperty("screenRect", QRectF(s->geometry()));
+        }
+    };
+    const auto watchScreen = [&engine, publishScreen](QScreen *s) {
+        if (!s)
+            return;
+        QObject::connect(s, &QScreen::availableGeometryChanged, &engine, publishScreen);
+        QObject::connect(s, &QScreen::geometryChanged, &engine, publishScreen);
+    };
+    watchScreen(primary);
+    QObject::connect(qApp, &QGuiApplication::primaryScreenChanged, &engine, [publishScreen, watchScreen](QScreen *s) {
+        watchScreen(s);
+        publishScreen();
     });
-    DockGuard dockGuard;
     engine.rootContext()->setContextProperty("dockGuard", &dockGuard);
     engine.rootContext()->setContextProperty("dockAllowed", !cli.isSet(shot));
     engine.rootContext()->setContextProperty("dockPinned", cli.isSet(dockShot));
@@ -254,6 +300,13 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
                               + QDir::toNativeSeparators(dir + "/dockly.log"));
         return 1;
     }
+
+    // The launcher stub pointed Qt at our own plugins and QML modules through the environment. Everything is
+    // set up now: take it out again so programs started from Dockly do not inherit it.
+    for (const char *name : {"QT_PLUGIN_PATH", "QML2_IMPORT_PATH"})
+        if (QDir::cleanPath(qEnvironmentVariable(name))
+                .startsWith(QCoreApplication::applicationDirPath() + QStringLiteral("/resources"), Qt::CaseInsensitive))
+            qunsetenv(name);
 
     auto *win = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
     win->setIcon(AppCore::appIcon());
@@ -317,7 +370,7 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
             QMetaObject::invokeMethod(win, "launch", Q_ARG(QVariant, id));
     });
 
-    QObject::connect(&instanceServer, &QLocalServer::newConnection, win, [&instanceServer, win, core, revealDock] {
+    const auto answerInstances = [&instanceServer, core, revealDock] {
         while (QLocalSocket *c = instanceServer.nextPendingConnection()) {
             c->write("ok\n");
             c->flush();
@@ -326,7 +379,10 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
             if (core->settings()->boolean("dockEnabled"))
                 revealDock(); // OFF: do nothing
         }
-    });
+    };
+    QObject::connect(&instanceServer, &QLocalServer::newConnection, win, answerInstances);
+    // connections made during loading were signalled before anyone listened: serve them now
+    QTimer::singleShot(0, win, answerInstances);
 
     const bool diagnostics = cli.isSet(page) || cli.isSet(ring) || cli.isSet(dialog) || cli.isSet(window) || cli.isSet(uiScript);
     if (cli.isSet(dockShot)) {

@@ -77,6 +77,7 @@ AppDialog {
         ColumnLayout {
             spacing: 0
             Text {
+                textFormat: Text.PlainText
                 text: dlg.browsers ? "BROWSER PICKER" : "SOFTWARE BROWSER"
                 color: dlg.th.text
                 font.pixelSize: 17
@@ -84,6 +85,7 @@ AppDialog {
                 font.letterSpacing: 4
             }
             Text {
+                textFormat: Text.PlainText
                 text: core.scanning ? "Scanning your Start Menu…"
                       : dlg.browsers ? (dlg.entries.length === 0 ? "No browsers found yet - scan this PC or browse for an .exe"
                                                                 : dlg.entries.length + " browsers found by the scan")
@@ -178,7 +180,7 @@ AppDialog {
                     width: 46; height: 46; radius: 14
                     visible: appIcon.status !== Image.Ready
                     color: Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.25)
-                    Text { anchors.centerIn: parent; text: cell.modelData.name.charAt(0).toUpperCase()
+                    Text { textFormat: Text.PlainText; anchors.centerIn: parent; text: cell.modelData.name.charAt(0).toUpperCase()
                            color: dlg.th.accent; font.pixelSize: 22; font.weight: Font.Bold }
                 }
                 Image {
@@ -189,10 +191,10 @@ AppDialog {
                     source: "image://item/path:" + encodeURIComponent(cell.modelData.target)
                     sourceSize: Qt.size(92, 92)
                     fillMode: Image.PreserveAspectFit
-                    asynchronous: true
                     mipmap: true
                 }
                 Text {
+                    textFormat: Text.PlainText
                     anchors.horizontalCenter: parent.horizontalCenter
                     y: 72
                     width: parent.width - 16
@@ -224,12 +226,13 @@ AppDialog {
                 ToolTip.text: {
                     const m = cell.modelData
                     const meta = [m.publisher, m.version ? "v" + m.version : ""].filter(s => s).join("  ·  ")
-                    return m.name + (meta ? "\n" + meta : "") + "\n" + m.target
+                    return (m.name + (meta ? "\n" + meta : "") + "\n" + m.target).replace(/</g, "<​")
                 }
             }
         }
 
         Text {
+            textFormat: Text.PlainText
             anchors.centerIn: parent
             visible: grid.count === 0
             text: core.scanning ? "Scanning…" : "No programs to show"
@@ -252,6 +255,7 @@ AppDialog {
             spacing: 14
 
             Text {
+                textFormat: Text.PlainText
                 text: dlg.pickedCount === 0 ? "TAP TILES TO SELECT" : dlg.pickedCount + " SELECTED"
                 color: dlg.pickedCount === 0 ? dlg.th.subtext : dlg.th.accent
                 font.pixelSize: 11
