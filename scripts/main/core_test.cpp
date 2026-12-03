@@ -9,6 +9,7 @@
 #include "procinspect.h"
 #include "guardengine.h"
 #include "attribute_reference.h"
+#include "guard_reference.h"
 #include "itemmodel.h"
 #include "browserdiscovery.h"
 #include <QDir>
@@ -26,6 +27,17 @@
 #include <QTemporaryDir>
 #include <QTemporaryFile>
 #include <QtTest>
+
+// Reports one fixed live identity and records nothing else: no real process is ever touched.
+struct FixedOps : Guard::ProcessOps {
+    Guard::LiveIdentity id;
+    int forced = 0;
+    Guard::LiveIdentity identity(quint32) override { return id; }
+    int requestClose(quint32, quint64) override { return 0; }
+    bool forceTerminate(quint32, quint64, QString *) override { ++forced; return true; }
+    bool setPriority(quint32, quint64, int, int *, QString *) override { return false; }
+    void sleepMs(int) override {}
+};
 
 class CoreTest : public QObject
 {
@@ -1983,6 +1995,132 @@ private slots:
             QCOMPARE(keys(d.exited), exited);
             QCOMPARE(d.uncertain, uncertain);
         }
+    }
+
+    void rustOpenPlanMatchesQt()
+    {
+        using namespace Guard;
+        QRandomGenerator random(1357);
+        const auto pick = [&](int n) { return random.bounded(n); };
+        const QStringList exes = {"C:\\Apps\\A.exe", "c:/apps/a.exe", "C:\\Apps\\B.exe", QString()};
+        QHash<QString, int> seen;
+        for (int round = 0; round < 40000; ++round) {
+            ProcInspect::Inspection insp;
+            QHash<quint32, ProcessFacts> facts;
+            Policy policy;
+            QHash<QString, OpenPolicy> perCard;
+            policy.masterOn = pick(5) != 0;
+            policy.currentSessionId = pick(5) == 0 ? -1 : 1;
+            if (pick(2)) { CardPolicy cp; cp.guardOn = pick(4) != 0; policy.cards.insert("card", cp); }
+            if (pick(5)) {
+                OpenPolicy op;
+                op.enabled = pick(5) != 0;
+                op.forceAcknowledged = pick(2);
+                for (int i = pick(3); i > 0; --i) op.selected.insert(normPath(exes.at(pick(3))), Control(pick(3)));
+                perCard.insert("card", op);
+            }
+            for (int i = 1 + pick(4); i > 0; --i) {
+                ProcInspect::Verdict v;
+                v.proc.pid = quint32(100 + i);
+                v.proc.exePath = exes.at(pick(4));
+                v.proc.created = pick(8) == 0 ? 0 : 5;
+                v.proc.hasWindow = pick(8) == 0;
+                v.cls = pick(2) ? ProcInspect::Class::CandidateBackground : ProcInspect::Class(pick(4));
+                v.cardId = pick(8) == 0 ? QString() : QStringLiteral("card");
+                if (pick(8) == 0) v.ambiguousCards << "other";
+                insp.verdicts << v;
+                if (pick(8) != 0) {
+                    ProcessFacts f;
+                    f.sessionId = pick(8) == 0 ? pick(4) - 1 : 1;
+                    f.queryDenied = pick(10) == 0;
+                    f.terminateAccess = pick(3) == 0 ? Tri(pick(3)) : Tri::Yes;
+                    facts.insert(v.proc.pid, f);
+                }
+            }
+            const auto e = GuardReference::planOpen(insp, facts, policy, perCard, true);
+            const auto a = planOpen(insp, facts, policy, perCard);
+            QCOMPARE(a.size(), e.size());
+            for (qsizetype i = 0; i < e.size(); ++i) {
+                QCOMPARE(a[i].why, e[i].why);
+                QCOMPARE(int(a[i].role), int(e[i].role));
+                QCOMPARE(int(a[i].control), int(e[i].control));
+                QCOMPARE(a[i].forceAcknowledged, e[i].forceAcknowledged);
+                QCOMPARE(a[i].verdict.key(), e[i].verdict.key());
+                ++seen[e[i].why];
+            }
+        }
+        qInfo() << "rustOpenPlanMatchesQt answers seen" << seen.size();
+        QCOMPARE(seen.size(), 14); // every answer reached
+    }
+
+    // Every combination of live identity facts, through the real executor with a fake adapter.
+    void rustIdentityMatchesQt()
+    {
+        using namespace Guard;
+        const QStringList paths = {QString(), "C:\\Apps\\A.exe", "c:/apps/a.exe", "C:\\Apps\\B.exe"};
+        int checked = 0, acted = 0;
+        for (int bits = 0; bits < 8; ++bits)
+            for (quint64 was : {0ULL, 5ULL, 6ULL})
+                for (quint64 is : {0ULL, 5ULL, 6ULL})
+                    for (const QString &wasPath : paths)
+                        for (const QString &isPath : paths) {
+                            FixedOps ops;
+                            ops.id = {bool(bits & 1), bool(bits & 2), bool(bits & 4), is, isPath};
+                            // LiveIdentity is {alive, accessDenied, unreadable, created, exePath}
+                            OpenDecision d;
+                            d.role = Role::Eligible;
+                            d.control = Control::ForceStop;
+                            d.forceAcknowledged = true;
+                            d.verdict.proc.pid = 7;
+                            d.verdict.proc.created = was;
+                            d.verdict.proc.exePath = wasPath;
+                            QString why;
+                            const auto state = GuardReference::checkIdentity(&ops, d.verdict.proc, &why);
+                            const auto out = applyOpen({d}, &ops);
+                            QCOMPARE(out.size(), 1);
+                            if (state == GuardReference::IdState::Same) {
+                                QCOMPARE(int(out[0].outcome), int(Outcome::ForceTerminated));
+                                QCOMPARE(ops.forced, 1);
+                                ++acted;
+                            } else {
+                                const Outcome expected = state == GuardReference::IdState::Exited ? Outcome::AlreadyGone
+                                    : state == GuardReference::IdState::AccessDenied ? Outcome::AccessDenied
+                                    : state == GuardReference::IdState::Unavailable ? Outcome::IdentityUnavailable
+                                    : Outcome::IdentityChanged;
+                                QCOMPARE(int(out[0].outcome), int(expected));
+                                QCOMPARE(out[0].explanation, QStringLiteral("Not acted on: %1.").arg(why));
+                                QCOMPARE(ops.forced, 0);
+                            }
+                            ++checked;
+                        }
+        QCOMPARE(checked, 8 * 9 * 16);
+        QVERIFY(acted > 0);
+    }
+
+    void rustRestoreMatchesQt()
+    {
+        using namespace Guard;
+        const QString original = "original", written = "written", other = "other";
+        int checked = 0;
+        for (int source = 0; source < 5; ++source)
+            for (const char *state : {"planned", "applied", "restored", "abandoned"})
+                for (bool removed : {false, true})
+                    for (bool present : {false, true})
+                        for (const QString &now : {original, written, other})
+                            for (const QString &appliedHash : {QString(), hashOf(written), hashOf(original)}) {
+                                LedgerEntry e;
+                                e.source = StartupSource(source);
+                                e.state = QLatin1String(state);
+                                e.appliedRemoved = removed;
+                                e.originalHash = hashOf(original);
+                                e.appliedHash = appliedHash;
+                                StartupEntry cur;
+                                cur.present = present;
+                                cur.value = now;
+                                QCOMPARE(int(evaluateRestore(e, cur)), int(GuardReference::evaluateRestore(e, cur)));
+                                ++checked;
+                            }
+        QCOMPARE(checked, 5 * 4 * 2 * 2 * 3 * 3);
     }
 };
 
