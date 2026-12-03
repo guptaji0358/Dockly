@@ -9,12 +9,12 @@ const SLASH: u16 = b'/' as u16;
 const COLON: u16 = b':' as u16;
 
 /// `QChar::isSpace`
-fn is_space(unit: u16) -> bool {
+pub(crate) fn is_space(unit: u16) -> bool {
     char::from_u32(unit.into()).is_some_and(char::is_whitespace)
 }
 
 /// Character by character, as Qt does: no context rules such as the Greek final sigma.
-fn lower(text: &[u16]) -> Vec<u16> {
+pub(crate) fn lower(text: &[u16]) -> Vec<u16> {
     let mut out = Vec::with_capacity(text.len());
     let mut units = [0; 2];
     for decoded in char::decode_utf16(text.iter().copied()) {
@@ -28,6 +28,11 @@ fn lower(text: &[u16]) -> Vec<u16> {
         }
     }
     out
+}
+
+/// `QString::contains`
+pub(crate) fn contains(text: &[u16], part: &[u16]) -> bool {
+    part.is_empty() || text.windows(part.len()).any(|w| w == part)
 }
 
 pub fn normalized_target(t: &[u16]) -> Vec<u16> {

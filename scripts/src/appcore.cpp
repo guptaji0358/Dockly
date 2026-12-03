@@ -1,4 +1,5 @@
 #include "appcore.h"
+#include "rusttext.h"
 #include "browserdiscovery.h"
 #include "connectors.h"
 #include "iconpack.h"
@@ -1193,10 +1194,9 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
                 ids << f;
     } else {
         ids = queryIds(LH::ModeCategory, cat, needle, {}, tag);
-        auto rank = [&](const Item &it) {
-            const QString n = it.name.toLower(), q = needle.toLower();
-            int r = n == q ? 0 : n.startsWith(q) ? 1 : n.contains(' ' + q) ? 2 : n.contains(q) ? 3 : 4;
-            return r * 2 + (it.favorite ? 0 : 1);
+        auto rank = [&](const Item &it) { // native/src/search.rs
+            return dn_search_rank(Rust::units(it.name), Rust::length(it.name), Rust::units(needle),
+                                  Rust::length(needle), it.favorite ? 1 : 0);
         };
         QHash<QString, int> score;
         for (const QString &id : ids)

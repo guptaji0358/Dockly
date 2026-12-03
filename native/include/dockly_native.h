@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define DN_ABI_VERSION 7u
+#define DN_ABI_VERSION 8u
 
 #define DN_OK 0
 #define DN_ERR_ARG (-1)   /* null or misaligned pointer, unknown kind or handle */
@@ -317,6 +317,65 @@ int32_t dn_guard_identity(uint32_t facts, uint64_t inspected_created, uint64_t l
  * 2 re-created, 3 modified, 4 removed, 5 managed by Windows, 6 unsupported, 7 not applied),
  * or a negative status. */
 int32_t dn_guard_restore(uint32_t source, uint32_t facts);
+
+/* The calls below take UTF-16 text with a length and no NUL; text results follow the list rules of
+ * dn_device_list with 2-byte items. */
+
+/* Quick-search order of one hit: lower comes first. Negative = status. */
+int32_t dn_search_rank(const uint16_t *name, uint32_t name_len, const uint16_t *needle, uint32_t needle_len,
+                       uint32_t favorite);
+
+int32_t dn_site_normalize_host(const uint16_t *input, uint32_t input_len, uint16_t *out, uint32_t capacity,
+                               uint32_t *count);
+/* 1 when the rule covers the host (itself or a subdomain), 0 when not, negative = status. */
+int32_t dn_site_host_matches(const uint16_t *host, uint32_t host_len, const uint16_t *rule, uint32_t rule_len);
+#define DN_GROUP_BY_PATH 1u
+#define DN_GROUP_BY_SUBDOMAIN 2u
+/* Empty result: the link cannot be placed in a group. */
+int32_t dn_site_group_name(uint32_t group_by, const uint16_t *site, uint32_t site_len, const uint16_t *host,
+                           uint32_t host_len, const uint16_t *matched, uint32_t matched_len, const uint16_t *path,
+                           uint32_t path_len, uint16_t *out, uint32_t capacity, uint32_t *count);
+int32_t dn_site_label(const uint16_t *host, uint32_t host_len, uint16_t *out, uint32_t capacity, uint32_t *count);
+
+#define DN_DOCK_IN_EDGE (1u << 0)
+#define DN_DOCK_BUTTON_HELD (1u << 1)
+#define DN_DOCK_AT_WALL (1u << 2)
+#define DN_DOCK_CALM_APP (1u << 3)
+#define DN_DOCK_IN_DOCK (1u << 4)
+#define DN_DOCK_APPROACHING (1u << 5)
+/* One 100 ms tick of pointer evidence. 1 = open now, 0 = not yet, negative = status. */
+int32_t dn_dock_intent(double score, double speed, uint32_t facts, double *new_score);
+#define DN_LEAVE_STAY 0
+#define DN_LEAVE_HIDE 1
+#define DN_LEAVE_AWAY 2 /* off the dock: keep timing */
+/* away_ms is negative while the clock is not running. */
+int32_t dn_dock_leave(uint32_t facts, double distance, double speed, int64_t away_ms);
+
+#define DN_NAME_EMPTY (1u << 0)
+#define DN_NAME_HAS_SPACE (1u << 1)
+#define DN_NAME_HAS_UPPER (1u << 2)
+#define DN_NAME_HAS_LOWER (1u << 3)
+#define DN_NAME_ENDS_EXE (1u << 4)
+#define DN_NAME_MATCHES_EXE (1u << 5)
+#define DN_NAME_PATHLIKE (1u << 6)
+#define DN_NAME_VERSIONISH (1u << 7)
+#define DN_NAME_OS_TEXT (1u << 8)
+#define DN_NAME_GUID (1u << 9)
+int32_t dn_name_quality(uint32_t facts, uint32_t length);
+/* units holds the candidates' letters and digits one after another. *chosen is an index or -1. */
+int32_t dn_name_pick(const int32_t *scores, const uint32_t *lengths, uint32_t count, const uint16_t *units,
+                     uint32_t units_len, int32_t *chosen);
+/* *score of 0 or less: not the program. */
+int32_t dn_exe_score(const uint16_t *app, uint32_t app_len, const uint16_t *publisher, uint32_t publisher_len,
+                     const uint16_t *base, uint32_t base_len, const uint16_t *description,
+                     uint32_t description_len, uint32_t nested, int32_t *score);
+#define DN_MERGE_PACKAGED (1u << 0)
+#define DN_MERGE_NO_ARGS (1u << 1)
+/* into[i] is the earlier entry that entry i is folded into, or -1. dirs holds the install folders one
+ * after another. */
+int32_t dn_merge_plan(const uint32_t *names, const uint32_t *args, const uint32_t *facts,
+                      const uint32_t *dir_lengths, uint32_t count, const uint16_t *dirs, uint32_t dirs_len,
+                      int32_t *into);
 
 /* Fills *out with a read-only snapshot.
  * out must point to a writable object of at least out->struct_size bytes.

@@ -1,4 +1,7 @@
 #include "softwarescanner.h"
+#include "rusttext.h"
+
+#include <vector>
 
 #include <QDir>
 #include <QDirIterator>
@@ -225,68 +228,60 @@ QString stripVersionDecoration(const QString &name)
     return s;
 }
 
+// The scoring and the choosing live in native/src/naming.rs. Regular expressions and Unicode letter
+// classes are Qt's, so this side reports what a name looks like.
 int nameQuality(const QString &nameIn, const QString &exePath)
 {
     const QString name = nameIn.trimmed();
     if (name.isEmpty())
-        return -1000;
-    int q = 0;
-    bool upper = false, lower = false;
+        return dn_name_quality(DN_NAME_EMPTY, 0);
+    uint32_t facts = 0;
     for (const QChar c : name) {
-        upper = upper || c.isUpper();
-        lower = lower || c.isLower();
+        if (c.isUpper())
+            facts |= DN_NAME_HAS_UPPER;
+        if (c.isLower())
+            facts |= DN_NAME_HAS_LOWER;
     }
-    const bool humanFormatted = name.contains(' ') || (upper && lower);
-    // "notepad" next to notepad.exe is a file name; "Notepad" / "Contoso Studio" are written for people
-    if (name.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive)
-        || (!humanFormatted && !exePath.isEmpty() && looksLikeExecutableName(name, exePath)))
-        q -= 100;
+    if (name.contains(' '))
+        facts |= DN_NAME_HAS_SPACE;
+    if (name.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive))
+        facts |= DN_NAME_ENDS_EXE;
+    if (!exePath.isEmpty() && looksLikeExecutableName(name, exePath))
+        facts |= DN_NAME_MATCHES_EXE;
     if (name.contains('\\') || name.contains('/') || name.contains(QLatin1String("://")))
-        q -= 60;
-    if (name.size() < 2)
-        q -= 40;
-    if (name.size() > 64)
-        q -= 30;
+        facts |= DN_NAME_PATHLIKE;
     static const QRegularExpression versionish(QStringLiteral("\\d+\\.\\d+\\.\\d+|\\b(x64|x86|amd64|arm64|64-bit|32-bit)\\b"),
                                                QRegularExpression::CaseInsensitiveOption);
     if (versionish.match(name).hasMatch())
-        q -= 25;
+        facts |= DN_NAME_VERSIONISH;
     if (name.contains(QLatin1String("operating system"), Qt::CaseInsensitive))
-        q -= 30;
+        facts |= DN_NAME_OS_TEXT;
     static const QRegularExpression guid(QStringLiteral("^\\{?[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-"));
     if (guid.match(name).hasMatch())
-        q -= 100;
-    // human-formatted names carry spaces or mixed case; "chrome" / "code_helper" look like file names
-    if (humanFormatted)
-        q += 4;
-    else if (lower && !upper)
-        q -= 10;
-    return q;
+        facts |= DN_NAME_GUID;
+    return dn_name_quality(facts, Rust::length(name));
 }
 
 QString rankNames(const QVector<NameCandidate> &cands, const QString &exePath)
 {
-    int bestScore = -100000;
-    QString best;
-    for (int i = 0; i < cands.size(); ++i) {
-        const QString text = cands[i].text.trimmed();
+    QStringList texts;
+    std::vector<int32_t> scores;
+    std::vector<uint32_t> lengths;
+    QString letters; // every candidate's letters and digits, one after another
+    for (const NameCandidate &c : cands) {
+        const QString text = c.text.trimmed();
         if (text.isEmpty())
             continue;
         const QString sq = squash(stripVersionDecoration(text));
-        int score = cands[i].prior + nameQuality(text, exePath);
-        // agreement: other sources spell the same product (equal, or one contains the other)
-        for (int j = 0; j < cands.size(); ++j) {
-            if (i == j)
-                continue;
-            const QString other = squash(stripVersionDecoration(cands[j].text));
-            if (sq.size() >= 3 && other.size() >= 3 && (sq == other || sq.contains(other) || other.contains(sq)))
-                score += 15;
-        }
-        if (score > bestScore) { // strict: earlier candidates win ties
-            bestScore = score;
-            best = text;
-        }
+        texts << text;
+        scores.push_back(c.prior + nameQuality(text, exePath));
+        lengths.push_back(Rust::length(sq));
+        letters += sq;
     }
+    int32_t chosen = -1;
+    dn_name_pick(scores.data(), lengths.data(), uint32_t(scores.size()), Rust::units(letters), Rust::length(letters),
+                 &chosen);
+    const QString best = chosen >= 0 ? texts.at(chosen) : QString();
     // A winner that still looks like a file name or OS text is no better than no name at all.
     return nameQuality(best, exePath) <= -50 ? QString() : best;
 }
@@ -321,8 +316,6 @@ QString findMainExeInDir(const QString &dirPath, const QString &displayName, con
     }
     const QString app = squash(displayName);
     const QString pub = squash(publisher);
-    static const QStringList auxiliary = {"update", "crash", "helper", "redist", "repair", "service", "agent", "report",
-                                          "launcherhelper", "elevate", "notifier"};
     QString best;
     int bestScore = 0;
     for (const QString &rel : files) {
@@ -332,24 +325,11 @@ QString findMainExeInDir(const QString &dirPath, const QString &displayName, con
         const QString b = squash(QFileInfo(rel).completeBaseName());
         if (b.isEmpty())
             continue;
-        int score = 0;
-        if (!app.isEmpty() && b == app)
-            score = 1000;
-        else if (!app.isEmpty() && b.size() >= 3 && (app.contains(b) || b.contains(app)))
-            score = 200 + int(b.size());
-        // generic evidence from the file itself: its version-info description names the same product
+        // generic evidence from the file itself: does its version-info description name the same product
         const QString desc = squash(executableDisplayName(full));
-        if (!app.isEmpty() && !desc.isEmpty() && (desc == app || (desc.size() >= 4 && (app.contains(desc) || desc.contains(app)))))
-            score += 300;
-        if (score == 0 && !pub.isEmpty() && b == pub)
-            score = 50; // publisher-named launcher is a weak guess
-        if (score == 0)
-            continue; // no evidence: size or position alone never selects an executable
-        for (const QString &w : auxiliary)
-            if (b.contains(w))
-                score /= 4;
-        if (rel.contains('/'))
-            score -= 20; // top-level beats nested when otherwise equal
+        int32_t score = 0;
+        dn_exe_score(Rust::units(app), Rust::length(app), Rust::units(pub), Rust::length(pub), Rust::units(b),
+                     Rust::length(b), Rust::units(desc), Rust::length(desc), rel.contains('/') ? 1 : 0, &score);
         if (score > bestScore) {
             bestScore = score;
             best = full;
@@ -546,49 +526,41 @@ QVector<ScannedApp> mergeRecords(const QVector<RawRecord> &records, bool fillFro
     auto exeDir = [](const ScannedApp &a) {
         return isPackagedTarget(a.target) ? QString() : QFileInfo(a.target).absolutePath().toLower().replace('\\', '/');
     };
-    auto nested = [](const QString &x, const QString &y) {
-        return !x.isEmpty() && !y.isEmpty() && (x == y || x.startsWith(y + '/') || y.startsWith(x + '/'));
+    // native/src/naming.rs decides which entry is folded into which.
+    QHash<QString, uint32_t> nameIds, argIds;
+    auto idOf = [](QHash<QString, uint32_t> &ids, const QString &key) {
+        const auto it = ids.constFind(key);
+        if (it != ids.constEnd())
+            return it.value();
+        const uint32_t id = uint32_t(ids.size());
+        ids.insert(key, id);
+        return id;
     };
-    QHash<QString, int> aumidsByName;
-    for (const ScannedApp &a : std::as_const(result))
-        if (isPackagedTarget(a.target) && a.args.isEmpty())
-            aumidsByName[norm(a.name)]++;
-    QVector<bool> dropped(result.size(), false);
-    QVector<QStringList> dirs; // install folders of every entry merged into a survivor
-    for (const ScannedApp &a : std::as_const(result))
-        dirs.append(QStringList{exeDir(a)});
-    QSet<int> paired; // a packaged entry absorbs at most one exe: a second same-named exe is another install
-    for (int j = 1; j < result.size(); ++j) {
-        for (int i = 0; i < j && !dropped[j]; ++i) {
-            if (dropped[i] || norm(result[i].name) != norm(result[j].name))
-                continue;
-            const bool mixed = isPackagedTarget(result[i].target) != isPackagedTarget(result[j].target);
-            // An AUMID entry (what Start launches) has no arguments by nature, so it may pair with an exe entry
-            // that carries its shortcut's arguments; between two exe entries the arguments must agree.
-            if (!mixed && result[i].args != result[j].args)
-                continue;
-            const bool pair = mixed && !paired.contains(i) && !paired.contains(j) && aumidsByName.value(norm(result[i].name)) == 1;
-            bool closeBy = false;
-            for (const QString &di : std::as_const(dirs[i]))
-                closeBy = closeBy || nested(di, exeDir(result[j]));
-            if (!pair && !closeBy)
-                continue;
-            if (isPackagedTarget(result[i].target) != isPackagedTarget(result[j].target)
-                && aumidsByName.value(norm(result[i].name)) != 1)
-                continue; // ambiguous: several packaged apps share this name
-            if (mixed)
-                paired.insert(i), paired.insert(j);
-            dirs[i] += dirs[j];
-            result[i].sources |= result[j].sources;
-            fill(result[i].publisher, result[j].publisher);
-            fill(result[i].version, result[j].version);
-            fill(result[i].installDir, result[j].installDir);
-            dropped[j] = true;
-        }
+    std::vector<uint32_t> names, args, facts, dirLengths;
+    QString dirs;
+    for (const ScannedApp &a : std::as_const(result)) {
+        names.push_back(idOf(nameIds, norm(a.name)));
+        args.push_back(idOf(argIds, a.args));
+        facts.push_back((isPackagedTarget(a.target) ? DN_MERGE_PACKAGED : 0u) | (a.args.isEmpty() ? DN_MERGE_NO_ARGS : 0u));
+        const QString dir = exeDir(a);
+        dirLengths.push_back(Rust::length(dir));
+        dirs += dir;
+    }
+    std::vector<int32_t> into(names.size(), -1);
+    dn_merge_plan(names.data(), args.data(), facts.data(), dirLengths.data(), uint32_t(names.size()),
+                  Rust::units(dirs), Rust::length(dirs), into.data());
+    for (int j = 0; j < result.size(); ++j) {
+        const int i = into[size_t(j)];
+        if (i < 0)
+            continue;
+        result[i].sources |= result[j].sources;
+        fill(result[i].publisher, result[j].publisher);
+        fill(result[i].version, result[j].version);
+        fill(result[i].installDir, result[j].installDir);
     }
     QVector<ScannedApp> unique;
     for (int i = 0; i < result.size(); ++i)
-        if (!dropped[i])
+        if (into[size_t(i)] < 0)
             unique.append(result[i]);
     return unique;
 }

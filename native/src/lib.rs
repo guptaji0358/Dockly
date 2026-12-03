@@ -3,11 +3,15 @@
 
 mod attribute;
 mod devices;
+mod dock;
 mod ffi;
 mod guard;
 mod guard_exec;
 mod item;
 mod memory;
+mod naming;
+mod search;
+mod sites;
 mod sysinfo;
 mod watch;
 
@@ -17,7 +21,7 @@ pub use sysinfo::SystemInfo;
 pub use watch::WatchCounts;
 
 /// Must equal `DN_ABI_VERSION` in the header.
-const ABI_VERSION: u32 = 7;
+const ABI_VERSION: u32 = 8;
 
 #[no_mangle]
 pub extern "C" fn dn_abi_version() -> u32 {
@@ -232,4 +236,274 @@ pub unsafe extern "C" fn dn_item_parse_tags(
     ffi::guard(|| unsafe {
         ffi::write_list(out, capacity, 2, count, || Ok(item::parse_tags(text(input, input_len)?)))
     })
+}
+
+/// # Safety
+/// `name` and `needle` as for `text`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_search_rank(
+    name: *const u16,
+    name_len: u32,
+    needle: *const u16,
+    needle_len: u32,
+    favorite: u32,
+) -> i32 {
+    ffi::guard(|| {
+        // SAFETY: the caller's promise above.
+        match unsafe { (text(name, name_len), text(needle, needle_len)) } {
+            (Ok(name), Ok(needle)) => search::rank(name, needle, favorite != 0),
+            _ => ffi::ERR_ARG,
+        }
+    })
+}
+
+/// # Safety
+/// `input` as for `text`; the rest as for `dn_device_list`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_site_normalize_host(
+    input: *const u16,
+    input_len: u32,
+    out: *mut u16,
+    capacity: u32,
+    count: *mut u32,
+) -> i32 {
+    // SAFETY: the caller's promise above.
+    ffi::guard(|| unsafe {
+        ffi::write_list(out, capacity, 2, count, || Ok(sites::normalize_host(text(input, input_len)?)))
+    })
+}
+
+/// Returns 1 when the rule covers the host, 0 when not.
+///
+/// # Safety
+/// `host` and `rule` as for `text`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_site_host_matches(
+    host: *const u16,
+    host_len: u32,
+    rule: *const u16,
+    rule_len: u32,
+) -> i32 {
+    ffi::guard(|| {
+        // SAFETY: the caller's promise above.
+        match unsafe { (text(host, host_len), text(rule, rule_len)) } {
+            (Ok(host), Ok(rule)) => i32::from(sites::host_matches(host, rule)),
+            _ => ffi::ERR_ARG,
+        }
+    })
+}
+
+/// # Safety
+/// The four strings as for `text`; the rest as for `dn_device_list`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_site_group_name(
+    group_by: u32,
+    site: *const u16,
+    site_len: u32,
+    host: *const u16,
+    host_len: u32,
+    matched: *const u16,
+    matched_len: u32,
+    path: *const u16,
+    path_len: u32,
+    out: *mut u16,
+    capacity: u32,
+    count: *mut u32,
+) -> i32 {
+    // SAFETY: the caller's promise above.
+    ffi::guard(|| unsafe {
+        ffi::write_list(out, capacity, 2, count, || {
+            Ok(sites::group_name(
+                group_by,
+                text(site, site_len)?,
+                text(host, host_len)?,
+                text(matched, matched_len)?,
+                text(path, path_len)?,
+            ))
+        })
+    })
+}
+
+/// # Safety
+/// As for `dn_site_normalize_host`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_site_label(
+    host: *const u16,
+    host_len: u32,
+    out: *mut u16,
+    capacity: u32,
+    count: *mut u32,
+) -> i32 {
+    // SAFETY: the caller's promise above.
+    ffi::guard(|| unsafe {
+        ffi::write_list(out, capacity, 2, count, || Ok(sites::label(text(host, host_len)?)))
+    })
+}
+
+/// Returns 1 to open the dock now, 0 to wait, or a negative status.
+///
+/// # Safety
+/// `new_score` is null or points to a writable f64.
+#[no_mangle]
+pub unsafe extern "C" fn dn_dock_intent(score: f64, speed: f64, facts: u32, new_score: *mut f64) -> i32 {
+    ffi::guard(|| {
+        if new_score.is_null() || !new_score.is_aligned() {
+            return ffi::ERR_ARG;
+        }
+        let (next, open) = dock::intent(score, speed, facts);
+        // SAFETY: non-null and aligned (checked), writable by the caller's promise.
+        unsafe { new_score.write(next) };
+        i32::from(open)
+    })
+}
+
+/// Returns a `DN_LEAVE_*` answer.
+#[no_mangle]
+pub extern "C" fn dn_dock_leave(facts: u32, distance: f64, speed: f64, away_ms: i64) -> i32 {
+    ffi::guard(|| dock::leave(facts, distance, speed, away_ms))
+}
+
+#[no_mangle]
+pub extern "C" fn dn_name_quality(facts: u32, length: u32) -> i32 {
+    naming::quality(facts, length)
+}
+
+/// `*chosen` receives the index of the winner, or -1.
+///
+/// # Safety
+/// `scores` and `lengths` are null only when `count` is 0, else they point to `count` readable
+/// values; `units` as for `text`, holding the strings one after another; `chosen` is writable.
+#[no_mangle]
+pub unsafe extern "C" fn dn_name_pick(
+    scores: *const i32,
+    lengths: *const u32,
+    count: u32,
+    units: *const u16,
+    units_len: u32,
+    chosen: *mut i32,
+) -> i32 {
+    ffi::guard(|| {
+        if chosen.is_null() || !chosen.is_aligned() {
+            return ffi::ERR_ARG;
+        }
+        // SAFETY: the caller's promise above.
+        let parts = unsafe { (array(scores, count), array(lengths, count), text(units, units_len)) };
+        let (Ok(scores), Ok(lengths), Ok(mut rest)) = parts else {
+            return ffi::ERR_ARG;
+        };
+        let mut candidates = Vec::with_capacity(scores.len());
+        for (&score, &length) in scores.iter().zip(lengths) {
+            let Some((own, tail)) = rest.split_at_checked(length as usize) else {
+                return ffi::ERR_ARG;
+            };
+            candidates.push((score, own));
+            rest = tail;
+        }
+        let found = naming::pick(&candidates).map_or(-1, |i| i as i32);
+        // SAFETY: non-null and aligned (checked).
+        unsafe { chosen.write(found) };
+        ffi::OK
+    })
+}
+
+/// `*score` of 0 or less means "not the program".
+///
+/// # Safety
+/// The four strings as for `text`; `score` is null or writable.
+#[no_mangle]
+pub unsafe extern "C" fn dn_exe_score(
+    app: *const u16,
+    app_len: u32,
+    publisher: *const u16,
+    publisher_len: u32,
+    base: *const u16,
+    base_len: u32,
+    description: *const u16,
+    description_len: u32,
+    nested: u32,
+    score: *mut i32,
+) -> i32 {
+    ffi::guard(|| {
+        if score.is_null() || !score.is_aligned() {
+            return ffi::ERR_ARG;
+        }
+        // SAFETY: the caller's promise above.
+        let parts = unsafe {
+            (
+                text(app, app_len),
+                text(publisher, publisher_len),
+                text(base, base_len),
+                text(description, description_len),
+            )
+        };
+        let (Ok(app), Ok(publisher), Ok(base), Ok(description)) = parts else {
+            return ffi::ERR_ARG;
+        };
+        let found = naming::exe_score(app, publisher, base, description, nested != 0);
+        // SAFETY: non-null and aligned (checked).
+        unsafe { score.write(found) };
+        ffi::OK
+    })
+}
+
+/// `into[i]` receives the earlier entry that entry i is folded into, or -1.
+///
+/// # Safety
+/// All arrays are null only when `count` is 0, else hold `count` elements (`into` writable);
+/// `dirs` as for `text`, holding the folders one after another.
+#[no_mangle]
+pub unsafe extern "C" fn dn_merge_plan(
+    names: *const u32,
+    args: *const u32,
+    facts: *const u32,
+    dir_lengths: *const u32,
+    count: u32,
+    dirs: *const u16,
+    dirs_len: u32,
+    into: *mut i32,
+) -> i32 {
+    ffi::guard(|| {
+        if count != 0 && (into.is_null() || !into.is_aligned()) {
+            return ffi::ERR_ARG;
+        }
+        // SAFETY: the caller's promise above.
+        let parts = unsafe {
+            (
+                array(names, count),
+                array(args, count),
+                array(facts, count),
+                array(dir_lengths, count),
+                text(dirs, dirs_len),
+            )
+        };
+        let (Ok(names), Ok(args), Ok(facts), Ok(lengths), Ok(mut rest)) = parts else {
+            return ffi::ERR_ARG;
+        };
+        let mut entries = Vec::with_capacity(names.len());
+        for i in 0..names.len() {
+            let Some((dir, tail)) = rest.split_at_checked(lengths[i] as usize) else {
+                return ffi::ERR_ARG;
+            };
+            entries.push(naming::Entry { name: names[i], args: args[i], facts: facts[i], dir });
+            rest = tail;
+        }
+        for (i, target) in naming::merge_plan(&entries).into_iter().enumerate() {
+            // SAFETY: i < count, and `into` holds `count` elements.
+            unsafe { into.add(i).write(target.map_or(-1, |t| t as i32)) };
+        }
+        ffi::OK
+    })
+}
+
+/// # Safety
+/// `data` is null with `count` 0, or points to `count` readable values.
+unsafe fn array<'a, T>(data: *const T, count: u32) -> Result<&'a [T], i32> {
+    if count == 0 {
+        return Ok(&[]);
+    }
+    if data.is_null() || !data.is_aligned() {
+        return Err(ffi::ERR_ARG);
+    }
+    // SAFETY: non-null and aligned (checked), `count` elements by the caller's promise.
+    Ok(unsafe { std::slice::from_raw_parts(data, count as usize) })
 }
