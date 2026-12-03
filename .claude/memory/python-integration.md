@@ -23,8 +23,8 @@ measurements.
 
 ## State at handover
 
-- Branch `website-dev`, last commit 7077e38, not pushed.
-- Uncommitted: Clippy fixes in `native/src/` (`guard.rs`, `lib.rs`, `scan.rs`, `scan_text.rs`), a
-  one-line fix in `scripts/build.ps1`, memory notes. Commit them before starting Python work.
+- Branch `website-dev`, not pushed.
+- Committed: the Clippy fixes in `native/src/` (a681231), the one-line fix in `scripts/build.ps1`
+  (6e4934a) and the memory notes. Nothing needs committing before Python work.
 - No LIAS commit automation here: ask before using plain git.
 - `dist\` is not redeployed and the app was not launched on ABI 11.

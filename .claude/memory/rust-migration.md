@@ -68,7 +68,7 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
   fixed the 4 Clippy warnings (`guard.rs`, `lib.rs`, `scan.rs`, `scan_text.rs`), no behaviour change.
   `cargo clippy --all-targets -- -D warnings` is clean, 60 Rust tests and all 5 suites pass
   (`build-port11`). `cargo fmt` is deliberately not applied: it differs from the hand-wrapped style.
-  Uncommitted.
+  Committed as a681231, not pushed.
 
 ## Next
 
