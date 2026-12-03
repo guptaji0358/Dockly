@@ -13,7 +13,9 @@ Sources: `scripts/include/connectors.h`, `sites.h`, `scripts/src/connectors.cpp`
 - Every request needs header `Authorization: Bearer <token>`. CORS answers are only for browser
   extension origins; only `http(s)` links are accepted (README claim, covered by test
   `bridgeOnlyAcceptsPairedHttpLinks`).
-- Endpoints seen in `connectors.cpp::handle`: `GET /ping`, `POST /match` (is a URL saved, which site
+- Request framing and the Host, nonce, token and route checks run in `native/src/bridge.rs`
+  (`dn_bridge_read`); `connectors.cpp` keeps the socket limits, the HMAC proof and the JSON.
+- Endpoints (`connectors.cpp::handle`): `GET /ping`, `POST /match` (is a URL saved, which site
   would take it), `POST /site` (create a site from a host), `POST /add` (items with url, title,
   collection, icon, optional `group`, `noAuto`).
 - `addFromJson` adds web shortcuts via AppCore; `addEntries` / `addEntriesToNewCollection` are the
