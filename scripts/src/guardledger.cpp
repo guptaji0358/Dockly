@@ -1,5 +1,7 @@
 #include "guardledger.h"
 
+#include "dockly_native.h"
+
 #include <QCryptographicHash>
 #include <QSqlDatabase>
 #include <QSqlError>
@@ -68,19 +70,18 @@ QString verdictLabel(RestoreVerdict v)
 
 RestoreVerdict evaluateRestore(const LedgerEntry &e, const StartupEntry &cur)
 {
-    if (e.source == StartupSource::PackagedStartupTask)
-        return RestoreVerdict::RefusedManagedByWindows;
-    if (e.source == StartupSource::RunKeyHklm || e.source == StartupSource::ScheduledTask)
-        return RestoreVerdict::RefusedUnsupported;
-    if (e.state != QLatin1String("applied"))
-        return RestoreVerdict::RefusedNotApplied;
-    if (cur.present && hashOf(cur.value) == e.originalHash)
-        return RestoreVerdict::AlreadyRestored;
-    if (e.appliedRemoved)
-        return cur.present ? RestoreVerdict::ConflictRecreated : RestoreVerdict::SafeToRestore;
-    if (!cur.present)
-        return RestoreVerdict::ConflictMissing;
-    return hashOf(cur.value) == e.appliedHash ? RestoreVerdict::SafeToRestore : RestoreVerdict::ConflictModified;
+    uint32_t facts = 0;
+    if (e.state == QLatin1String("applied")) facts |= DN_RESTORE_STATE_APPLIED;
+    if (e.appliedRemoved) facts |= DN_RESTORE_WAS_REMOVED;
+    if (cur.present) {
+        facts |= DN_RESTORE_PRESENT;
+        const QString now = hashOf(cur.value);
+        if (now == e.originalHash) facts |= DN_RESTORE_IS_ORIGINAL;
+        if (now == e.appliedHash) facts |= DN_RESTORE_IS_APPLIED;
+    }
+    const int32_t verdict = dn_guard_restore(uint32_t(e.source), facts);
+    // fail closed: without an answer nothing is restored
+    return verdict < 0 ? RestoreVerdict::RefusedNotApplied : RestoreVerdict(verdict);
 }
 
 QStringList ledgerSchema()

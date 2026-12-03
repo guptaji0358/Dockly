@@ -1,5 +1,7 @@
 #include "guardexec.h"
 
+#include "dockly_native.h"
+
 namespace Guard {
 
 QString outcomeLabel(Outcome o)
@@ -54,19 +56,33 @@ namespace {
 enum class IdState { Same, Exited, AccessDenied, Unavailable, Mismatch };
 
 // Same pid, same creation time, same executable as at inspection. Distinct failures are never conflated.
+// Rust decides which of these it is; anything it cannot answer counts as "unavailable", so nothing is done.
 IdState checkIdentity(ProcessOps *ops, const ProcInspect::ProcessRecord &p, QString *why)
 {
     const LiveIdentity id = ops->identity(p.pid);
-    if (id.accessDenied) { *why = QStringLiteral("Windows denied access to the process, so its identity could not be verified"); return IdState::AccessDenied; }
-    if (id.unreadable) { *why = QStringLiteral("the process could not be queried, so its identity could not be verified"); return IdState::Unavailable; }
-    if (!id.alive) { *why = QStringLiteral("process exited"); return IdState::Exited; }
-    if (p.created == 0 || id.created == 0 || p.exePath.isEmpty() || id.exePath.isEmpty()) {
+    uint32_t facts = 0;
+    if (id.accessDenied) facts |= DN_ID_FACT_ACCESS_DENIED;
+    if (id.unreadable) facts |= DN_ID_FACT_UNREADABLE;
+    if (id.alive) facts |= DN_ID_FACT_ALIVE;
+    if (!p.exePath.isEmpty() && !id.exePath.isEmpty()) {
+        facts |= DN_ID_FACT_BOTH_PATHS;
+        if (normPath(id.exePath) == normPath(p.exePath)) facts |= DN_ID_FACT_SAME_PATH;
+    }
+    switch (dn_guard_identity(facts, p.created, id.created)) {
+    case DN_ID_IS_SAME: return IdState::Same;
+    case DN_ID_IS_EXITED: *why = QStringLiteral("process exited"); return IdState::Exited;
+    case DN_ID_IS_DENIED:
+        *why = QStringLiteral("Windows denied access to the process, so its identity could not be verified");
+        return IdState::AccessDenied;
+    case DN_ID_IS_NOT_QUERYABLE:
+        *why = QStringLiteral("the process could not be queried, so its identity could not be verified");
+        return IdState::Unavailable;
+    case DN_ID_IS_PID_REUSED: *why = QStringLiteral("creation time differs (PID reused)"); return IdState::Mismatch;
+    case DN_ID_IS_OTHER_EXE: *why = QStringLiteral("executable differs"); return IdState::Mismatch;
+    default:
         *why = QStringLiteral("creation time or executable path is unreadable, so identity could not be verified");
         return IdState::Unavailable;
     }
-    if (id.created != p.created) { *why = QStringLiteral("creation time differs (PID reused)"); return IdState::Mismatch; }
-    if (normPath(id.exePath) != normPath(p.exePath)) { *why = QStringLiteral("executable differs"); return IdState::Mismatch; }
-    return IdState::Same;
 }
 
 Outcome outcomeFor(IdState s)
@@ -161,52 +177,80 @@ QVector<ActionRecord> enforceClosed(const DryRunReport &rep, const QSet<QString>
     return out;
 }
 
+namespace {
+QString openReason(uint32_t answer)
+{
+    switch (answer) {
+    case DN_ANSWER_PROTECT_MAIN: return QStringLiteral("Main program: always protected.");
+    case DN_ANSWER_PROTECT_ESSENTIAL: return QStringLiteral("Essential ancestor of the main program: protected.");
+    case DN_ANSWER_PROTECT_SHARED: return QStringLiteral("Shared by several programs: protected.");
+    case DN_ANSWER_PROTECT_UNKNOWN: return QStringLiteral("Unknown role: left untouched.");
+    case DN_ANSWER_PROTECT_WINDOW: return QStringLiteral("Has a visible window: protected.");
+    case DN_ANSWER_PROTECT_UNINSPECTABLE: return QStringLiteral("Cannot be inspected or is outside your session: protected.");
+    case DN_ANSWER_OBSERVE_GUARD_OFF: return QStringLiteral("Guard is off for this card: observation only.");
+    case DN_ANSWER_OBSERVE_DISABLED:
+        return QStringLiteral("Open-app management is off: observation only. Having no window does not make a helper unnecessary.");
+    case DN_ANSWER_OBSERVE_NOT_SELECTED: return QStringLiteral("Not selected by you: observed only.");
+    case DN_ANSWER_OBSERVE_NOT_ACKNOWLEDGED:
+        return QStringLiteral("Force stop was chosen but its warning was not acknowledged: observed only.");
+    case DN_ANSWER_OBSERVE_NO_TERMINATE: return QStringLiteral("Windows does not allow terminating it: observed only.");
+    case DN_ANSWER_OBSERVE_NO_CONTROL: return QStringLiteral("No restriction chosen: observed only.");
+    case DN_ANSWER_ELIGIBLE_LOWER: return QStringLiteral("You selected it for a reversible priority reduction.");
+    case DN_ANSWER_ELIGIBLE_FORCE: return QStringLiteral("You selected it for forced stop (may break the program).");
+    default: return QStringLiteral("Native guard engine unavailable: untouched.");
+    }
+}
+}
+
 QVector<OpenDecision> planOpen(const ProcInspect::Inspection &insp, const QHash<quint32, ProcessFacts> &facts,
                                const Policy &policy, const QHash<QString, OpenPolicy> &perCard, bool)
 {
-    using ProcInspect::Class;
     QVector<OpenDecision> out;
+    QVector<dn_open_proc> inputs;
     for (const auto &v : insp.verdicts) {
         if (v.cardId.isEmpty() && v.ambiguousCards.isEmpty())
             continue; // unrelated processes are not part of any card's report
         OpenDecision d;
         d.verdict = v;
-        auto prot = [&](const QString &w) { d.role = Role::Protected; d.why = w; out << d; };
-        if (v.cls == Class::Main) { prot(QStringLiteral("Main program: always protected.")); continue; }
-        if (v.cls == Class::Essential) { prot(QStringLiteral("Essential ancestor of the main program: protected.")); continue; }
-        if (!v.ambiguousCards.isEmpty()) { prot(QStringLiteral("Shared by several programs: protected.")); continue; }
-        if (v.cls != Class::CandidateBackground) { prot(QStringLiteral("Unknown role: left untouched.")); continue; }
-        if (v.proc.hasWindow) { prot(QStringLiteral("Has a visible window: protected.")); continue; }
         const ProcessFacts f = facts.value(v.proc.pid);
-        if (!facts.contains(v.proc.pid) || f.queryDenied || f.sessionId <= 0
-            || (policy.currentSessionId >= 0 && f.sessionId != policy.currentSessionId) || v.proc.created == 0) {
-            prot(QStringLiteral("Cannot be inspected or is outside your session: protected.")); continue;
-        }
         const OpenPolicy op = perCard.value(v.cardId);
-        d.role = Role::Observed;
-        if (!policy.masterOn || !policy.cards.value(v.cardId).guardOn)
-            d.why = QStringLiteral("Guard is off for this card: observation only.");
-        else if (!op.enabled)
-            d.why = QStringLiteral("Open-app management is off: observation only. Having no window does not make a helper unnecessary.");
-        else if (!op.selected.contains(normPath(v.proc.exePath)))
-            d.why = QStringLiteral("Not selected by you: observed only.");
-        else {
-            const Control c = op.selected.value(normPath(v.proc.exePath));
-            if (c == Control::ForceStop && !op.forceAcknowledged)
-                d.why = QStringLiteral("Force stop was chosen but its warning was not acknowledged: observed only.");
-            else if (c == Control::ForceStop && f.terminateAccess != Tri::Yes)
-                d.why = QStringLiteral("Windows does not allow terminating it: observed only.");
-            else if (c == Control::None)
-                d.why = QStringLiteral("No restriction chosen: observed only.");
-            else {
-                d.role = Role::Eligible; d.control = c;
-                d.forceAcknowledged = op.forceAcknowledged;
-                d.why = c == Control::LowerPriority
-                    ? QStringLiteral("You selected it for a reversible priority reduction.")
-                    : QStringLiteral("You selected it for forced stop (may break the program).");
-            }
-        }
+        const QString exe = normPath(v.proc.exePath);
+        const bool selected = op.selected.contains(exe);
+        const Control control = op.selected.value(exe, Control::None);
+
+        uint32_t flags = 0;
+        auto set = [&flags](bool on, uint32_t bit) { if (on) flags |= bit; };
+        set(!v.ambiguousCards.isEmpty(), DN_OPEN_AMBIGUOUS);
+        set(v.proc.hasWindow, DN_OPEN_HAS_WINDOW);
+        set(facts.contains(v.proc.pid), DN_OPEN_HAS_FACTS);
+        set(f.queryDenied, DN_OPEN_QUERY_DENIED);
+        set(v.proc.created != 0, DN_OPEN_HAS_CREATED);
+        set(policy.masterOn, DN_OPEN_MASTER_ON);
+        set(policy.cards.value(v.cardId).guardOn, DN_OPEN_CARD_GUARD_ON);
+        set(op.enabled, DN_OPEN_ENABLED);
+        set(selected, DN_OPEN_SELECTED);
+        set(op.forceAcknowledged, DN_OPEN_FORCE_ACK);
+        set(f.terminateAccess == Tri::Yes, DN_OPEN_CAN_TERMINATE);
+        const uint32_t picked = control == Control::LowerPriority ? 1u : control == Control::ForceStop ? 2u : 0u;
+        inputs << dn_open_proc{uint32_t(v.cls), flags, f.sessionId, policy.currentSessionId, picked};
+        d.forceAcknowledged = op.forceAcknowledged;
         out << d;
+    }
+
+    QVector<uint32_t> answers(inputs.size(), 0u);
+    const bool engineOk = dn_guard_open(inputs.constData(), uint32_t(inputs.size()), answers.data()) == DN_OK;
+    for (qsizetype i = 0; i < out.size(); ++i) {
+        OpenDecision &d = out[i];
+        const uint32_t answer = engineOk ? answers[i] : 0u;
+        d.why = openReason(answer);
+        if (answer == DN_ANSWER_ELIGIBLE_LOWER || answer == DN_ANSWER_ELIGIBLE_FORCE) {
+            d.role = Role::Eligible;
+            d.control = answer == DN_ANSWER_ELIGIBLE_LOWER ? Control::LowerPriority : Control::ForceStop;
+        } else {
+            // fail closed: no answer means protected
+            d.role = answer >= DN_ANSWER_OBSERVE_GUARD_OFF ? Role::Observed : Role::Protected;
+            d.forceAcknowledged = false;
+        }
     }
     return out;
 }

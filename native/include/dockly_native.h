@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define DN_ABI_VERSION 6u
+#define DN_ABI_VERSION 7u
 
 #define DN_OK 0
 #define DN_ERR_ARG (-1)   /* null or misaligned pointer, unknown kind or handle */
@@ -252,6 +252,71 @@ typedef struct dn_attr_verdict {
  * Outputs are written only on DN_OK. */
 int32_t dn_attribute(const dn_attr_proc *procs, uint32_t proc_count, const uint8_t *cards, uint32_t card_count,
                      const uint8_t *signal_bits, uint8_t *tied, dn_attr_verdict *out);
+
+/* Guard, around execution and recovery. Pure decisions; C++ talks to Windows and writes the text. */
+#define DN_OPEN_AMBIGUOUS (1u << 0)
+#define DN_OPEN_HAS_WINDOW (1u << 1)
+#define DN_OPEN_HAS_FACTS (1u << 2)
+#define DN_OPEN_QUERY_DENIED (1u << 3)
+#define DN_OPEN_HAS_CREATED (1u << 4)
+#define DN_OPEN_MASTER_ON (1u << 5)
+#define DN_OPEN_CARD_GUARD_ON (1u << 6)
+#define DN_OPEN_ENABLED (1u << 7)
+#define DN_OPEN_SELECTED (1u << 8)
+#define DN_OPEN_FORCE_ACK (1u << 9)
+#define DN_OPEN_CAN_TERMINATE (1u << 10)
+
+/* dn_guard_open answers: 1..6 protected, 7..12 observed, 13..14 eligible */
+#define DN_ANSWER_PROTECT_MAIN 1u
+#define DN_ANSWER_PROTECT_ESSENTIAL 2u
+#define DN_ANSWER_PROTECT_SHARED 3u
+#define DN_ANSWER_PROTECT_UNKNOWN 4u
+#define DN_ANSWER_PROTECT_WINDOW 5u
+#define DN_ANSWER_PROTECT_UNINSPECTABLE 6u
+#define DN_ANSWER_OBSERVE_GUARD_OFF 7u
+#define DN_ANSWER_OBSERVE_DISABLED 8u
+#define DN_ANSWER_OBSERVE_NOT_SELECTED 9u
+#define DN_ANSWER_OBSERVE_NOT_ACKNOWLEDGED 10u
+#define DN_ANSWER_OBSERVE_NO_TERMINATE 11u
+#define DN_ANSWER_OBSERVE_NO_CONTROL 12u
+#define DN_ANSWER_ELIGIBLE_LOWER 13u
+#define DN_ANSWER_ELIGIBLE_FORCE 14u
+
+typedef struct dn_open_proc {
+    uint32_t cls;               /* 0 Main, 1 Essential, 2 Candidate-background, 3 Unknown */
+    uint32_t flags;             /* DN_OPEN_* */
+    int32_t session_id;         /* -1 when unreadable */
+    int32_t current_session_id; /* negative when unknown */
+    uint32_t control;           /* picked by the user: 0 none, 1 lower priority, 2 force stop */
+} dn_open_proc;
+
+/* procs and out hold count elements and may be null when count is 0. out is written only on DN_OK. */
+int32_t dn_guard_open(const dn_open_proc *procs, uint32_t count, uint32_t *out);
+
+#define DN_ID_FACT_ACCESS_DENIED (1u << 0)
+#define DN_ID_FACT_UNREADABLE (1u << 1)
+#define DN_ID_FACT_ALIVE (1u << 2)
+#define DN_ID_FACT_BOTH_PATHS (1u << 3)
+#define DN_ID_FACT_SAME_PATH (1u << 4)
+#define DN_ID_IS_SAME 0
+#define DN_ID_IS_EXITED 1
+#define DN_ID_IS_DENIED 2
+#define DN_ID_IS_NOT_QUERYABLE 3
+#define DN_ID_IS_FIELDS_UNREADABLE 4
+#define DN_ID_IS_PID_REUSED 5
+#define DN_ID_IS_OTHER_EXE 6
+/* Returns DN_ID_IS_*, or a negative status. Only DN_ID_IS_SAME permits acting on the process. */
+int32_t dn_guard_identity(uint32_t facts, uint64_t inspected_created, uint64_t live_created);
+
+#define DN_RESTORE_STATE_APPLIED (1u << 0)
+#define DN_RESTORE_PRESENT (1u << 1)
+#define DN_RESTORE_IS_ORIGINAL (1u << 2)
+#define DN_RESTORE_WAS_REMOVED (1u << 3)
+#define DN_RESTORE_IS_APPLIED (1u << 4)
+/* source is Guard::StartupSource. Returns Guard::RestoreVerdict (0 safe, 1 already restored,
+ * 2 re-created, 3 modified, 4 removed, 5 managed by Windows, 6 unsupported, 7 not applied),
+ * or a negative status. */
+int32_t dn_guard_restore(uint32_t source, uint32_t facts);
 
 /* Fills *out with a read-only snapshot.
  * out must point to a writable object of at least out->struct_size bytes.

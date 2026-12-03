@@ -5,6 +5,7 @@ mod attribute;
 mod devices;
 mod ffi;
 mod guard;
+mod guard_exec;
 mod item;
 mod memory;
 mod sysinfo;
@@ -16,7 +17,7 @@ pub use sysinfo::SystemInfo;
 pub use watch::WatchCounts;
 
 /// Must equal `DN_ABI_VERSION` in the header.
-const ABI_VERSION: u32 = 6;
+const ABI_VERSION: u32 = 7;
 
 #[no_mangle]
 pub extern "C" fn dn_abi_version() -> u32 {
@@ -191,6 +192,28 @@ pub unsafe extern "C" fn dn_attribute(
 ) -> i32 {
     // SAFETY: the caller's promise above is exactly what `attribute_all` requires.
     ffi::guard(|| unsafe { attribute::attribute_all(procs, proc_count, cards, card_count, signals, tied, out) })
+}
+
+/// The open-app answer for each process. See `dn_guard_open` in the header.
+///
+/// # Safety
+/// As `guard_exec::open_all`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_guard_open(procs: *const guard_exec::OpenProc, count: u32, out: *mut u32) -> i32 {
+    // SAFETY: the caller's promise above is exactly what `open_all` requires.
+    ffi::guard(|| unsafe { guard_exec::open_all(procs, count, out) })
+}
+
+/// Returns a `DN_ID_*` answer, or a negative status.
+#[no_mangle]
+pub extern "C" fn dn_guard_identity(facts: u32, inspected_created: u64, live_created: u64) -> i32 {
+    ffi::guard(|| guard_exec::identity(facts, inspected_created, live_created))
+}
+
+/// Returns a `DN_VERDICT_*` answer, or a negative status.
+#[no_mangle]
+pub extern "C" fn dn_guard_restore(source: u32, facts: u32) -> i32 {
+    ffi::guard(|| guard_exec::restore_verdict(source, facts))
 }
 
 /// Tags come back joined with commas.
