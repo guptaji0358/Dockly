@@ -9,11 +9,32 @@ stays; the app must keep working after each step.
   `parseTags`) run in `native/src/item.rs`. All suites passed (4 default, 5 with
   `DOCKLY_NATIVE=ON`); a scratch deploy started and exited cleanly.
 
+- 2026-12-03, ABI 4: the guard dry-run gate decision (`dn_guard_decide`, `native/src/guard.rs`).
+  C++ (`scripts/src/guardengine.cpp` `dryRun`) still attributes, collects facts and writes every
+  sentence; Rust decides Keep / Observe / WouldStop and returns a bitmask of failed gates. Passed:
+  `cargo test` (27), `guard_test`, `guard3_test`, `core_test` (built in `build-guard4`, exit 0).
+  Differential test `core_test` `rustGuardMatchesQt` (old C++ `dryRun` kept as reference): 50,107
+  decisions, 12,492 candidates, all equal.
+- 2026-12-03, ABI 5: process-poll diff (`dn_guard_diff`, `guard::diff_polls`) behind
+  `Guard::diffSnapshots`. C++ sorts the records by flag. Rust tests 29 pass; `guard_test` covers the
+  diff cases (no separate differential test for it). Guard engine now fully ported except the
+  Windows collectors and `normPath` (kept in Qt on purpose, see Decisions).
+- 2026-12-03, ABI 6: process attribution decisions (`dn_attribute`, `native/src/attribute.rs`).
+  `procinspect_attr.cpp` compares paths and names into signal bits and writes every sentence; Rust
+  picks parent, owner, class and reason. Old code is the reference in
+  `scripts/main/attribute_reference.h`; `rustAttributeMatchesQt` compared 159,947 verdicts, all equal.
+- Same day: `rustPollDiffMatchesQt` added for `diffSnapshots`; fixed the `rustItemTextMatchesQt`
+  alphabet, which had lost its backslash. All 5 suites pass with `DOCKLY_NATIVE=ON`, `native_test`
+  included. A scratch deploy ran the process inspector (362 processes, 27 ms).
+
 ## Next
 
-- Proposed, not yet approved: the guard decision engine (`scripts/src/guardengine.cpp`, pure
-  logic, tested by `guard_test`).
-- Everything else in `scripts/` is still C++.
+- The listed tasks (guard engine, its open checks, attribution) are done.
+- Everything else in `scripts/` is still C++, and most of it is Qt-bound (UI, database, network,
+  collectors). No next module is chosen; ask the user which one.
+- Still C++ on purpose: Windows collectors and `normPath`, path comparisons (`QDir::cleanPath`).
+- `guard.rs` gives a harmless `TRI_YES is never used` warning outside tests.
+- Commit only when the user asks (build.bat commits and pushes by itself).
 
 ## Decisions
 

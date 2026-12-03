@@ -7,6 +7,8 @@
 #include "softwarescanner.h"
 #include "iconpack.h"
 #include "procinspect.h"
+#include "guardengine.h"
+#include "attribute_reference.h"
 #include "itemmodel.h"
 #include "browserdiscovery.h"
 #include <QDir>
@@ -73,7 +75,7 @@ private slots:
         };
 
         // every path of up to 7 characters that matter to path cleaning
-        const QString alphabet = QStringLiteral("a./\:");
+        const QString alphabet = QStringLiteral("a./\\:");
         int mismatches = 0;
         for (int length = 0, count = 1; length <= 7; ++length, count *= int(alphabet.size())) {
             for (int n = 0; n < count; ++n) {
@@ -1738,6 +1740,249 @@ private slots:
         QCOMPARE(it.category, LH::Browser);
         QCOMPARE(it.browserType, BrowserDiscovery::browserTypeFor(exe));
         core->removeItem(id);
+    }
+
+    // The Rust gate decision (native/src/guard.rs) must equal the C++ logic it replaced, sentence for
+    // sentence. This is the old `dryRun` body, kept here as the reference.
+    static Guard::DryRunReport oldDryRun(const ProcInspect::Inspection &insp,
+                                         const QHash<quint32, Guard::ProcessFacts> &facts,
+                                         const Guard::Policy &policy, quint64 now)
+    {
+        using ProcInspect::Class;
+        using namespace Guard;
+        DryRunReport rep;
+        for (const auto &v : insp.verdicts) {
+            Decision d;
+            d.verdict = v;
+            d.facts = facts.value(v.proc.pid);
+            const bool haveFacts = facts.contains(v.proc.pid);
+            if (v.cls != Class::CandidateBackground) {
+                d.action = Action::Keep;
+                switch (v.cls) {
+                case Class::Main: d.explanation = QStringLiteral("Main program of its card: protected."); break;
+                case Class::Essential: d.explanation = QStringLiteral("Essential ancestor of the card's Main: protected."); break;
+                default:
+                    d.explanation = !v.ambiguousCards.isEmpty()
+                        ? QStringLiteral("Ambiguous/shared ownership: protected.")
+                        : QStringLiteral("Unknown or unattributed: untouched. %1").arg(v.reason);
+                }
+                if (!haveFacts || d.facts.queryDenied)
+                    d.explanation += QStringLiteral(" (not inspectable)");
+                ++rep.keep;
+                rep.decisions << d;
+                continue;
+            }
+            auto block = [&](const QString &s) { d.blockers << s; };
+            if (!policy.masterOn) block(QStringLiteral("Master switch is off"));
+            const auto cp = policy.cards.constFind(v.cardId);
+            if (cp == policy.cards.constEnd()) {
+                block(QStringLiteral("No explicit policy for this card"));
+            } else {
+                if (!cp->guardOn) block(QStringLiteral("Card guard switch is off"));
+                if (v.proc.exePath.isEmpty() || !cp->allowedExePaths.contains(normPath(v.proc.exePath)))
+                    block(QStringLiteral("Executable is not on the card's explicit allow-list (Candidate is not authorisation)"));
+            }
+            if (v.proc.created == 0) block(QStringLiteral("Process identity unverifiable (no creation time)"));
+            if (!haveFacts) block(QStringLiteral("No access facts collected"));
+            else {
+                if (d.facts.queryDenied) block(QStringLiteral("Process cannot be queried"));
+                if (d.facts.sessionId < 0) block(QStringLiteral("Session unknown"));
+                else if (d.facts.sessionId == 0) block(QStringLiteral("Session 0 (services): never eligible"));
+                else if (policy.currentSessionId >= 0 && d.facts.sessionId != policy.currentSessionId)
+                    block(QStringLiteral("Belongs to another session"));
+                if (d.facts.terminateAccess == Tri::No) block(QStringLiteral("Windows denies PROCESS_TERMINATE to this user"));
+                else if (d.facts.terminateAccess == Tri::Unknown) block(QStringLiteral("Terminate access not verified"));
+            }
+            if (cp != policy.cards.constEnd() && v.proc.created && now >= v.proc.created) {
+                const qint64 ageS = qint64((now - v.proc.created) / 10000000ULL);
+                if (ageS < cp->minAgeSeconds)
+                    block(QStringLiteral("Younger than the %1 s grace period").arg(cp->minAgeSeconds));
+            }
+            if (d.blockers.isEmpty()) {
+                d.action = Action::WouldStop;
+                d.explanation = QStringLiteral("DRY-RUN: all gates pass; would propose stopping it. Nothing is executed.");
+                ++rep.wouldStop;
+            } else {
+                d.action = Action::Observe;
+                d.explanation = QStringLiteral("Candidate-background but not actionable: %1").arg(d.blockers.join(QStringLiteral("; ")));
+                ++rep.observe;
+            }
+            rep.decisions << d;
+        }
+        return rep;
+    }
+
+    void rustGuardMatchesQt()
+    {
+        using namespace Guard;
+        const quint64 now = 500000000000ULL;
+        const QStringList exes = {QStringLiteral("C:\\Apps\\A.exe"), QStringLiteral("C:\\Apps\\B.exe"), QString()};
+        QRandomGenerator random(4321);
+        const auto pick = [&](int n) { return random.bounded(n); };
+        int checked = 0, candidates = 0;
+        for (int round = 0; round < 20000; ++round) {
+            ProcInspect::Inspection insp;
+            QHash<quint32, ProcessFacts> facts;
+            Policy policy;
+            policy.masterOn = pick(4) != 0;
+            policy.currentSessionId = pick(5) - 1;
+            for (const QString cardId : {QStringLiteral("card-a"), QStringLiteral("card-b")}) {
+                if (pick(3) == 0) continue;
+                CardPolicy cp;
+                cp.cardId = cardId;
+                cp.guardOn = pick(4) != 0;
+                cp.minAgeSeconds = pick(3) * 60;
+                if (pick(2)) cp.allowedExePaths.insert(normPath(exes.at(pick(2))));
+                policy.cards.insert(cardId, cp);
+            }
+            const int procs = 1 + pick(4);
+            for (int i = 0; i < procs; ++i) {
+                ProcInspect::Verdict v;
+                v.proc.pid = quint32(100 + i);
+                v.proc.exePath = exes.at(pick(3));
+                const quint64 created[] = {0, now - 10 * 10000000ULL, now - 500 * 10000000ULL, now + 5};
+                v.proc.created = created[pick(4)];
+                v.cls = ProcInspect::Class(pick(4));
+                v.cardId = pick(4) == 0 ? QStringLiteral("unknown-card") : QStringLiteral("card-") + QString(QChar('a' + pick(2)));
+                v.reason = QStringLiteral("reason %1").arg(i);
+                if (pick(5) == 0) v.ambiguousCards << QStringLiteral("other");
+                insp.verdicts << v;
+                if (pick(4) != 0) {
+                    ProcessFacts f;
+                    f.pid = v.proc.pid;
+                    f.sessionId = pick(4) - 1;
+                    f.queryDenied = pick(6) == 0;
+                    f.terminateAccess = Tri(pick(3));
+                    facts.insert(v.proc.pid, f);
+                }
+            }
+
+            const DryRunReport expected = oldDryRun(insp, facts, policy, now);
+            const DryRunReport actual = dryRun(insp, facts, policy, now);
+            QCOMPARE(actual.keep, expected.keep);
+            QCOMPARE(actual.observe, expected.observe);
+            QCOMPARE(actual.wouldStop, expected.wouldStop);
+            QCOMPARE(actual.decisions.size(), expected.decisions.size());
+            for (qsizetype i = 0; i < expected.decisions.size(); ++i) {
+                const Decision &e = expected.decisions.at(i);
+                const Decision &a = actual.decisions.at(i);
+                if (e.action == Action::WouldStop || e.action == Action::Observe) ++candidates;
+                QCOMPARE(a.action, e.action);
+                QCOMPARE(a.blockers, e.blockers);
+                QCOMPARE(a.explanation, e.explanation);
+                QVERIFY(!a.executed);
+                ++checked;
+            }
+        }
+        QVERIFY(candidates > 1000); // the generator must reach the gates, not only Keep
+        qInfo() << "rustGuardMatchesQt compared" << checked << "decisions," << candidates << "candidates";
+    }
+
+    // The Rust-backed attribution must give the same verdicts, evidence and sentences as the C++ code it
+    // replaced (attribute_reference.h).
+    void rustAttributeMatchesQt()
+    {
+        using namespace ProcInspect;
+        const QStringList paths = {
+            QString(), "C:\\Apps\\Foo\\foo.exe", "c:/apps/foo/FOO.EXE", "C:\\Apps\\Foo\\helper.exe",
+            "C:\\Apps\\Foo\\sub\\..\\worker.exe", "C:\\Apps\\Bar\\bar.exe", "C:\\Apps\\Foobar\\x.exe",
+            "C:\\Windows\\System32\\services.exe", "C:\\Windows\\System32\\dllhost.exe"};
+        const QStringList families = {QString(), QString(), "Acme.App_abc", "acme.app_ABC", "Other.App_x"};
+        const QStringList dirs = {QString(), "C:\\Apps\\Foo", "C:\\Apps\\Foo\\", "C:\\Apps\\Bar", "C:\\Windows\\System32", "C:\\Apps"};
+        const QStringList publishers = {QString(), "Acme Inc", "ACME INC", "Other"};
+        QRandomGenerator random(98765);
+        const auto pick = [&](const QStringList &l) { return l.at(random.bounded(int(l.size()))); };
+        const auto publisherOf = [](const QString &path) {
+            return path.contains("helper") || path.contains("dllhost") || path.contains("worker")
+                       ? QStringLiteral("Acme Inc") : QString();
+        };
+        QHash<QString, int> reasons; // first words of each sentence seen
+        int checked = 0;
+        for (int round = 0; round < 40000; ++round) {
+            QVector<CardRef> cards(random.bounded(4));
+            for (qsizetype c = 0; c < cards.size(); ++c) {
+                CardRef &cd = cards[c];
+                cd.id = QString("id%1").arg(c);
+                cd.name = QString("Card %1").arg(c);
+                if (random.bounded(4) == 0) cd.packageFamily = pick(families);
+                else cd.exePath = pick(paths);
+                cd.installDir = pick(dirs);
+                cd.publisher = pick(publishers);
+            }
+            QVector<ProcessRecord> procs(random.bounded(9));
+            for (qsizetype i = 0; i < procs.size(); ++i) {
+                ProcessRecord &r = procs[i];
+                r.pid = random.bounded(12) == 0 ? 10u : quint32(10 + i); // sometimes a duplicate pid
+                r.ppid = quint32(9 + random.bounded(int(procs.size()) + 2));
+                r.created = random.bounded(10) == 0 ? 0 : quint64(100 + i * 10 + random.bounded(25));
+                r.name = QString("p%1.exe").arg(i);
+                r.exePath = pick(paths);
+                r.packageFamily = pick(families);
+                r.hasWindow = random.bounded(4) == 0;
+            }
+            QStringList askedOld, askedNew;
+            const Inspection e = AttributeReference::attribute(procs, cards, [&](const QString &p) { askedOld << p; return publisherOf(p); });
+            const Inspection a = ProcInspect::attribute(procs, cards, [&](const QString &p) { askedNew << p; return publisherOf(p); });
+            QCOMPARE(askedNew, askedOld);
+            QVERIFY(a.error.isEmpty());
+            QCOMPARE(a.processCount, e.processCount);
+            QCOMPARE(a.verdicts.size(), e.verdicts.size());
+            for (qsizetype i = 0; i < e.verdicts.size(); ++i) {
+                const Verdict &x = e.verdicts.at(i), &y = a.verdicts.at(i);
+                QCOMPARE(y.key(), x.key());
+                QCOMPARE(y.reason, x.reason);
+                QCOMPARE(int(y.cls), int(x.cls));
+                QCOMPARE(y.cardId, x.cardId);
+                QCOMPARE(y.cardName, x.cardName);
+                QCOMPARE(y.evidence, x.evidence);
+                QCOMPARE(y.ambiguousCards, x.ambiguousCards);
+                QCOMPARE(y.parentValid, x.parentValid);
+                QCOMPARE(y.parentName, x.parentName);
+                ++reasons[x.reason.left(30)];
+                for (const QString &line : x.evidence)
+                    if (line.startsWith("Parent process")) ++reasons["via parent"];
+                ++checked;
+            }
+        }
+        qInfo() << "rustAttributeMatchesQt compared" << checked << "verdicts" << reasons;
+        QVERIFY(reasons.value("via parent") > 0);
+        QVERIFY2(reasons.size() >= 13, "the generator must reach every kind of verdict");
+    }
+
+    // The Rust poll diff against the C++ logic it replaced.
+    void rustPollDiffMatchesQt()
+    {
+        using ProcInspect::ProcessRecord;
+        QRandomGenerator random(2468);
+        const auto poll = [&] {
+            QVector<ProcessRecord> out(random.bounded(7));
+            for (ProcessRecord &r : out) {
+                r.pid = quint32(1 + random.bounded(5));
+                r.created = quint64(random.bounded(4));
+            }
+            return out;
+        };
+        const auto keys = [](const QVector<ProcessRecord> &v) {
+            QStringList out;
+            for (const auto &r : v) out << QString("%1-%2").arg(r.pid).arg(r.created);
+            return out;
+        };
+        for (int round = 0; round < 50000; ++round) {
+            const QVector<ProcessRecord> before = poll(), after = poll();
+            const QStringList was = keys(before), is = keys(after);
+            QStringList started, exited;
+            int uncertain = 0;
+            for (qsizetype i = 0; i < after.size(); ++i) {
+                if (after[i].created == 0) ++uncertain;
+                else if (!was.contains(is[i])) started << is[i];
+            }
+            for (qsizetype i = 0; i < before.size(); ++i)
+                if (before[i].created != 0 && !is.contains(was[i])) exited << was[i];
+            const Guard::PollDiff d = Guard::diffSnapshots(before, after);
+            QCOMPARE(keys(d.started), started);
+            QCOMPARE(keys(d.exited), exited);
+            QCOMPARE(d.uncertain, uncertain);
+        }
     }
 };
 

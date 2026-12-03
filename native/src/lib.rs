@@ -1,8 +1,10 @@
 //! Exports only. The contract is `include/dockly_native.h`.
 #![deny(unsafe_op_in_unsafe_fn)]
 
+mod attribute;
 mod devices;
 mod ffi;
+mod guard;
 mod item;
 mod memory;
 mod sysinfo;
@@ -14,7 +16,7 @@ pub use sysinfo::SystemInfo;
 pub use watch::WatchCounts;
 
 /// Must equal `DN_ABI_VERSION` in the header.
-const ABI_VERSION: u32 = 3;
+const ABI_VERSION: u32 = 6;
 
 #[no_mangle]
 pub extern "C" fn dn_abi_version() -> u32 {
@@ -134,6 +136,61 @@ pub unsafe extern "C" fn dn_item_normalized_launch(
             Ok(item::normalized_launch(text(target, target_len)?, text(args, args_len)?))
         })
     })
+}
+
+/// Gate decisions for the Background Process Guard dry run. One `dn_guard_decision` per process,
+/// in the same order.
+///
+/// # Safety
+/// `policy` points to a readable `dn_guard_policy`. `procs` and `out` are null only when `count`
+/// is 0; otherwise they point to `count` readable `dn_guard_proc` and writable `dn_guard_decision`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_guard_decide(
+    policy: *const guard::GuardPolicy,
+    procs: *const guard::GuardProc,
+    count: u32,
+    out: *mut guard::GuardDecision,
+) -> i32 {
+    // SAFETY: the caller's promise above is exactly what `decide_all` requires.
+    ffi::guard(|| unsafe { guard::decide_all(policy, procs, count, out) })
+}
+
+/// Compares two process polls by identity. See `dn_guard_diff` in the header.
+///
+/// # Safety
+/// As `guard::diff_all`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_guard_diff(
+    before: *const guard::PollRecord,
+    before_count: u32,
+    after: *const guard::PollRecord,
+    after_count: u32,
+    before_flags: *mut u8,
+    after_flags: *mut u8,
+    uncertain: *mut u32,
+) -> i32 {
+    // SAFETY: the caller's promise above is exactly what `diff_all` requires.
+    ffi::guard(|| unsafe {
+        guard::diff_all(before, before_count, after, after_count, before_flags, after_flags, uncertain)
+    })
+}
+
+/// Which card owns each process, and its role. See `dn_attribute` in the header.
+///
+/// # Safety
+/// As `attribute::attribute_all`.
+#[no_mangle]
+pub unsafe extern "C" fn dn_attribute(
+    procs: *const attribute::AttrProc,
+    proc_count: u32,
+    cards: *const u8,
+    card_count: u32,
+    signals: *const u8,
+    tied: *mut u8,
+    out: *mut attribute::AttrVerdict,
+) -> i32 {
+    // SAFETY: the caller's promise above is exactly what `attribute_all` requires.
+    ffi::guard(|| unsafe { attribute::attribute_all(procs, proc_count, cards, card_count, signals, tied, out) })
 }
 
 /// Tags come back joined with commas.

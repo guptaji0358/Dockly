@@ -1,7 +1,7 @@
 # Process inspection (Stage 2, read-only)
 
 Files: `scripts/include/procinspect.h`, `src/procinspect.cpp` (helpers, CardRef), `procinspect_attr.cpp`
-(pure `attribute()`), `procinspect_win.cpp` (Toolhelp snapshot, limited-query handles, window owners).
+(`attribute()`: compares and writes text; decisions in `native/src/attribute.rs`), `procinspect_win.cpp` (Toolhelp snapshot, limited-query handles, window owners).
 AppCore: `inspectProcesses(id)` (async) -> signal `processInspection(id, result)`. UI:
 `qml/dialogs/InspectDialog.qml`, card menu "Inspect Processes...". Diagnostic: `--dialog inspect|inspect-all`.
 

@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define DN_ABI_VERSION 3u
+#define DN_ABI_VERSION 6u
 
 #define DN_OK 0
 #define DN_ERR_ARG (-1)   /* null or misaligned pointer, unknown kind or handle */
@@ -129,6 +129,129 @@ int32_t dn_item_normalized_launch(const uint16_t *target, uint32_t target_len,
 /* tags are joined with commas */
 int32_t dn_item_parse_tags(const uint16_t *text, uint32_t text_len,
                            uint16_t *out, uint32_t capacity, uint32_t *count);
+
+/* Background Process Guard, dry run: the gate decision for each attributed process. Pure: nothing
+ * is terminated or modified. C++ collects the facts and writes the sentences; the bits below are
+ * the gates that failed. Blocker bits are in the order the C++ side reports them. */
+typedef struct dn_guard_policy {
+    uint64_t now_filetime;       /* current time in FILETIME ticks (age gate) */
+    uint32_t master_on;          /* nonzero: master switch on */
+    int32_t current_session_id;  /* the user's session; negative when unknown */
+} dn_guard_policy;
+
+typedef struct dn_guard_proc {
+    uint32_t pid;
+    uint32_t cls;              /* 2 = Candidate-background; anything else is kept */
+    uint64_t created;          /* FILETIME ticks; 0 when unreadable */
+    uint32_t has_card;         /* nonzero: the card has an explicit policy */
+    uint32_t card_guard_on;
+    uint32_t exe_allowed;      /* nonzero: normalised exe path is on the card's allow-list */
+    int32_t min_age_seconds;
+    uint32_t has_facts;        /* nonzero: access facts were collected */
+    int32_t session_id;        /* -1 when unreadable */
+    uint32_t query_denied;
+    uint32_t terminate_access; /* DN_TRI_* */
+} dn_guard_proc;
+
+#define DN_TRI_UNKNOWN 0u
+#define DN_TRI_YES 1u
+#define DN_TRI_NO 2u
+
+#define DN_GUARD_KEEP 0u
+#define DN_GUARD_OBSERVE 1u
+#define DN_GUARD_WOULD_STOP 2u /* proposal only: every gate passed */
+
+#define DN_BLOCK_MASTER_OFF (1u << 0)
+#define DN_BLOCK_NO_POLICY (1u << 1)
+#define DN_BLOCK_CARD_GUARD_OFF (1u << 2)
+#define DN_BLOCK_EXE_NOT_ALLOWED (1u << 3)
+#define DN_BLOCK_NO_IDENTITY (1u << 4)
+#define DN_BLOCK_NO_FACTS (1u << 5)
+#define DN_BLOCK_QUERY_DENIED (1u << 6)
+#define DN_BLOCK_SESSION_UNKNOWN (1u << 7)
+#define DN_BLOCK_SESSION_ZERO (1u << 8)
+#define DN_BLOCK_OTHER_SESSION (1u << 9)
+#define DN_BLOCK_TERMINATE_DENIED (1u << 10)
+#define DN_BLOCK_TERMINATE_UNVERIFIED (1u << 11)
+#define DN_BLOCK_TOO_YOUNG (1u << 12)
+
+typedef struct dn_guard_decision {
+    uint32_t action;   /* DN_GUARD_* */
+    uint32_t blockers; /* DN_BLOCK_* bits */
+} dn_guard_decision;
+
+/* Decides procs[0..count) into out[0..count). procs and out may be null when count is 0.
+ * out is written only on DN_OK. */
+int32_t dn_guard_decide(const dn_guard_policy *policy, const dn_guard_proc *procs, uint32_t count,
+                        dn_guard_decision *out);
+
+/* Process identity for polling: pid + creation time (FILETIME ticks; 0 when unreadable). */
+typedef struct dn_poll_record {
+    uint32_t pid;
+    uint32_t reserved;
+    uint64_t created;
+} dn_poll_record;
+
+#define DN_POLL_NONE 0u
+#define DN_POLL_STARTED 1u   /* after-poll only: new process */
+#define DN_POLL_UNCERTAIN 2u /* after-poll only: creation time unreadable, not called new */
+#define DN_POLL_EXITED 3u    /* before-poll only: gone in the later poll */
+
+/* Compares two polls. Flags are written per record (after_flags[i] for after[i], before_flags[j]
+ * for before[j]); *uncertain receives the number of unreadable after-records. Pointers may be
+ * null when their count is 0. Outputs are written only on DN_OK. */
+int32_t dn_guard_diff(const dn_poll_record *before, uint32_t before_count,
+                      const dn_poll_record *after, uint32_t after_count,
+                      uint8_t *before_flags, uint8_t *after_flags, uint32_t *uncertain);
+
+/* Process attribution: which card owns each process and what role it has. Pure decisions; C++ does
+ * the path and name comparisons and writes the sentences. */
+#define DN_PROC_HAS_WINDOW 1u
+#define DN_PROC_IS_SCM 2u     /* this process is \system32\services.exe */
+#define DN_PROC_SHARED_DIR 4u /* its executable's folder is shared by many programs */
+
+#define DN_CARD_PACKAGED 1u
+
+/* signals per (process, card) pair */
+#define DN_SIG_EXACT 1u
+#define DN_SIG_PACKAGE 2u
+#define DN_SIG_UNDER_DIR 4u
+#define DN_SIG_PUBLISHER 8u
+
+typedef struct dn_attr_proc {
+    uint32_t pid;
+    uint32_t ppid;
+    uint64_t created; /* FILETIME ticks; 0 when unreadable */
+    uint32_t flags;   /* DN_PROC_* */
+    uint32_t reserved;
+} dn_attr_proc;
+
+#define DN_WHY_UNOWNED 0u
+#define DN_WHY_MAIN 1u
+#define DN_WHY_ESSENTIAL 2u
+#define DN_WHY_CANDIDATE 3u
+#define DN_WHY_WINDOW 4u
+#define DN_WHY_SERVICE 5u
+#define DN_WHY_MAIN_CHILD 6u
+#define DN_WHY_SHARED_DIR 7u
+#define DN_WHY_WINDOW_BELOW 8u
+#define DN_WHY_NO_ANCHOR 9u
+
+typedef struct dn_attr_verdict {
+    int32_t parent;      /* index of the valid parent, else -1 */
+    int32_t owner;       /* card index, else -1 */
+    uint32_t cls;        /* 0 Main, 1 Essential, 2 Candidate-background, 3 Unknown */
+    uint32_t why;        /* DN_WHY_* */
+    int32_t anchor;      /* DN_WHY_MAIN_CHILD: index of the Main ancestor, else -1 */
+    uint32_t via_parent; /* nonzero: the parent relationship completed the attribution */
+} dn_attr_verdict;
+
+/* procs and out hold proc_count elements, cards holds card_count DN_CARD_* bytes, signal_bits and tied
+ & tied[p * card_count + c] is set to 1 when
+ * card c is one of several that tie for process p. A pointer may be null when its length is 0.
+ * Outputs are written only on DN_OK. */
+int32_t dn_attribute(const dn_attr_proc *procs, uint32_t proc_count, const uint8_t *cards, uint32_t card_count,
+                     const uint8_t *signal_bits, uint8_t *tied, dn_attr_verdict *out);
 
 /* Fills *out with a read-only snapshot.
  * out must point to a writable object of at least out->struct_size bytes.
