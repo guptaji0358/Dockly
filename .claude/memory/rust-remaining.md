@@ -62,7 +62,6 @@ providers, `theme.cpp`, `tray.cpp`, `iconpack.cpp`, `app_main.cpp`, `launcher_ma
 ## Cleanup inside the Rust layer and follow-ups
 
 - Split the exports in `native/src/lib.rs` (over 600 lines) into one FFI file per module.
-- Silence the `TRI_YES is never used` warning in `guard.rs`.
 - The reference headers in `scripts/main/` (`*_reference.h`) can go once the ports are trusted.
 - Redeploy `dist\`, push `website-dev`, try the dock hover by hand.
 - Unexplained: one first launch of a scratch deploy hung over 60 s.

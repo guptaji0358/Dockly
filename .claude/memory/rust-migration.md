@@ -6,8 +6,10 @@ stays; the app must keep working after each step.
 
 ## Where we are (2026-12-03)
 
-ABI 11 in the working tree, not committed (ABI 10 is bc0c08d, not pushed).
-`dist\` still runs the old code. Tasks 1 to 5, 7, 15 and 16 of rust-remaining.md are done.
+ABI 11, committed on `website-dev` (5123c0e to 7077e38, 9 commits), not pushed.
+`dist\` still runs the old code and the app was not launched on ABI 11.
+Tasks 1 to 5, 7, 15 and 16 of rust-remaining.md are done. Only the final state was built and tested;
+at 5123c0e and 0430d81 just the Rust crate was compile-checked.
 
 ## Done
 
@@ -62,6 +64,11 @@ ABI 11 in the working tree, not committed (ABI 10 is bc0c08d, not pushed).
   `rustBridgeMatchesQt`, `rustExecutorMatchesQt`, `rustStartupMatchesQt` match. One difference on
   purpose: a number followed by a NUL byte (`Content-Length`, Host port) is now refused. All 5 suites
   pass (`build-port11`, `DOCKLY_NATIVE=ON`, `core_test` 85). App not launched.
+- 2026-12-03, review after ABI 11 (user: the Rust work is complete; enhance only where worth it):
+  fixed the 4 Clippy warnings (`guard.rs`, `lib.rs`, `scan.rs`, `scan_text.rs`), no behaviour change.
+  `cargo clippy --all-targets -- -D warnings` is clean, 60 Rust tests and all 5 suites pass
+  (`build-port11`). `cargo fmt` is deliberately not applied: it differs from the hand-wrapped style.
+  Uncommitted.
 
 ## Next
 
@@ -70,7 +77,6 @@ ABI 11 in the working tree, not committed (ABI 10 is bc0c08d, not pushed).
   `checkConsistency`, Windows adapters; QUrl,
   Unicode-class work (`squash`, `prettifyFileName`, name facts incl. two regexes); env lookup;
   dock idle/peek timing.
-- `guard.rs` gives a harmless `TRI_YES is never used` warning outside tests.
 - Commit only when the user asks (build.bat commits and pushes by itself).
 
 ## Decisions
