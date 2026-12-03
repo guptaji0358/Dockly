@@ -5,8 +5,8 @@ stays; the app must keep working after each step.
 
 ## Where we are (2026-12-03)
 
-ABI 9, committed on `website-dev` (082625d code, a7c72c2 tests), not pushed.
-`dist\` still runs the old code. Tasks 1 and 2 of rust-remaining.md are done.
+ABI 10, committed on `website-dev` (bc0c08d code and tests), not pushed.
+`dist\` still runs the old code. Tasks 1 to 5 of rust-remaining.md are done.
 
 ## Done
 
@@ -47,12 +47,20 @@ ABI 9, committed on `website-dev` (082625d code, a7c72c2 tests), not pushed.
   `rustAddAndFilterMatchQt` matches. `cargo test` 47 and all 5 suites pass (`build-port9`,
   `DOCKLY_NATIVE=ON`). App not launched after this step.
 
+- 2026-12-03, ABI 10: scanner text rules (`scan_text.rs`, hand-written, no regex crate), registry
+  command, env-reference spans, packaged/AUMID checks, product-folder rule, source priority, first
+  grouping pass and browser engines (`scan.rs`); exports in `scan_ffi.rs`. Old code:
+  `scripts/main/port10_reference.h`; `rustScanMatchesQt` matches. `cargo test` 53 and all 5 suites
+  pass (`build-port10`, `DOCKLY_NATIVE=ON`). Real-machine scan counts equal to ABI 9 (167 shell
+  entries, 178 apps, same rejection counts). App not launched.
+
 ## Next
 
 - Full task list: [rust-remaining.md](rust-remaining.md). Ask the user which to port.
 - Left in C++ on purpose: executor sequence (`enforceClosed`, `applyOpen`), startup manager,
   ledger/database, startup attribution, `closedCardsOf`, `planStartup`, Windows adapters; QUrl,
-  regex and Unicode-class work; the scanner's first grouping pass; dock idle/peek timing.
+  Unicode-class work (`squash`, `prettifyFileName`, name facts incl. two regexes); env lookup;
+  dock idle/peek timing.
 - `guard.rs` gives a harmless `TRI_YES is never used` warning outside tests.
 - Commit only when the user asks (build.bat commits and pushes by itself).
 

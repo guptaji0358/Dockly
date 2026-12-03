@@ -1,6 +1,6 @@
 # Remaining C++ that could be refactored or rewritten in Rust
 
-Inventory of 2026-12-03 (after ABI 8; tasks 1 and 2 done in ABI 9), from function lists and spot checks, not a line-by-line read.
+Inventory of 2026-12-03 (after ABI 8; tasks 1 and 2 done in ABI 9, 3 to 5 in ABI 10), from function lists and spot checks, not a line-by-line read.
 Nothing here is scheduled: ask the user before starting one. Method:
 [rust-migration.md](rust-migration.md). Files are in `scripts/src/`.
 
@@ -8,9 +8,6 @@ Nothing here is scheduled: ask the user before starting one. Method:
 
 | # | Task | Where |
 |---|---|---|
-| 3 | Scanner text rules: noise, installer and exe-name checks, version stripping, friendly name, registry value parsing, env expansion, AUMID checks | `softwarescanner.cpp` (most use Qt regex) |
-| 4 | Scanner first grouping pass and source priority | `softwarescanner.cpp` `mergeRecords` |
-| 5 | Browser engine classification | `browserdiscovery.cpp` |
 | 6 | Bookmark tree walk and local-URI parsing | `connectors.cpp` |
 | 7 | Bridge request parsing and access checks (security-sensitive) | `connectors.cpp` |
 | 8 | Site suggestion counting and group ordering | `sites.cpp` |
