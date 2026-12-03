@@ -1,7 +1,8 @@
 ﻿# Configure + build Dockly with the Qt 6.12.1 MinGW kit, then (optionally) deploy.
 #   .\scripts\build.ps1            incremental build (Ninja recompiles only what changed)
 #   .\scripts\build.ps1 -Deploy    build + copy Qt DLLs/plugins into .\dist so Dockly.exe runs anywhere
-#   .\scripts\build.ps1 -Native    also build the Rust layer in .\native (needs cargo); combines with -Deploy
+#   .\scripts\build.ps1 -Native    also add the hardware bridge; combines with -Deploy
+# The Rust code in .\native is part of every build, so cargo must be on PATH.
 param([switch]$Deploy, [switch]$Native)
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
@@ -51,7 +52,7 @@ if ($Deploy) {
     if (-not (Test-Path $stamp) -or (Get-Content $stamp -TotalCount 1) -ne $qt) {
         # Deploy in place (never wipe dist: a running Dockly.exe may lock files, and a half-wiped dist is broken).
         New-Item -ItemType Directory -Force dist\resources\DLLs | Out-Null
-        Copy-Item build\DocklyApp.dll dist\resources\DLLs\ -Force -ErrorAction Stop
+        Copy-Item build\DocklyApp.dll, build\dockly_native.dll dist\resources\DLLs\ -Force -ErrorAction Stop
         windeployqt --release --compiler-runtime --no-translations --qmldir qml --dir dist\resources\DLLs build\DocklyApp.dll
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         # plugin folders (platforms, qml, styles ...) go up into resources; only loose DLLs stay in resources\DLLs
@@ -72,6 +73,6 @@ if ($Deploy) {
     }
     Sync-IfChanged build\Dockly.exe dist\Dockly.exe
     Sync-IfChanged build\DocklyApp.dll dist\resources\DLLs\DocklyApp.dll
-    if ($Native) { Sync-IfChanged build\dockly_native.dll dist\resources\DLLs\dockly_native.dll }
+    Sync-IfChanged build\dockly_native.dll dist\resources\DLLs\dockly_native.dll
     Copy-Item build\connectors dist\resources\ -Recurse -Force
 }

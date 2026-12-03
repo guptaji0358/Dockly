@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.21)
+cmake_minimum_required(VERSION 3.25)
 project(Dockly VERSION 1.0.0 LANGUAGES C CXX RC)
 
 set(CMAKE_CXX_STANDARD 17)
@@ -16,7 +16,7 @@ function(lh_add_version_info target description)
     target_sources(${target} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
 endfunction()
 
-option(DOCKLY_NATIVE "Build the Rust native layer (native/); needs cargo" OFF)
+option(DOCKLY_NATIVE "Add the hardware bridge to the Rust layer (native/ itself is always built; needs cargo)" OFF)
 
 enable_testing()
 add_subdirectory(scripts)
