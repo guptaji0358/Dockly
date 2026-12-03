@@ -381,6 +381,19 @@
           }
         });
       });
+      $$("[data-app-action]", root).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.dataset.appAction;
+          if (!titleEl || !action) return;
+          const activeNav = $(".nav-item.is-active", root);
+          const fallback = activeNav?.dataset.appLabel || activeNav?.textContent?.trim() || "Home";
+          titleEl.textContent = `${action}…`;
+          clearTimeout(restoreTimer);
+          restoreTimer = setTimeout(() => {
+            titleEl.textContent = fallback;
+          }, 1300);
+        });
+      });
     });
   };
 
@@ -896,7 +909,11 @@
       $$("[data-mini-layout]", grid).forEach((btn) => {
         btn.addEventListener("click", () => {
           if (miniBox) miniBox.dataset.miniLayoutBox = btn.dataset.miniLayout;
-          $$("[data-mini-layout]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+          $$("[data-mini-layout]", grid).forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
         });
       });
 
