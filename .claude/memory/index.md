@@ -21,6 +21,7 @@ Last full pass: 2026-11-19 (initial analysis; not every `.qml` file was read lin
 | [guard-dryrun.md](guard-dryrun.md) | Stage 3.1 dry-run engine, recovery ledger, polling limits |
 | [guard-enforcement.md](guard-enforcement.md) | Stage 3.2-3.4/3.6 executor, startup management, soft controls |
 | [known-issues.md](known-issues.md) | Verified limits, doc/code conflicts, unverified areas |
+| [rust-migration.md](rust-migration.md) | Progress and decisions of the C++ to Rust replacement |
 | [audit-2026-11-28.md](audit-2026-11-28.md) | Audit results: fixes, evidence, open findings |
 
 ## Task shortcuts
