@@ -648,7 +648,7 @@ pub unsafe extern "C" fn dn_filter_choose(
             rest = tail;
         }
         let (pairs, tag_names) = names.split_at(categories as usize * 2);
-        let pairs: Vec<_> = pairs.chunks_exact(2).map(|pair| (pair[0], pair[1])).collect();
+        let pairs: Vec<_> = pairs.as_chunks::<2>().0.iter().map(|&[name, alias]| (name, alias)).collect();
         let found = match filter::choose(word, &pairs, tag_names) {
             Some(filter::Choice::Category(i)) => i as i32,
             Some(filter::Choice::Tag(i)) => (pairs.len() + i) as i32,

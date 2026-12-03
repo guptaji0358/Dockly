@@ -54,7 +54,7 @@ pub fn registry_command(value: &[u16]) -> Option<Command> {
         // unquoted: the path ends at the first ".exe" followed by end, space or comma
         let boundary = |u: u16| matches!(u, 9..=13 | 32) || u == COMMA;
         let end = (4..=value.len())
-            .find(|&i| ends_exe(&value[..i]) && value.get(i).map_or(true, |&u| boundary(u)))?;
+            .find(|&i| ends_exe(&value[..i]) && value.get(i).is_none_or(|&u| boundary(u)))?;
         ((0, end), end)
     };
     if !ends_exe(&value[exe.0..exe.1]) {

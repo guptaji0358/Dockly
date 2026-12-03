@@ -32,6 +32,8 @@ pub const BLOCK_TOO_YOUNG: u32 = 1 << 12;
 
 /// `Guard::Tri` values for `terminate_access`.
 pub const TRI_UNKNOWN: u32 = 0;
+// part of the contract; only the tests name it
+#[cfg_attr(not(test), allow(dead_code))]
 pub const TRI_YES: u32 = 1;
 pub const TRI_NO: u32 = 2;
 

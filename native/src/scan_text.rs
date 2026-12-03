@@ -83,7 +83,7 @@ pub fn installer_base(base: &[u16]) -> bool {
             let rest = &t[i + 1..];
             ["setup", "installer"]
                 .iter()
-                .any(|w| at(rest, w) && rest.get(w.len()).map_or(true, |&u| joint(u)))
+                .any(|w| at(rest, w) && rest.get(w.len()).is_none_or(|&u| joint(u)))
         })
 }
 
