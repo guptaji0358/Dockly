@@ -1,4 +1,5 @@
 #include "dockguard.h"
+#include "dockly_native.h"
 
 #include <QCursor>
 #include <QLineF>
@@ -15,16 +16,7 @@
 namespace {
 constexpr int kTickMs = 100;   // pointer polling: fast enough for the dwell to feel immediate
 constexpr int kFullEvery = 3;  // the (costlier) full-screen check runs on every 3rd tick while nothing is full-screen
-constexpr double kOpenScore = 300;    // "evidence" (ms of calm resting on the edge) needed to open
-constexpr double kCalmOpenScore = 700; // calm apps (Blender, Filmora...): a longer, deliberate rest before the dock appears
-constexpr double kSweepSpeed = 900;   // px/s: faster than this along the edge is a pass-by, not a visit
-constexpr double kBrowseSpeed = 250;  // px/s: between this and a sweep the pointer is working along the edge
-constexpr double kLeaveSpeed = 700;   // px/s: leaving the dock at this speed means "I'm done"
-constexpr int kAwayMs = 500;          // how long a hesitant pointer may stay off the dock before it hides
-constexpr int kLeaveMs = 150;         // ... and a pointer that is clearly heading away
 constexpr double kWall = 1.5;         // px from the screen boundary that counts as pushing against it
-constexpr double kHeadingPx = 160;    // "heading for the dock" only counts this close; further out the pointer is just roaming
-constexpr double kFarPx = 350;        // this far from the open dock the pointer is plainly elsewhere: hide at once
 constexpr int kFarHideMs = 500;       // the line tucks away this long after the pointer leaves its area, moving or not
 constexpr double kTouchPx = 3;        // pointer movement that counts as touching the mouse or trackpad
 constexpr double kNearPx = 90;        // hidden line: it starts to peek out when the pointer is this close
@@ -273,22 +265,17 @@ bool DockGuard::atWall(const QPointF &p) const
 //  - leaving the edge drains it quickly rather than wiping it, so a jittery hand does not lose its progress.
 bool DockGuard::wantsOpen(const QPointF &p)
 {
-    if (!inEdge(p) || buttonHeld()) {
-        m_score = qMax(0.0, m_score - 2 * kTickMs);
-        return false;
+    uint32_t facts = 0;
+    if (inEdge(p)) {
+        facts |= DN_DOCK_IN_EDGE;
+        if (buttonHeld())
+            facts |= DN_DOCK_BUTTON_HELD;
+        if (atWall(p))
+            facts |= DN_DOCK_AT_WALL;
+        if (m_calm)
+            facts |= DN_DOCK_CALM_APP;
     }
-    double gain = kTickMs;
-    if (m_speed > kSweepSpeed)
-        gain = -kTickMs;
-    else if (m_speed > kBrowseSpeed)
-        gain = kTickMs / 3.0;
-    else if (atWall(p))
-        gain = 2.0 * kTickMs;
-    m_score = qMax(0.0, m_score + gain);
-    if (m_score < (m_calm ? kCalmOpenScore : kOpenScore))
-        return false;
-    m_score = 0;
-    return true;
+    return dn_dock_intent(m_score, m_speed, facts, &m_score) == 1;
 }
 
 void DockGuard::tick()
@@ -315,17 +302,22 @@ void DockGuard::tick()
             m_score = 0;
             const double dist = dockDistance(p);
             // a button held while the pointer is away (dragging something elsewhere) never keeps the dock up
-            const bool held = buttonHeld();
-            if (inDock(p) || inEdge(p) || (!held && m_approaching && dist < kHeadingPx)) {
+            uint32_t facts = 0;
+            if (inDock(p))
+                facts |= DN_DOCK_IN_DOCK;
+            if (inEdge(p))
+                facts |= DN_DOCK_IN_EDGE;
+            if (buttonHeld())
+                facts |= DN_DOCK_BUTTON_HELD;
+            if (m_approaching)
+                facts |= DN_DOCK_APPROACHING;
+            const int verdict = dn_dock_leave(facts, dist, m_speed, m_away.isValid() ? m_away.elapsed() : -1);
+            if (verdict == DN_LEAVE_STAY)
                 m_away.invalidate();
-            } else if (held && dist > kNearPx) {
+            else if (verdict == DN_LEAVE_HIDE)
                 revealed = false;
-            } else {
-                if (!m_away.isValid())
-                    m_away.start();
-                else if (m_away.elapsed() >= (m_speed > kLeaveSpeed || dist > kFarPx ? kLeaveMs : kAwayMs))
-                    revealed = false;
-            }
+            else if (!m_away.isValid())
+                m_away.start();
         }
     } else {
         m_away.invalidate();

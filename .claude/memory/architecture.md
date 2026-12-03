@@ -24,10 +24,12 @@ build/  dist/         build output / deployed copy (both git-ignored); any build
 | `Dockly` | WIN32 exe | C stub `launcher_main.c`, statically linked, no Qt |
 | `DocklyApp` | shared lib (DLL) | `app_main.cpp` + image providers + QML module; exports `dockly_main`; post-build copies `connectors/` beside it |
 
-Optional native layer (CMake `DOCKLY_NATIVE`, default OFF): Rust crate `native/` builds
-`dockly_native.dll`; the contract is `native/include/dockly_native.h` (ABI 2: system info, process
-memory, device lists, device arrival/removal counts). Only `nativebridge.h/.cpp` calls it, loading
-it at run time. Used by one startup log line and `--native-report <file>`; no UI. Sources:
+Rust crate `native/` builds `dockly_native.dll`; the contract is `native/include/dockly_native.h`
+(ABI 11). Always built. Replacing C++ with Rust is in progress, module by module: `guard.rs`, `guard_exec.rs`,
+`attribute.rs` hold the guard and attribution decisions ([rust-migration.md](rust-migration.md)); `search.rs`, `sites.rs`, `dock.rs`, `naming.rs` hold search, site, dock and scanner decisions, `scan.rs` + `scan_text.rs` (exports `scan_ffi.rs`) the scanner and browser rules; `bridge.rs` the bridge request checks; `flow.rs`, `flow_exec.rs`, `flow_startup.rs` the executor and startup order; `item.rs` holds
+card keys and tags, linked from `item.cpp` (path cleaning stays `QDir::cleanPath`). The hardware part
+(system info, process memory, device lists/counts) is optional (CMake `DOCKLY_NATIVE`, default
+OFF): only `nativebridge.h/.cpp` calls it, loading the DLL at run time. Used by one startup log line and `--native-report <file>`; no UI. Sources:
 `native/src/` `lib.rs` (exports), `ffi.rs` (boundary), `sysinfo.rs`, `memory.rs`, `devices.rs` +
 `devices/os.rs`, `watch.rs`. A layout change touches the header, the Rust asserts, the C++ asserts
 and the ABI number. Wiring: `cmake/native.cmake`. Design: `docs/native-integration-proposal.md`.

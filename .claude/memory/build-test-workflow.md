@@ -24,9 +24,10 @@ build.bat clean                # wipe build and dist first (also: clean nodeploy
   building or the linker/copy fails.
 - Open the top-level `CMakeLists.txt` in Qt Creator for IDE work.
 
-`.\scripts\build.ps1 -Native` also builds the Rust layer (cargo needed; seen with MSYS2 ucrt64
-Rust 1.100, whose own gcc must link it). Without the switch `DOCKLY_NATIVE` is set OFF.
-`build.bat` does not pass it. With it, `ctest` adds `native_test` and `native_rust`.
+Since 2026-12-03 every build needs cargo (seen with MSYS2 ucrt64 Rust 1.100, whose own gcc must
+link it): `lhcore` links `dockly_native.dll`, deploy always copies it, and `ctest` runs
+`native_rust`. `-Native` (`DOCKLY_NATIVE`) only adds the hardware bridge and `native_test`.
+Migration status: [rust-migration.md](rust-migration.md).
 
 ## Tests
 

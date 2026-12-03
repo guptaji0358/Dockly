@@ -2,6 +2,7 @@
 
 #include "appcore.h"
 #include "lhtypes.h"
+#include "rusttext.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -39,6 +40,16 @@ const Preset kPresets[] = {
 };
 
 const char *const kPalette[] = {"#4C8DFF", "#FFA94D", "#F06595", "#3DDC97", "#A78BFA", "#22D3EE", "#FACC15", "#FB7185"};
+// "docs.example.com" -> "Example"
+QString siteLabel(const QString &host)
+{
+    QString label = Rust::text([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+        return dn_site_label(Rust::units(host), Rust::length(host), out, capacity, count);
+    });
+    if (!label.isEmpty())
+        label[0] = label[0].toUpper();
+    return label;
+}
 } // namespace
 
 Sites::Sites(AppCore *core)
@@ -47,18 +58,12 @@ Sites::Sites(AppCore *core)
 {
 }
 
-QString Sites::normalizeHost(const QString &sIn)
+// The matching rules live in native/src/sites.rs; QUrl does the URL parsing here.
+QString Sites::normalizeHost(const QString &s)
 {
-    QString s = sIn.trimmed().toLower();
-    const int scheme = s.indexOf(QStringLiteral("://"));
-    if (scheme >= 0)
-        s.remove(0, scheme + 3);
-    const int slash = s.indexOf('/');
-    if (slash >= 0)
-        s.truncate(slash);
-    if (s.startsWith(QLatin1String("www.")))
-        s.remove(0, 4);
-    return s;
+    return Rust::text([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+        return dn_site_normalize_host(Rust::units(s), Rust::length(s), out, capacity, count);
+    });
 }
 
 // ---------------------------------------------------------------------------
@@ -166,7 +171,7 @@ int Sites::siteForUrl(const QString &url, QString *matchedHost) const
         return -1;
     for (int i = 0; i < m_sites.size(); ++i)
         for (const QString &h : m_sites[i].hosts)
-            if (host == h || host.endsWith(QLatin1Char('.') + h)) {
+            if (dn_site_host_matches(Rust::units(host), Rust::length(host), Rust::units(h), Rust::length(h)) == 1) {
                 if (matchedHost)
                     *matchedHost = h;
                 return i;
@@ -178,18 +183,15 @@ int Sites::siteForUrl(const QString &url, QString *matchedHost) const
 QString Sites::groupNameFor(const Site &s, const QString &url, const QString &matchedHost) const
 {
     const QUrl u(url);
-    if (s.groupBy == QLatin1String("path")) {
-        const QStringList seg = u.path().split('/', Qt::SkipEmptyParts);
-        return seg.size() >= 2 ? s.name + QStringLiteral(" · ") + seg.first() : QString();
-    }
-    if (s.groupBy == QLatin1String("subdomain")) {
-        QString host = u.host().toLower();
-        if (host.startsWith(QLatin1String("www.")))
-            host.remove(0, 4);
-        if (host.size() > matchedHost.size() + 1)
-            return s.name + QStringLiteral(" · ") + host.left(host.size() - matchedHost.size() - 1);
-    }
-    return s.name;
+    const QString host = u.host().toLower(), path = u.path();
+    const uint32_t by = s.groupBy == QLatin1String("path") ? DN_GROUP_BY_PATH
+                        : s.groupBy == QLatin1String("subdomain") ? DN_GROUP_BY_SUBDOMAIN
+                                                                  : 0u;
+    return Rust::text([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+        return dn_site_group_name(by, Rust::units(s.name), Rust::length(s.name), Rust::units(host), Rust::length(host),
+                                  Rust::units(matchedHost), Rust::length(matchedHost), Rust::units(path),
+                                  Rust::length(path), out, capacity, count);
+    });
 }
 
 QString Sites::findOrCreateGroup(const QString &name)
@@ -508,10 +510,7 @@ QVariantList Sites::suggestions() const
 
     QVariantList out;
     for (const auto &r : ranked.mid(0, 3)) {
-        const QStringList parts = r.second.split('.');
-        QString label = parts.size() >= 2 ? parts[parts.size() - 2] : r.second;
-        if (!label.isEmpty())
-            label[0] = label[0].toUpper();
+        const QString label = siteLabel(r.second);
         out.append(QVariantMap{{"host", r.second}, {"name", label}, {"count", r.first}});
     }
     return out;
@@ -520,10 +519,7 @@ QVariantList Sites::suggestions() const
 bool Sites::acceptSuggestion(const QString &host)
 {
     const QString h = normalizeHost(host);
-    const QStringList parts = h.split('.');
-    QString label = parts.size() >= 2 ? parts[parts.size() - 2] : h;
-    if (!label.isEmpty())
-        label[0] = label[0].toUpper();
+    const QString label = siteLabel(h);
     const int n = int(sizeof(kPalette) / sizeof(kPalette[0]));
     if (!saveSite({{"name", label}, {"hosts", h}, {"groupBy", "none"}, {"icon", "web"},
                    {"color", QString::fromLatin1(kPalette[qHash(h) % n])}, {"autoFile", true}}))

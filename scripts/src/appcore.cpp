@@ -1,4 +1,5 @@
 #include "appcore.h"
+#include "rusttext.h"
 #include "browserdiscovery.h"
 #include "connectors.h"
 #include "iconpack.h"
@@ -30,6 +31,7 @@
 #include <QUuid>
 #include <QtConcurrent>
 #include <array>
+#include <vector>
 
 #include <QClipboard>
 #include <QPixmapCache>
@@ -49,14 +51,11 @@ constexpr int kCacheCap = 400;
 
 QString newId() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
 
-QString normalizeUrl(const QString &raw)
+QString normalizeUrl(const QString &raw) // native/src/add_item.rs
 {
-    QString t = raw.trimmed();
-    if (t.isEmpty())
-        return t;
-    if (!t.contains(QLatin1String("://")) && !t.startsWith(QLatin1String("mailto:")))
-        t.prepend(QStringLiteral("https://"));
-    return t;
+    return Rust::text([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+        return dn_url_complete(Rust::units(raw), Rust::length(raw), out, capacity, count);
+    });
 }
 
 bool isValidWebUrl(const QString &target)
@@ -135,10 +134,11 @@ bool onNetwork(const QString &target)
 QString autoName(LH::Category c, const QString &target)
 {
     if (c == LH::Web) {
-        QString host = QUrl(target).host();
-        if (host.startsWith(QLatin1String("www.")))
-            host.remove(0, 4);
-        return host.isEmpty() ? target : host;
+        const QString host = QUrl(target).host();
+        return Rust::text([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+            return dn_web_name(Rust::units(host), Rust::length(host), Rust::units(target), Rust::length(target), out,
+                               capacity, count);
+        });
     }
     const QString base = QFileInfo(target).completeBaseName();
     return target.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) && !onNetwork(target)
@@ -1116,18 +1116,21 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
                                    {"web", "links", "Websites and shortcuts", LH::Web},
                                    {"collections", "workspaces", "Groups of items", LH::Collection}};
         // the trailing space matters: "#web" is still being typed, "#web " has picked the filter
-        QString lead = query;
-        while (lead.startsWith(QLatin1Char(' ')))
-            lead.remove(0, 1);
-        const QString body = lead.mid(1);
-        const int sp = body.indexOf(QLatin1Char(' '));
-        const QString word = body.left(sp < 0 ? -1 : sp).toLower();
+        uint32_t picked = 0, needleStart = 0, needleLength = 0;
+        const QString word = Rust::text([&](uint16_t *out, uint32_t capacity, uint32_t *count) { // native/src/filter.rs
+            return dn_filter_parse(Rust::units(query), Rust::length(query), &picked, &needleStart, &needleLength, out,
+                                   capacity, count);
+        });
+        const auto offered = [&](const QString &name, const QString &alias) {
+            return dn_filter_offers(Rust::units(word), Rust::length(word), Rust::units(name), Rust::length(name),
+                                    Rust::units(alias), Rust::length(alias)) == 1;
+        };
         const QVariantList tagCounts = m_db.tagCounts(LH::AllCategories);
 
-        if (sp < 0) { // still typing the filter word: offer the matching filters
+        if (!picked) { // still typing the filter word: offer the matching filters
             QVariantList out;
             for (const Cat &c : cats) {
-                if (!word.isEmpty() && !QLatin1String(c.key).startsWith(word) && !QLatin1String(c.alias).startsWith(word))
+                if (!offered(QLatin1String(c.key), QLatin1String(c.alias)))
                     continue;
                 out.append(QVariantMap{
                     {"filter", true},
@@ -1143,7 +1146,7 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
             for (const QVariant &v : tagCounts) {
                 const QVariantMap m = v.toMap();
                 const QString t = m.value("tag").toString();
-                if (!word.isEmpty() && !t.startsWith(word))
+                if (!offered(t, t))
                     continue;
                 out.append(QVariantMap{
                     {"filter", true},
@@ -1159,29 +1162,29 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
             return out.mid(0, limit);
         }
 
-        needle = body.mid(sp + 1).trimmed();
-        // exact names first (so a tag "work" isn't swallowed by "workspaces"), then abbreviations
-        auto category = [&](bool exact) {
-            for (const Cat &c : cats)
-                if (exact ? (word == QLatin1String(c.key) || word == QLatin1String(c.alias))
-                          : (QLatin1String(c.key).startsWith(word) || QLatin1String(c.alias).startsWith(word))) {
-                    cat = c.cat;
-                    return true;
-                }
-            return false;
+        needle = query.mid(needleStart, needleLength);
+        QString names;
+        std::vector<uint32_t> lengths;
+        const auto add = [&](const QString &name) {
+            names += name;
+            lengths.push_back(Rust::length(name));
         };
-        auto tagNamed = [&](bool exact) {
-            for (const QVariant &v : tagCounts) {
-                const QString t = v.toMap().value("tag").toString();
-                if (exact ? t == word : t.startsWith(word)) {
-                    tag = t;
-                    return true;
-                }
-            }
-            return false;
-        };
-        if (!category(true) && !tagNamed(true) && !category(false) && !tagNamed(false))
+        for (const Cat &c : cats) {
+            add(QLatin1String(c.key));
+            add(QLatin1String(c.alias));
+        }
+        for (const QVariant &v : tagCounts)
+            add(v.toMap().value("tag").toString());
+        int32_t chosen = -1;
+        const int categories = int(std::size(cats));
+        if (dn_filter_choose(Rust::units(word), Rust::length(word), uint32_t(categories), uint32_t(tagCounts.size()),
+                             lengths.data(), Rust::units(names), Rust::length(names), &chosen) != DN_OK
+            || chosen < 0)
             return {};
+        if (chosen < categories)
+            cat = cats[chosen].cat;
+        else
+            tag = tagCounts.at(chosen - categories).toMap().value("tag").toString();
     }
     QStringList ids;
     if (needle.isEmpty() && tagged) {
@@ -1193,10 +1196,9 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
                 ids << f;
     } else {
         ids = queryIds(LH::ModeCategory, cat, needle, {}, tag);
-        auto rank = [&](const Item &it) {
-            const QString n = it.name.toLower(), q = needle.toLower();
-            int r = n == q ? 0 : n.startsWith(q) ? 1 : n.contains(' ' + q) ? 2 : n.contains(q) ? 3 : 4;
-            return r * 2 + (it.favorite ? 0 : 1);
+        auto rank = [&](const Item &it) { // native/src/search.rs
+            return dn_search_rank(Rust::units(it.name), Rust::length(it.name), Rust::units(needle),
+                                  Rust::length(needle), it.favorite ? 1 : 0);
         };
         QHash<QString, int> score;
         for (const QString &id : ids)
@@ -1241,9 +1243,6 @@ void AppCore::showInFolder(const QString &id)
 
 QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNew)
 {
-    static const QSet<QString> programs = {"exe", "lnk", "bat", "cmd"};
-    static const QSet<QString> media = {"mp4", "mkv", "avi", "mov", "webm", "mp3", "wav", "flac", "ogg", "m4a",
-                                        "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg"};
     *isNew = false;
     const QString s = raw.trimmed();
     if (s.isEmpty())
@@ -1259,13 +1258,7 @@ QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNe
         if (!fi.exists())
             return {};
         const QString ext = fi.suffix().toLower();
-        cat = LH::Document;
-        if (programs.contains(ext))
-            cat = LH::Software;
-        else if (media.contains(ext))
-            cat = LH::Entertainment;
-        else if (hintCategory >= 0 && hintCategory != LH::Collection && hintCategory != LH::Web)
-            cat = LH::Category(hintCategory);
+        cat = LH::Category(dn_drop_category(Rust::units(ext), Rust::length(ext), hintCategory));
         norm = Item::normalizedTarget(QDir::toNativeSeparators(path));
     }
     *isNew = m_db.findByNorm(cat, norm).isEmpty();

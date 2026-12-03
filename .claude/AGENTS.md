@@ -49,7 +49,7 @@ Dockly: Windows launcher/hub, C++17 + Qt 6 (Qt Quick, GPU rendered). One `Dockly
 Operate autonomously so the user only needs to state **what** they want:
 
 1. **Analyze the task**: Break the request into subtasks, stack/languages, and required capabilities before editing.
-2. **Discover skills progressively**: Check `.agents/skills.json`, `.agents/skills/`, `.claude/skills/`, `.claude/Skills/`, and platform/global registries. Read names/descriptions first; load full `SKILL.md` instructions only for relevant skills (multiple when needed, never unrelated ones).
+2. **Discover skills progressively**: Check `.claude/.agents/skills.json`, `.agents/skills/`, `.claude/skills/`, `.claude/Skills/`, and platform/global registries. Read names/descriptions first; load full `SKILL.md` instructions only for relevant skills (multiple when needed, never unrelated ones).
 3. **Discover & run automations**: Identify applicable scripts/workflows (below) and execute them when permitted. Verify exit codes and outputs; never claim execution from mere inspection.
 4. **Discover MCP & tools**: Check available MCP servers (e.g., Code-Lens MCP when present) and built-in tools; select the best fit without duplicate calls, and fall back cleanly if unavailable.
 5. **Orchestrate & verify**: Sequence dependent capabilities (inspect → implement → build/test/validate), respect approval gates for destructive/external/irreversible actions, and confirm outputs against requirements.
@@ -59,14 +59,14 @@ Operate autonomously so the user only needs to state **what** they want:
 | Capability | Location | When to use / trigger |
 |---|---|---|
 | App-to-Website Replicator | [.claude/Skills/app-to-website-replicator/SKILL.md](.claude/Skills/app-to-website-replicator/SKILL.md) | Building or updating a faithful web companion/preview from the app |
-| Code-Lens Dev Workflow | [.claude/codelens-real-world-development/SKILL.md](.claude/codelens-real-world-development/SKILL.md) | Substantive coding tasks when Code-Lens MCP tools are available |
+| Code-Lens Dev Workflow | [.claude/Skills/codelens-real-world-development/SKILL.md](.claude/Skills/codelens-real-world-development/SKILL.md) | Substantive coding tasks when Code-Lens MCP tools are available |
 | Native Build & Tests | [scripts/build.ps1](scripts/build.ps1) | C++/Qt build and `ctest` verification (`build.bat`/commit only if asked) |
 | Website Build & Preview | [website/scripts/build.mjs](website/scripts/build.mjs), [website/scripts/serve.mjs](website/scripts/serve.mjs) | Building, link-checking, and serving `website/` |
 
 ### Platform hierarchy (no duplication)
 
-- `AGENTS.md`: Universal project-wide behavior, links, and orchestration workflow.
-- `.agents/skills.json`: Registers existing project skills for progressive discovery without copying `SKILL.md` files.
+- `.claude/AGENTS.md`: Universal project-wide behavior, links, and orchestration workflow.
+- `.claude/.agents/skills.json`: Registers existing project skills for progressive discovery without copying `SKILL.md` files.
 - `.claude/`: Claude-specific rules (`CLAUDE.md`), topic memory (`memory/`), and skills (`Skills/`).
 
 ## Working style

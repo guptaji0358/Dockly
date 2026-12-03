@@ -21,6 +21,10 @@ chooses which become cards. Nothing is scanned at startup. Triggered by `AppCore
 
 ## Key helpers (pure, unit-tested)
 
+Since ABI 10 the decisions are in Rust (`native/src/scan.rs`, `scan_text.rs`, `naming.rs`); the C++
+functions keep their names and do the Qt part (files, environment, `QDir`, Unicode classes).
+Browser engines: `scan.rs` `BROWSERS`.
+
 - `looksLikeNoise(name, target)` (whole-word matching), `looksLikeInstallerExe`.
 - `findMainExeInDir` - file names and version info only, **never file size**.
 - `exeFromRegistryValue` (+ args overload), `expandEnvironment` (undefined variable => unusable).

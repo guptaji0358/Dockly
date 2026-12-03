@@ -19,27 +19,8 @@
   if (motionQuery.addEventListener) motionQuery.addEventListener("change", syncMotion);
   else motionQuery.addListener?.(syncMotion);
 
-  /* Theme */
-  const stored = (() => { try { return localStorage.getItem("dockly-theme"); } catch { return null; } })();
-  const applyTheme = (theme) => {
-    document.documentElement.dataset.theme = theme;
-    const meta = $('meta[name="theme-color"]');
-    if (meta) meta.content = theme === "light" ? "#e9f1ff" : "#060913";
-    const btn = $("[data-theme-toggle]");
-    if (btn) {
-      const next = theme === "light" ? "dark" : "light";
-      const label = `Switch to ${next} theme`;
-      btn.setAttribute("aria-label", label);
-      btn.setAttribute("data-tooltip", label);
-      btn.setAttribute("aria-pressed", String(theme === "dark"));
-    }
-  };
-  applyTheme(stored || "dark");
-  $("[data-theme-toggle]")?.addEventListener("click", () => {
-    const next = document.documentElement.dataset.theme === "light" ? "dark" : "light";
-    applyTheme(next);
-    try { localStorage.setItem("dockly-theme", next); } catch {}
-  });
+  /* Theme: dark mode only */
+  document.documentElement.dataset.theme = "dark";
 
   /* Sticky header + scroll-linked storytelling engine (progress, hero depth, parallax) */
   const header = $(".site-header");
@@ -379,6 +360,19 @@
               titleEl.textContent = fallback;
             }, 1300);
           }
+        });
+      });
+      $$("[data-app-action]", root).forEach((btn) => {
+        btn.addEventListener("click", () => {
+          const action = btn.dataset.appAction;
+          if (!titleEl || !action) return;
+          const activeNav = $(".nav-item.is-active", root);
+          const fallback = activeNav?.dataset.appLabel || activeNav?.textContent?.trim() || "Home";
+          titleEl.textContent = `${action}…`;
+          clearTimeout(restoreTimer);
+          restoreTimer = setTimeout(() => {
+            titleEl.textContent = fallback;
+          }, 1300);
         });
       });
     });
@@ -896,7 +890,11 @@
       $$("[data-mini-layout]", grid).forEach((btn) => {
         btn.addEventListener("click", () => {
           if (miniBox) miniBox.dataset.miniLayoutBox = btn.dataset.miniLayout;
-          $$("[data-mini-layout]", grid).forEach((b) => b.classList.toggle("is-active", b === btn));
+          $$("[data-mini-layout]", grid).forEach((b) => {
+            const active = b === btn;
+            b.classList.toggle("is-active", active);
+            b.setAttribute("aria-pressed", String(active));
+          });
         });
       });
 
