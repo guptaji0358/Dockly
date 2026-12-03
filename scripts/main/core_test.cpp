@@ -10,6 +10,9 @@
 #include "guardengine.h"
 #include "attribute_reference.h"
 #include "guard_reference.h"
+#include "port8_reference.h"
+#include "rusttext.h"
+#include <vector>
 #include "itemmodel.h"
 #include "browserdiscovery.h"
 #include <QDir>
@@ -130,6 +133,143 @@ private slots:
         }
         const QString big = QStringLiteral("C:/") + QString(5000, QLatin1Char('X')); // past the first buffer
         QCOMPARE(Item::normalizedTarget(big), oldTarget(big));
+    }
+
+    // Quick-search order and site matching (native/src/search.rs, sites.rs) against the old Qt code.
+    void rustSearchAndSitesMatchQt()
+    {
+        const QStringList pieces = {
+            "a", "B", "pad", " ", " ", ".", "/", "://", "www.", "WWW.", "http", "x.io", "-", "\t", "\n",
+            QString(QChar(0x00A0)), QString(QChar(0x0130)), QString(QChar(0x03A3)), QString(QChar(0x00C9)),
+            QString(QChar(0x00B7)), QString::fromUtf8("\xF0\x90\x90\x80")
+        };
+        QRandomGenerator random(81);
+        const auto make = [&](int most) {
+            QString s;
+            for (int n = random.bounded(most); n > 0; --n)
+                s += pieces.at(random.bounded(int(pieces.size())));
+            return s;
+        };
+        const auto u = [](const QString &s) { return Rust::units(s); };
+        const auto n = [](const QString &s) { return Rust::length(s); };
+        for (int i = 0; i < 60000; ++i) {
+            const QString a = make(10), b = make(4), c = make(5), d = make(8);
+            const QByteArray context = QStringList{a, b, c, d}.join('|').toUtf8().toPercentEncoding();
+            const bool favorite = i % 2;
+            QVERIFY2(dn_search_rank(u(a), n(a), u(b), n(b), favorite) == Ref::searchRank(a, b, favorite), context.constData());
+            const QString host = Rust::text([&](uint16_t *o, uint32_t cap, uint32_t *count) {
+                return dn_site_normalize_host(u(a), n(a), o, cap, count);
+            });
+            QVERIFY2(host == Ref::normalizeHost(a), context.constData());
+            QVERIFY2((dn_site_host_matches(u(a), n(a), u(b), n(b)) == 1) == Ref::hostMatches(a, b), context.constData());
+            const QString label = Rust::text([&](uint16_t *o, uint32_t cap, uint32_t *count) {
+                return dn_site_label(u(a), n(a), o, cap, count);
+            });
+            QVERIFY2(label == Ref::label(a), context.constData());
+            const uint32_t by = uint32_t(i % 3);
+            const QString byName = by == DN_GROUP_BY_PATH ? "path" : by == DN_GROUP_BY_SUBDOMAIN ? "subdomain" : "none";
+            const QString group = Rust::text([&](uint16_t *o, uint32_t cap, uint32_t *count) {
+                return dn_site_group_name(by, u(c), n(c), u(a), n(a), u(b), n(b), u(d), n(d), o, cap, count);
+            });
+            QVERIFY2(group == Ref::groupName(byName, c, a, b, d), context.constData());
+        }
+    }
+
+    // Every combination of pointer facts around each threshold (native/src/dock.rs).
+    void rustDockMatchesCpp()
+    {
+        const double scores[] = {0, 50, 100, 150, 199, 200, 250, 266.5, 300, 500, 600, 666, 700, 900};
+        const double speeds[] = {0, 249, 250, 251, 699, 700, 701, 899, 900, 901, 5000};
+        for (double score : scores)
+            for (double speed : speeds)
+                for (uint32_t facts = 0; facts < 16; ++facts) {
+                    double old = score, now = -1;
+                    const bool open = Ref::dockIntent(old, speed, facts & DN_DOCK_IN_EDGE, facts & DN_DOCK_BUTTON_HELD,
+                                                      facts & DN_DOCK_AT_WALL, facts & DN_DOCK_CALM_APP);
+                    QCOMPARE(dn_dock_intent(score, speed, facts, &now), open ? 1 : 0);
+                    QCOMPARE(now, old);
+                }
+        const double distances[] = {0, 89, 90, 91, 159, 160, 161, 349, 350, 351};
+        const qint64 times[] = {-1, 0, 149, 150, 151, 499, 500, 501};
+        for (double dist : distances)
+            for (double speed : speeds)
+                for (qint64 away : times)
+                    for (uint32_t facts = 0; facts < 64; ++facts) {
+                        const int old = Ref::dockLeave(facts & (DN_DOCK_IN_DOCK | DN_DOCK_IN_EDGE),
+                                                       facts & DN_DOCK_BUTTON_HELD, facts & DN_DOCK_APPROACHING,
+                                                       dist, speed, away);
+                        QCOMPARE(dn_dock_leave(facts, dist, speed, away), old);
+                    }
+    }
+
+    // Name choice, install-folder choice and the final merge (native/src/naming.rs).
+    void rustNamingMatchesQt()
+    {
+        const QStringList pieces = {
+            "a", "B", "tool", "Tool", "update", "agent", "helper", " ", " ", "_", "-", ".", "/", "\\", "://",
+            "1.2.3", "x64", "(x86)", ".exe", "v2", "operating system", "{0a1b2c3d-1234-", "setup",
+            QString(QChar(0x00C9)), QString(QChar(0x0928)), QString(QChar(0x093F)), QString(70, 'q')
+        };
+        QRandomGenerator random(82);
+        const auto make = [&](int most) {
+            QString s;
+            for (int n = random.bounded(most); n > 0; --n)
+                s += pieces.at(random.bounded(int(pieces.size())));
+            return s;
+        };
+        for (int i = 0; i < 20000; ++i) {
+            const QString exe = i % 3 ? "C:/x/" + make(3) + ".exe" : QString();
+            QVector<NameCandidate> cands;
+            for (int n = random.bounded(5); n > 0; --n)
+                cands.append({make(6), 20 + random.bounded(41)});
+            QByteArray context = exe.toUtf8();
+            for (const NameCandidate &c : cands)
+                context += '|' + c.text.toUtf8().toPercentEncoding() + ':' + QByteArray::number(c.prior);
+            for (const NameCandidate &c : cands)
+                QVERIFY2(nameQuality(c.text, exe) == Ref::nameQuality(c.text, exe), context.constData());
+            QVERIFY2(rankNames(cands, exe) == Ref::rankNames(cands, exe), context.constData());
+
+            const QString app = Ref::squash(make(4)), pub = Ref::squash(make(3)), base = Ref::squash(make(4)),
+                          desc = Ref::squash(make(4));
+            const bool nested = i % 2;
+            int32_t score = -1;
+            QCOMPARE(dn_exe_score(Rust::units(app), Rust::length(app), Rust::units(pub), Rust::length(pub),
+                                  Rust::units(base), Rust::length(base), Rust::units(desc), Rust::length(desc),
+                                  nested, &score),
+                     DN_OK);
+            QCOMPARE(score, Ref::exeScore(app, pub, base, desc, nested));
+        }
+
+        // few names, arguments and folders, so that entries collide often
+        const QStringList folders = {"", "c:/a", "c:/a/b", "c:/a/b/c", "c:/ab", "d:/a"};
+        int merged = 0;
+        for (int round = 0; round < 40000; ++round) {
+            QVector<Ref::Entry> entries;
+            std::vector<uint32_t> names, args, facts, lengths;
+            QString dirs;
+            for (int n = random.bounded(8); n > 0; --n) {
+                const int name = random.bounded(2), arg = random.bounded(3);
+                const bool packaged = random.bounded(3) == 0;
+                const QString dir = packaged ? QString() : folders.at(random.bounded(int(folders.size())));
+                entries.append({QString::number(name), arg ? QString::number(arg) : QString(), packaged, dir});
+                names.push_back(uint32_t(name));
+                args.push_back(uint32_t(arg));
+                facts.push_back((packaged ? DN_MERGE_PACKAGED : 0u) | (arg ? 0u : DN_MERGE_NO_ARGS));
+                lengths.push_back(Rust::length(dir));
+                dirs += dir;
+            }
+            std::vector<int32_t> into(names.size(), -2);
+            QCOMPARE(dn_merge_plan(names.data(), args.data(), facts.data(), lengths.data(), uint32_t(names.size()),
+                                   Rust::units(dirs), Rust::length(dirs), into.data()),
+                     DN_OK);
+            const QVector<int> old = Ref::mergePlan(entries);
+            for (int j = 0; j < old.size(); ++j) {
+                QCOMPARE(into[size_t(j)], old[j]);
+                merged += old[j] >= 0;
+            }
+        }
+        qInfo() << "rustNamingMatchesQt compared" << merged << "merges";
+        QVERIFY(merged > 1000);
     }
 
     void initTestCase()
