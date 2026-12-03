@@ -26,13 +26,19 @@ stays; the app must keep working after each step.
 - Same day: `rustPollDiffMatchesQt` added for `diffSnapshots`; fixed the `rustItemTextMatchesQt`
   alphabet, which had lost its backslash. All 5 suites pass with `DOCKLY_NATIVE=ON`, `native_test`
   included. A scratch deploy ran the process inspector (362 processes, 27 ms).
+- 2026-12-03, ABI 7: open-app plan, pre-action identity check and restore verdict
+  (`dn_guard_open`, `dn_guard_identity`, `dn_guard_restore`, `native/src/guard_exec.rs`). Old code is
+  the reference in `scripts/main/guard_reference.h`; `rustOpenPlanMatchesQt` (all 14 answers),
+  `rustIdentityMatchesQt` and `rustRestoreMatchesQt` (both exhaustive) match. All 5 suites pass with
+  `DOCKLY_NATIVE=ON`. App not launched after this step.
 
 ## Next
 
-- The listed tasks (guard engine, its open checks, attribution) are done.
-- Everything else in `scripts/` is still C++, and most of it is Qt-bound (UI, database, network,
-  collectors). No next module is chosen; ask the user which one.
-- Still C++ on purpose: Windows collectors and `normPath`, path comparisons (`QDir::cleanPath`).
+- Guard decisions are in Rust. Left in C++ on purpose: the executor sequence (`enforceClosed`,
+  `applyOpen`: callbacks into `ProcessOps`), startup manager and ledger/database, startup attribution
+  and `closedCardsOf` (Qt string matching only), `planStartup` (text only), Windows adapters.
+- Candidates, not chosen yet: `softwarescanner` naming and merging, `sites` matching, quick-search
+  ranking in `appcore`, `dockguard` pointer-intent scoring.
 - `guard.rs` gives a harmless `TRI_YES is never used` warning outside tests.
 - Commit only when the user asks (build.bat commits and pushes by itself).
 
