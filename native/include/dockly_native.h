@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define DN_ABI_VERSION 8u
+#define DN_ABI_VERSION 9u
 
 #define DN_OK 0
 #define DN_ERR_ARG (-1)   /* null or misaligned pointer, unknown kind or handle */
@@ -376,6 +376,28 @@ int32_t dn_exe_score(const uint16_t *app, uint32_t app_len, const uint16_t *publ
 int32_t dn_merge_plan(const uint32_t *names, const uint32_t *args, const uint32_t *facts,
                       const uint32_t *dir_lengths, uint32_t count, const uint16_t *dirs, uint32_t dirs_len,
                       int32_t *into);
+
+/* Add-item rules. A typed link, trimmed, with "https://" added when it names no scheme. */
+int32_t dn_url_complete(const uint16_t *input, uint32_t input_len, uint16_t *out, uint32_t capacity,
+                        uint32_t *count);
+/* A web card's automatic name: host without "www.", or target when that leaves nothing. */
+int32_t dn_web_name(const uint16_t *host, uint32_t host_len, const uint16_t *target, uint32_t target_len,
+                    uint16_t *out, uint32_t capacity, uint32_t *count);
+/* LH::Category of a dropped file from its lower-case extension, or a negative status. */
+int32_t dn_drop_category(const uint16_t *extension, uint32_t extension_len, int32_t hint);
+
+/* Quick-search "#" filters. Splits a query whose trimmed form starts with "#": out receives the
+ * filter word in lower case, *picked is nonzero once a space follows it, and *needle_start /
+ * *needle_len give the trimmed search text inside query. */
+int32_t dn_filter_parse(const uint16_t *query, uint32_t query_len, uint32_t *picked, uint32_t *needle_start,
+                        uint32_t *needle_len, uint16_t *out, uint32_t capacity, uint32_t *count);
+/* 1 when the filter named name / alias is offered for the typed word, 0 when not, negative = status. */
+int32_t dn_filter_offers(const uint16_t *word, uint32_t word_len, const uint16_t *name, uint32_t name_len,
+                         const uint16_t *alias, uint32_t alias_len);
+/* units holds the strings one after another: name and alias of each category, then each tag; lengths
+ * has 2 * categories + tags entries. *chosen is a category index, categories + a tag index, or -1. */
+int32_t dn_filter_choose(const uint16_t *word, uint32_t word_len, uint32_t categories, uint32_t tags,
+                         const uint32_t *lengths, const uint16_t *units, uint32_t units_len, int32_t *chosen);
 
 /* Fills *out with a read-only snapshot.
  * out must point to a writable object of at least out->struct_size bytes.

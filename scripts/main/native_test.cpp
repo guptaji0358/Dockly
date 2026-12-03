@@ -31,7 +31,7 @@ private slots:
     {
         const NativeBridge b;
         QVERIFY2(b.isAvailable(), qPrintable(b.error()));
-        QVERIFY(b.summary().startsWith("native layer ABI 8:"));
+        QVERIFY(b.summary().startsWith("native layer ABI 9:"));
     }
 
     void valuesAgreeWithWindows()
