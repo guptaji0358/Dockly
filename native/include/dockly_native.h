@@ -465,6 +465,137 @@ typedef struct dn_bridge_request {
 int32_t dn_bridge_read(const uint8_t *data, uint32_t len, const uint8_t *token, uint32_t token_len,
                        dn_bridge_request *out);
 
+/* Step machines (src/flow*.rs). Set struct_size, flow, flags and grace_ms, zero the rest. Each call
+ * returns the next command; perform it and pass its answer as reply. DN_CMD_FINISH ends the flow. */
+#define DN_FLOW_CLOSED 1u
+#define DN_FLOW_OPEN 2u
+#define DN_FLOW_DISABLE 3u
+#define DN_FLOW_RESTORE 4u
+#define DN_FLOW_RECOVER 5u
+typedef struct dn_flow {
+    uint32_t struct_size;
+    uint32_t flow; /* DN_FLOW_* */
+    uint32_t flags;
+    int32_t grace_ms;
+    uint32_t stage;
+    int32_t waited_ms;
+    int32_t asked;
+} dn_flow;
+typedef struct dn_flow_step {
+    uint32_t command; /* DN_CMD_* */
+    uint32_t outcome; /* executor: Guard::Outcome; startup: DN_STARTUP_* */
+    uint32_t reason;  /* DN_WHY_*, on FINISH */
+    int32_t value;
+} dn_flow_step;
+int32_t dn_flow_next(dn_flow *state, int32_t reply, dn_flow_step *step);
+
+#define DN_EXEC_IN_CLOSED_CARD (1u << 0)
+#define DN_EXEC_ALLOW_FORCE (1u << 1)
+#define DN_EXEC_CONTROL_LOWER (1u << 0)
+#define DN_EXEC_CONTROL_FORCE (1u << 1)
+#define DN_EXEC_FORCE_ACK (1u << 2)
+#define DN_EXEC_HAS_STORE (1u << 3)
+#define DN_STARTUP_CONSENT (1u << 0)
+#define DN_STARTUP_SOURCE_SHIFT 8
+
+#define DN_CMD_FINISH 0u
+#define DN_CMD_CANCELLED 1u      /* reply 1 yes */
+#define DN_CMD_REOPENED 2u       /* reply 1 yes */
+#define DN_CMD_IDENTITY 3u       /* reply DN_ID_IS_* */
+#define DN_CMD_REQUEST_CLOSE 4u  /* reply windows asked */
+#define DN_CMD_SLEEP 5u          /* sleep value ms */
+#define DN_CMD_PEEK 6u           /* reply DN_PEEK_* */
+#define DN_CMD_FORCE 7u          /* reply 1 terminated */
+#define DN_CMD_PRIORITY 8u       /* reply the priority class, 0 unreadable */
+#define DN_CMD_STORE 9u          /* save class value; reply 1 saved */
+#define DN_CMD_SET_LOWER 10u     /* reply the previous class, -1 failed */
+#define DN_CMD_RESTORE_IDLE 11u  /* set class value again */
+#define DN_PEEK_THERE 0
+#define DN_PEEK_GONE 1
+#define DN_PEEK_LOST 2
+#define DN_CMD_READ 20u          /* reply DN_READ_* */
+#define DN_CMD_ATTRIBUTE 21u     /* reply DN_ATTR_* */
+#define DN_CMD_RECORD 22u        /* reply 1 stored as planned */
+#define DN_CMD_REMOVE 23u        /* reply 1 removed */
+#define DN_CMD_READ_AFTER 24u    /* reply 1 still present */
+#define DN_CMD_FIND 25u          /* reply 1 the recovery entry exists */
+#define DN_CMD_VERDICT 26u       /* reply Guard::RestoreVerdict */
+#define DN_CMD_LOAD 27u          /* reply 1 the protected original was read */
+#define DN_CMD_WRITE 28u         /* reply 1 written */
+#define DN_CMD_VERIFY 29u        /* reply 1 the original is back */
+#define DN_CMD_MARK_REMOVE_FAILED 30u
+#define DN_CMD_MARK_VERIFY_FAILED 31u
+#define DN_CMD_MARK_APPLIED 32u
+#define DN_CMD_MARK_ALREADY_RESTORED 33u
+#define DN_CMD_MARK_RESTORED 34u
+#define DN_CMD_EVENT_RESTORE_UNVERIFIED 35u
+#define DN_CMD_EVENT_CONFLICT 36u
+#define DN_CMD_MARK_RECOVERED_APPLIED 37u
+#define DN_CMD_MARK_RECOVERED_ABANDONED 38u
+#define DN_READ_FAILED 0
+#define DN_READ_ABSENT 1
+#define DN_READ_PRESENT 2
+#define DN_STARTUP_NOT_DONE 0u
+#define DN_STARTUP_OK 1u
+#define DN_STARTUP_CONFLICT 2u
+
+#define DN_WHY_CARD_OPEN 1u
+#define DN_WHY_QUITTING 2u
+#define DN_WHY_REOPENED 3u
+#define DN_WHY_NOT_ACTED 4u
+#define DN_WHY_LOST 5u
+#define DN_WHY_EXITED_AFTER_ASK 6u
+#define DN_WHY_STILL_RUNNING 7u
+#define DN_WHY_NO_WINDOW 8u
+#define DN_WHY_NOT_FORCED_REOPENED 9u
+#define DN_WHY_NOT_FORCED_IDENTITY 10u
+#define DN_WHY_FORCED_CLOSED 11u
+#define DN_WHY_FORCE_FAILED 12u
+#define DN_WHY_NOT_ACKNOWLEDGED 13u
+#define DN_WHY_NOT_SAVED 14u
+#define DN_WHY_ALREADY_LOW 15u
+#define DN_WHY_LOWERED 16u
+#define DN_WHY_LOWER_FAILED 17u
+#define DN_WHY_FORCED_OPEN 18u
+#define DN_WHY_LOST_TRACK 19u
+#define DN_WHY_NO_CONSENT 40u
+#define DN_WHY_SOURCE 41u
+#define DN_WHY_ABSENT 42u
+#define DN_WHY_NOT_ATTRIBUTED 43u
+#define DN_WHY_NOT_RECORDED 44u
+#define DN_WHY_REMOVE_FAILED 45u
+#define DN_WHY_STILL_PRESENT 46u
+#define DN_WHY_DISABLED 47u
+#define DN_WHY_NO_ENTRY 48u
+#define DN_WHY_UNREADABLE 49u
+#define DN_WHY_ALREADY_RESTORED 50u
+#define DN_WHY_ORIGINAL_UNREADABLE 51u
+#define DN_WHY_WRITE_FAILED 52u
+#define DN_WHY_UNVERIFIED 53u
+#define DN_WHY_RESTORED 54u
+#define DN_WHY_KEPT_NEWER 55u
+#define DN_WHY_LEFT_PLANNED 56u
+#define DN_WHY_RECOVERED_APPLIED 57u
+#define DN_WHY_RECOVERED_ABANDONED 58u
+
+#define DN_PLAN_MANAGED_BY_WINDOWS 1
+#define DN_PLAN_NEEDS_ELEVATION 2
+#define DN_PLAN_NOT_SUPPORTED 3
+#define DN_PLAN_RESTORABLE 4
+#define DN_PLAN_NOT_PRESENT 5
+/* source is Guard::StartupSource. Returns DN_PLAN_*, or a negative status. */
+int32_t dn_startup_plan(uint32_t source, uint32_t present);
+
+#define DN_ATTR_UNSUPPORTED_SOURCE 1
+#define DN_ATTR_NO_PROGRAM 2
+#define DN_ATTR_NO_CARD 3
+#define DN_ATTR_SEVERAL_CARDS 4
+#define DN_ATTR_ONE_CARD 5
+/* cards has one byte per card: bit 0 its executable matches, bit 1 its install folder does.
+ * Returns DN_ATTR_*, or a negative status; *first is the first matching card. */
+int32_t dn_startup_attribute(uint32_t source, uint32_t has_program, const uint8_t *cards, uint32_t count,
+                             uint32_t *first);
+
 /* Fills *out with a read-only snapshot.
  * out must point to a writable object of at least out->struct_size bytes.
  * On any status other than DN_OK, *out is left unchanged. The same holds for the two calls below
