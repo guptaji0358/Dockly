@@ -63,8 +63,8 @@ private:
     void onConnection();
     void onReadyRead(QTcpSocket *sock);
     void respond(QTcpSocket *sock, int status, const QByteArray &json, const QByteArray &origin = {});
-    void handle(QTcpSocket *sock, const QByteArray &method, const QByteArray &path,
-                const QHash<QByteArray, QByteArray> &headers, const QByteArray &body);
+    void handle(QTcpSocket *sock, quint32 action, const QByteArray &body, const QByteArray &nonce,
+                const QByteArray &origin); // action: DN_BRIDGE_*
     int addFromJson(const QVariantMap &o);
 
     AppCore *m_core;

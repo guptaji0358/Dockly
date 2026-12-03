@@ -1,6 +1,7 @@
 #include "connectors.h"
 
 #include "appcore.h"
+#include "dockly_native.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -29,7 +30,7 @@
 
 namespace {
 constexpr int kDefaultPort = 47821;
-constexpr int kMaxRequest = 256 * 1024;
+constexpr int kMaxRequest = int(DN_BRIDGE_MAX_REQUEST);
 constexpr int kMaxClients = 32;
 constexpr int kRequestTimeoutMs = 10000; // a request that has not finished by then is dropped
 
@@ -182,35 +183,26 @@ void Connectors::onReadyRead(QTcpSocket *sock)
 {
     QByteArray &buf = m_buffers[sock];
     buf += sock->readAll();
-    if (buf.size() > kMaxRequest) {
+    // Framing and access checks run in Rust (native/src/bridge.rs): any local program can send these bytes.
+    const QByteArray token = m_token.toUtf8();
+    dn_bridge_request req{};
+    req.struct_size = sizeof(req);
+    if (dn_bridge_read(reinterpret_cast<const uint8_t *>(buf.constData()), uint32_t(buf.size()),
+                       reinterpret_cast<const uint8_t *>(token.constData()), uint32_t(token.size()), &req) != DN_OK) {
+        sock->abort(); // fail closed
+        return;
+    }
+    if (req.action == DN_BRIDGE_WAIT)
+        return; // head or body still arriving
+    if (req.action == DN_BRIDGE_TOO_LARGE) {
         respond(sock, 413, R"({"ok":false,"error":"too large"})");
         return;
     }
-    const int headEnd = buf.indexOf("\r\n\r\n");
-    if (headEnd < 0)
-        return;
-
-    const QList<QByteArray> lines = buf.left(headEnd).split('\n');
-    const QList<QByteArray> reqLine = lines.value(0).trimmed().split(' ');
-    QHash<QByteArray, QByteArray> headers;
-    for (int i = 1; i < lines.size(); ++i) {
-        const int c = lines[i].indexOf(':');
-        if (c > 0)
-            headers.insert(lines[i].left(c).trimmed().toLower(), lines[i].mid(c + 1).trimmed());
-    }
-    bool lengthOk = true;
-    const int length = headers.contains("content-length") ? headers.value("content-length").toInt(&lengthOk) : 0;
-    if (!lengthOk || length < 0 || length > kMaxRequest) {
-        buf.clear();
-        respond(sock, 400, R"({"ok":false,"error":"bad length"})");
-        return;
-    }
-    if (buf.size() < headEnd + 4 + length)
-        return; // body still arriving
-
-    const QByteArray body = buf.mid(headEnd + 4, length);
+    const QByteArray body = buf.mid(req.body_start, req.body_len);
+    const QByteArray nonce = buf.mid(req.nonce_start, req.nonce_len);
+    const QByteArray origin = buf.mid(req.origin_start, req.origin_len); // empty unless an extension's
     buf.clear();
-    handle(sock, reqLine.value(0), reqLine.value(1), headers, body);
+    handle(sock, req.action, body, nonce, origin);
 }
 
 void Connectors::respond(QTcpSocket *sock, int status, const QByteArray &json, const QByteArray &origin)
@@ -220,8 +212,9 @@ void Connectors::respond(QTcpSocket *sock, int status, const QByteArray &json, c
                                                    {413, "Payload Too Large"}};
     QByteArray out = "HTTP/1.1 " + QByteArray::number(status) + " " + reasons.value(status, "OK") + "\r\n";
     out += "Content-Type: application/json\r\nConnection: close\r\nCache-Control: no-store\r\n";
-    // only browser extensions may read answers; ordinary web pages never get CORS access
-    if (origin.startsWith("chrome-extension://") || origin.startsWith("moz-extension://")) {
+    // only browser extensions may read answers; ordinary web pages never get CORS access, and the
+    // request reader passes on no other origin
+    if (!origin.isEmpty()) {
         out += "Access-Control-Allow-Origin: " + origin + "\r\n";
         out += "Access-Control-Allow-Headers: Authorization, Content-Type\r\n";
         out += "Access-Control-Allow-Methods: GET, POST, OPTIONS\r\n";
@@ -232,47 +225,39 @@ void Connectors::respond(QTcpSocket *sock, int status, const QByteArray &json, c
     sock->disconnectFromHost();
 }
 
-void Connectors::handle(QTcpSocket *sock, const QByteArray &method, const QByteArray &path,
-                        const QHash<QByteArray, QByteArray> &headers, const QByteArray &body)
+void Connectors::handle(QTcpSocket *sock, quint32 action, const QByteArray &body, const QByteArray &nonce,
+                        const QByteArray &origin)
 {
-    const QByteArray origin = headers.value("origin");
-
-    // DNS-rebinding guard: the Host header must name the loopback address exactly (a port may follow).
-    const QByteArray host = headers.value("host").toLower();
-    const int colon = host.indexOf(':');
-    const QByteArray hostName = colon < 0 ? host : host.left(colon);
-    bool portOk = true;
-    if (colon >= 0)
-        host.mid(colon + 1).toUShort(&portOk);
-    if (!portOk || (hostName != "127.0.0.1" && hostName != "localhost")) {
+    switch (action) {
+    case DN_BRIDGE_BAD_LENGTH:
+        respond(sock, 400, R"({"ok":false,"error":"bad length"})");
+        return;
+    case DN_BRIDGE_BAD_HOST:
         respond(sock, 403, R"({"ok":false,"error":"bad host"})");
         return;
-    }
-    if (method == "OPTIONS") {
+    case DN_BRIDGE_PREFLIGHT:
         respond(sock, 204, {}, origin);
         return;
-    }
-    // The extension asks this first, without the token: only the program that holds the same token (and
-    // answers on this very port) can sign the extension's random number, so another program that took
-    // over the port is never sent the token or any page address.
-    if (method == "GET" && path.startsWith("/hello?nonce=")) {
-        const QByteArray nonce = path.mid(int(qstrlen("/hello?nonce=")));
-        static const QRegularExpression hex(QStringLiteral("^[0-9a-f]{16,64}$"));
-        if (!hex.match(QString::fromLatin1(nonce)).hasMatch()) {
-            respond(sock, 400, R"({"ok":false,"error":"bad nonce"})", origin);
-            return;
-        }
+    case DN_BRIDGE_BAD_NONCE:
+        respond(sock, 400, R"({"ok":false,"error":"bad nonce"})", origin);
+        return;
+    case DN_BRIDGE_HELLO: {
+        // The extension asks this first, without the token: only the program that holds the same token (and
+        // answers on this very port) can sign the extension's random number, so another program that took
+        // over the port is never sent the token or any page address.
         const QByteArray proof = QMessageAuthenticationCode::hash(
             nonce + ':' + QByteArray::number(m_server.serverPort()), m_token.toUtf8(), QCryptographicHash::Sha256).toHex();
         respond(sock, 200, "{\"ok\":true,\"app\":\"Dockly\",\"proof\":\"" + proof + "\"}", origin);
         return;
     }
-    if (headers.value("authorization") != QByteArray("Bearer ") + m_token.toUtf8()) {
+    case DN_BRIDGE_UNAUTHORIZED:
         respond(sock, 401, R"({"ok":false,"error":"not paired - paste the pairing code from Dockly"})", origin);
         return;
+    default:
+        break;
     }
 
-    if (method == "GET" && path == "/ping") {
+    if (action == DN_BRIDGE_PING) {
         QJsonArray cols;
         for (const QVariant &v : m_core->collectionsList()) {
             const QVariantMap m = v.toMap();
@@ -284,7 +269,7 @@ void Connectors::handle(QTcpSocket *sock, const QByteArray &method, const QByteA
                                           {"collections", cols}, {"sites", sites}}).toJson(QJsonDocument::Compact), origin);
         return;
     }
-    if (method == "POST" && path == "/match") {
+    if (action == DN_BRIDGE_MATCH) {
         // which site/group a link would be filed into, and whether it is already saved
         const QJsonObject o = QJsonDocument::fromJson(body).object();
         QJsonArray results;
@@ -296,7 +281,7 @@ void Connectors::handle(QTcpSocket *sock, const QByteArray &method, const QByteA
         respond(sock, 200, QJsonDocument(QJsonObject{{"ok", true}, {"results", results}}).toJson(QJsonDocument::Compact), origin);
         return;
     }
-    if (method == "POST" && path == "/site") {
+    if (action == DN_BRIDGE_SITE) {
         // create a site rule from the extension, then file the links that already match it
         const QJsonObject o = QJsonDocument::fromJson(body).object();
         // only these fields: an id would overwrite an existing site, an image path would copy a local file
@@ -310,7 +295,7 @@ void Connectors::handle(QTcpSocket *sock, const QByteArray &method, const QByteA
         respond(sock, 200, QJsonDocument(QJsonObject{{"ok", true}, {"organized", organized}}).toJson(QJsonDocument::Compact), origin);
         return;
     }
-    if (method == "POST" && path == "/add") {
+    if (action == DN_BRIDGE_ADD) {
         const QJsonObject o = QJsonDocument::fromJson(body).object();
         int added = 0;
         if (o.contains("items")) {
