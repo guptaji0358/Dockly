@@ -5,8 +5,8 @@ stays; the app must keep working after each step.
 
 ## Where we are (2026-12-03)
 
-ABI 8, committed on `website-dev` (2026-12-03), not pushed.
-`dist\` still runs the old code. The listed port candidates are all done.
+ABI 9, committed on `website-dev` (082625d code, a7c72c2 tests), not pushed.
+`dist\` still runs the old code. Tasks 1 and 2 of rust-remaining.md are done.
 
 ## Done
 
@@ -42,6 +42,10 @@ ABI 8, committed on `website-dev` (2026-12-03), not pushed.
   merge (`naming.rs`). Old code: `scripts/main/port8_reference.h`; `rustSearchAndSitesMatchQt`,
   `rustDockMatchesCpp`, `rustNamingMatchesQt` match. All 5 suites pass (`build-port8`,
   `DOCKLY_NATIVE=ON`); a scratch deploy started and logged ABI 8. Dock hover not tried by hand.
+- 2026-12-03, ABI 9: add-item rules (`add_item.rs`: link completion, web name, dropped-file
+  category) and quick-search `#` filters (`filter.rs`). Old code: `scripts/main/port9_reference.h`;
+  `rustAddAndFilterMatchQt` matches. `cargo test` 47 and all 5 suites pass (`build-port9`,
+  `DOCKLY_NATIVE=ON`). App not launched after this step.
 
 ## Next
 

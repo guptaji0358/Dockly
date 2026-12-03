@@ -1,6 +1,6 @@
 # Remaining C++ that could be refactored or rewritten in Rust
 
-Inventory of 2026-12-03 (after ABI 8), from function lists and spot checks, not a line-by-line read.
+Inventory of 2026-12-03 (after ABI 8; tasks 1 and 2 done in ABI 9), from function lists and spot checks, not a line-by-line read.
 Nothing here is scheduled: ask the user before starting one. Method:
 [rust-migration.md](rust-migration.md). Files are in `scripts/src/`.
 
@@ -8,8 +8,6 @@ Nothing here is scheduled: ask the user before starting one. Method:
 
 | # | Task | Where |
 |---|---|---|
-| 1 | Add-item rules: URL completion, automatic name, dropped-item category | `appcore.cpp` (`normalizeUrl`, `autoName`, `addDroppedItem`) |
-| 2 | Quick search `#` filter parsing and matching | `appcore.cpp` `quickSearch` |
 | 3 | Scanner text rules: noise, installer and exe-name checks, version stripping, friendly name, registry value parsing, env expansion, AUMID checks | `softwarescanner.cpp` (most use Qt regex) |
 | 4 | Scanner first grouping pass and source priority | `softwarescanner.cpp` `mergeRecords` |
 | 5 | Browser engine classification | `browserdiscovery.cpp` |
@@ -57,7 +55,7 @@ providers, `theme.cpp`, `tray.cpp`, `iconpack.cpp`, `app_main.cpp`, `launcher_ma
 
 ## Cleanup inside the Rust layer and follow-ups
 
-- Split the exports in `native/src/lib.rs` (about 500 lines) into one FFI file per module.
+- Split the exports in `native/src/lib.rs` (about 660 lines) into one FFI file per module.
 - Silence the `TRI_YES is never used` warning in `guard.rs`.
 - The reference headers in `scripts/main/` (`*_reference.h`) can go once the ports are trusted.
 - Redeploy `dist\`, push `website-dev`, try the dock hover by hand.
