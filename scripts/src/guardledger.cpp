@@ -30,24 +30,23 @@ QString hashOf(const QString &value)
 StartupPlan planStartup(const StartupEntry &e)
 {
     StartupPlan p;
-    switch (e.source) {
-    case StartupSource::PackagedStartupTask:
+    switch (dn_startup_plan(uint32_t(e.source), e.present)) {
+    case DN_PLAN_MANAGED_BY_WINDOWS:
         p.managedByWindows = true;
         p.reason = QStringLiteral("Packaged app startup is managed by Windows (Settings > Apps > Startup); Dockly does not touch it.");
         break;
-    case StartupSource::RunKeyHklm:
+    case DN_PLAN_NEEDS_ELEVATION:
         p.reason = QStringLiteral("Machine-wide entry: changing it needs elevation, which Dockly never requests.");
         break;
-    case StartupSource::ScheduledTask:
+    case DN_PLAN_NOT_SUPPORTED:
         p.reason = QStringLiteral("Scheduled tasks are not supported.");
         break;
-    case StartupSource::RunKeyHkcu:
-        p.actionable = e.present;
-        p.reason = e.present ? QStringLiteral("User-writable, restorable.") : QStringLiteral("Entry not present.");
+    case DN_PLAN_RESTORABLE:
+        p.actionable = true;
+        p.reason = QStringLiteral("User-writable, restorable.");
         break;
-    case StartupSource::StartupFolder:
-        p.actionable = e.present;
-        p.reason = e.present ? QStringLiteral("User-writable, restorable.") : QStringLiteral("Entry not present.");
+    case DN_PLAN_NOT_PRESENT:
+        p.reason = QStringLiteral("Entry not present.");
         break;
     }
     return p;
