@@ -249,11 +249,13 @@ ul, ol { list-style: none; }
 .site-nav.has-indicator a::after { display: none; }
 .site-nav a {
   position: relative;
+  display: inline-flex; align-items: center; gap: 7px;
   padding: 10px 14px; border-radius: 10px;
   color: var(--subtext); font-size: 0.88rem; font-weight: 600;
   transition: color var(--motion-fast) var(--ease-soft), background var(--motion-fast) var(--ease-soft),
               transform var(--motion-fast) var(--ease-out);
 }
+.site-nav a svg { width: 15px; height: 15px; flex: 0 0 auto; opacity: 0.85; }
 .site-nav a:hover, .site-nav a:focus-visible { color: var(--text); background: rgba(255,255,255,0.04); }
 [data-theme="light"] .site-nav a:hover, [data-theme="light"] .site-nav a:focus-visible { background: rgba(10,108,255,0.05); }
 .site-nav a[aria-current="page"] {
