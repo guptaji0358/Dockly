@@ -3,6 +3,11 @@
 Goal (user, 2026-12-03): replace the existing C++ logic with Rust, module by module. The QML UI
 stays; the app must keep working after each step.
 
+## Where we are (2026-12-03)
+
+ABI 8, committed on `website-dev` (2026-12-03), not pushed.
+`dist\` still runs the old code. The listed port candidates are all done.
+
 ## Done
 
 - 2026-12-03, ABI 3: card keys and tags (`Item::normalizedTarget`, `normalizedLaunch`,
@@ -32,19 +37,25 @@ stays; the app must keep working after each step.
   `rustIdentityMatchesQt` and `rustRestoreMatchesQt` (both exhaustive) match. All 5 suites pass with
   `DOCKLY_NATIVE=ON`. App not launched after this step.
 
+- 2026-12-03, ABI 8: quick-search rank (`search.rs`), site host/group/label rules (`sites.rs`), dock
+  open and leave decisions (`dock.rs`), name quality, name choice, install-folder score and the final
+  merge (`naming.rs`). Old code: `scripts/main/port8_reference.h`; `rustSearchAndSitesMatchQt`,
+  `rustDockMatchesCpp`, `rustNamingMatchesQt` match. All 5 suites pass (`build-port8`,
+  `DOCKLY_NATIVE=ON`); a scratch deploy started and logged ABI 8. Dock hover not tried by hand.
+
 ## Next
 
-- Guard decisions are in Rust. Left in C++ on purpose: the executor sequence (`enforceClosed`,
-  `applyOpen`: callbacks into `ProcessOps`), startup manager and ledger/database, startup attribution
-  and `closedCardsOf` (Qt string matching only), `planStartup` (text only), Windows adapters.
-- Candidates, not chosen yet: `softwarescanner` naming and merging, `sites` matching, quick-search
-  ranking in `appcore`, `dockguard` pointer-intent scoring.
+- Full task list: [rust-remaining.md](rust-remaining.md). Ask the user which to port.
+- Left in C++ on purpose: executor sequence (`enforceClosed`, `applyOpen`), startup manager,
+  ledger/database, startup attribution, `closedCardsOf`, `planStartup`, Windows adapters; QUrl,
+  regex and Unicode-class work; the scanner's first grouping pass; dock idle/peek timing.
 - `guard.rs` gives a harmless `TRI_YES is never used` warning outside tests.
 - Commit only when the user asks (build.bat commits and pushes by itself).
 
 ## Decisions
 
 - `lhcore` links `dockly_native.dll` at build time, so cargo is required for every build.
+- `scripts/include/rusttext.h` holds the QString helpers for text exports.
 - `QDir::cleanPath` stays in Qt: a Rust rewrite differed on paths like `//` and `..//`, and the
   keys are stored in `library.db`.
 - Unpaired UTF-16 surrogates: Rust keeps them and still reads tags (the old Qt code did not).

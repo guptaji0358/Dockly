@@ -5,6 +5,8 @@ Files: `include/guardengine.h`, `src/guardengine.cpp` (pure `dryRun`, `diffSnaps
 conflict logic, startup plan). Tests: `scripts/main/guard_test.cpp` -> `build\guard_test.exe` (16 cases, separate
 from `core_test.cpp`). No AppCore/UI wiring; the app never creates a ledger.
 
+Gate, poll-diff and restore decisions run in Rust since 2026-12-03 ([rust-migration.md](rust-migration.md)).
+
 - No executor exists. `Decision::executed` is always false. Actions: Keep / Observe / WouldStop (proposal only).
 - Candidate is never authorisation: WouldStop needs master+card switch, explicit exe allow-list, own session (not 0),
   verified terminate access, creation time known, age >= grace, no ambiguity.

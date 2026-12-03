@@ -25,7 +25,8 @@ build/  dist/         build output / deployed copy (both git-ignored); any build
 | `DocklyApp` | shared lib (DLL) | `app_main.cpp` + image providers + QML module; exports `dockly_main`; post-build copies `connectors/` beside it |
 
 Rust crate `native/` builds `dockly_native.dll`; the contract is `native/include/dockly_native.h`
-(ABI 3). Always built. Replacing C++ with Rust is in progress, module by module: `item.rs` holds
+(ABI 8). Always built. Replacing C++ with Rust is in progress, module by module: `guard.rs`, `guard_exec.rs`,
+`attribute.rs` hold the guard and attribution decisions ([rust-migration.md](rust-migration.md)); `search.rs`, `sites.rs`, `dock.rs`, `naming.rs` hold search, site, dock and scanner decisions; `item.rs` holds
 card keys and tags, linked from `item.cpp` (path cleaning stays `QDir::cleanPath`). The hardware part
 (system info, process memory, device lists/counts) is optional (CMake `DOCKLY_NATIVE`, default
 OFF): only `nativebridge.h/.cpp` calls it, loading the DLL at run time. Used by one startup log line and `--native-report <file>`; no UI. Sources:
