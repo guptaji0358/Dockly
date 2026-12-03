@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define DN_ABI_VERSION 9u
+#define DN_ABI_VERSION 10u
 
 #define DN_OK 0
 #define DN_ERR_ARG (-1)   /* null or misaligned pointer, unknown kind or handle */
@@ -376,6 +376,44 @@ int32_t dn_exe_score(const uint16_t *app, uint32_t app_len, const uint16_t *publ
 int32_t dn_merge_plan(const uint32_t *names, const uint32_t *args, const uint32_t *facts,
                       const uint32_t *dir_lengths, uint32_t count, const uint16_t *dirs, uint32_t dirs_len,
                       int32_t *into);
+
+/* Scanner and browser rules. The plain "int32_t f(string)" calls answer 0 or a positive value, or a
+ * negative status. Case folding and file access stay with the caller where an argument says "lower". */
+int32_t dn_noise_name(const uint16_t *name, uint32_t len);
+int32_t dn_noise_target(const uint16_t *lower_file_name, uint32_t len);
+/* base: lower-case file name without its last extension; path: lower case with "/". */
+int32_t dn_installer_file(const uint16_t *base, uint32_t base_len, const uint16_t *path, uint32_t path_len);
+int32_t dn_installer_description(const uint16_t *lower_text, uint32_t len);
+/* Length to keep of a trimmed name after one round of removing architecture and version. */
+int32_t dn_undecorated_length(const uint16_t *name, uint32_t len);
+int32_t dn_exe_name(const uint16_t *name, uint32_t name_len, const uint16_t *squashed_name,
+                    uint32_t squashed_name_len, const uint16_t *squashed_base, uint32_t squashed_base_len);
+int32_t dn_product_folder(const uint16_t *lower_folder, uint32_t len, uint32_t starts_with_digit);
+/* 1: *start and *end are the percent signs of the next "%name%" at or after from. 0: none. */
+int32_t dn_env_span(const uint16_t *value, uint32_t len, uint32_t from, uint32_t *start, uint32_t *end);
+/* 1: spans = exe start, exe end, arguments start, arguments end, inside value. 0: names no .exe. */
+int32_t dn_registry_command(const uint16_t *value, uint32_t len, uint32_t *spans);
+int32_t dn_packaged_target(const uint16_t *trimmed_target, uint32_t len);
+int32_t dn_aumid_start(const uint16_t *id, uint32_t len);
+int32_t dn_aumid_like(const uint16_t *id, uint32_t len);
+
+/* source is AppSource. */
+int32_t dn_source_prior(uint32_t source);
+#define DN_RECORD_NO_LAUNCH (1u << 0)
+#define DN_RECORD_NOISE (1u << 1)
+#define DN_RECORD_NO_ARGS (1u << 2)
+/* First grouping pass. into[i] is the record that founded record i's group (i for a new one),
+ * -1 without a launch target, -2 for noise. Equal keys / bases mean equal launch with / without
+ * arguments. */
+int32_t dn_group_plan(const uint32_t *sources, const uint32_t *facts, const uint32_t *keys, const uint32_t *bases,
+                      uint32_t count, int32_t *into);
+
+#define DN_ENGINE_OTHER 0
+#define DN_ENGINE_CHROMIUM 1
+#define DN_ENGINE_GECKO 2
+int32_t dn_browser_engine(const uint16_t *lower_file_name, uint32_t len);
+/* Known browser executables in probe order; DN_ERR_ARG past the last one. */
+int32_t dn_browser_exe(uint32_t index, int32_t *engine, uint16_t *out, uint32_t capacity, uint32_t *count);
 
 /* Add-item rules. A typed link, trimmed, with "https://" added when it names no scheme. */
 int32_t dn_url_complete(const uint16_t *input, uint32_t input_len, uint16_t *out, uint32_t capacity,

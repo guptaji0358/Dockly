@@ -2,18 +2,18 @@
 
 #include <QDir>
 #include <QFileInfo>
-#include <QStringList>
 
+#include "rusttext.h"
+
+// Which executables are browsers, and of which engine, is native/src/scan.rs.
 namespace {
-const QStringList &chromiumExes()
+QString engineName(int32_t engine)
 {
-    static const QStringList v = {"chrome.exe", "msedge.exe", "brave.exe", "opera.exe", "vivaldi.exe", "arc.exe"};
-    return v;
-}
-const QStringList &geckoExes()
-{
-    static const QStringList v = {"firefox.exe", "librewolf.exe", "waterfox.exe", "floorp.exe"};
-    return v;
+    if (engine == DN_ENGINE_CHROMIUM)
+        return QStringLiteral("chromium");
+    if (engine == DN_ENGINE_GECKO)
+        return QStringLiteral("gecko");
+    return QStringLiteral("other");
 }
 }
 
@@ -25,11 +25,7 @@ bool BrowserDiscovery::isKnownExe(const QString &exe)
 QString BrowserDiscovery::browserTypeFor(const QString &exe)
 {
     const QString file = QFileInfo(exe).fileName().toLower();
-    if (chromiumExes().contains(file))
-        return QStringLiteral("chromium");
-    if (geckoExes().contains(file))
-        return QStringLiteral("gecko");
-    return QStringLiteral("other");
+    return engineName(dn_browser_engine(Rust::units(file), Rust::length(file)));
 }
 
 QString BrowserDiscovery::engineFor(const QString &target, const QString &installDir)
@@ -41,12 +37,12 @@ QString BrowserDiscovery::engineFor(const QString &target, const QString &instal
         return QStringLiteral("other");
     // Shell-entry targets have no exe name: look for a known browser executable next to the app.
     const QDir dir(installDir);
-    for (const QString &exe : chromiumExes())
-        if (QFileInfo::exists(dir.filePath(exe)))
-            return QStringLiteral("chromium");
-    for (const QString &exe : geckoExes())
-        if (QFileInfo::exists(dir.filePath(exe)))
-            return QStringLiteral("gecko");
+    uint16_t name[64];
+    uint32_t count = 0;
+    int32_t engine = DN_ENGINE_OTHER;
+    for (uint32_t i = 0; dn_browser_exe(i, &engine, name, 64, &count) == DN_OK; ++i)
+        if (QFileInfo::exists(dir.filePath(QString::fromUtf16(reinterpret_cast<const char16_t *>(name), count))))
+            return engineName(engine);
     return QStringLiteral("other");
 }
 

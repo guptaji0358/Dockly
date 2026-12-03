@@ -22,9 +22,13 @@ fn units(text: &str) -> Vec<u16> {
 
 /// `QString::trimmed`
 pub(crate) fn trimmed(text: &[u16]) -> &[u16] {
-    let start = text.iter().position(|&u| !is_space(u)).unwrap_or(text.len());
-    let end = text.iter().rposition(|&u| !is_space(u)).map_or(start, |i| i + 1);
-    &text[start..end]
+    let text = trimmed_start(text);
+    let end = text.iter().rposition(|&u| !is_space(u)).map_or(0, |i| i + 1);
+    &text[..end]
+}
+
+pub(crate) fn trimmed_start(text: &[u16]) -> &[u16] {
+    &text[text.iter().position(|&u| !is_space(u)).unwrap_or(text.len())..]
 }
 
 /// What a user typed as a link: trimmed, with "https://" in front when it names no scheme.

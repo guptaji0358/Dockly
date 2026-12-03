@@ -12,6 +12,7 @@
 #include "guard_reference.h"
 #include "port8_reference.h"
 #include "port9_reference.h"
+#include "port10_reference.h"
 #include "rusttext.h"
 #include <vector>
 #include "itemmodel.h"
@@ -271,6 +272,112 @@ private slots:
         }
         qInfo() << "rustNamingMatchesQt compared" << merged << "merges";
         QVERIFY(merged > 1000);
+    }
+
+    // Scanner text rules, the first grouping pass and browser engines (native/src/scan*.rs) against the
+    // old Qt code.
+    void rustScanMatchesQt()
+    {
+        const QStringList pieces = {
+            "a", "B", "1", "2", "0", ".", ".", "-", "_", " ", " ", "\t", "\n", "(", ")", "[", "]", "%", "%", "\"",
+            ",", "/", "\\", ":", "{", "!", "v", "V", "version", "ersion", "x64", "X86", "-bit", "64", "32-bit",
+            "amd64", "arm64", ".exe", ".EXE", ".ex", "unins", "Uninstall", "uninst", "setup", "SETUP", "install",
+            "installer", "installed", "vc_redist", "vcredist", "msiexec", "msiexec.exe", "dxsetup", "dotnet",
+            "windowsdesktop-runtime", "readme", "release notes", "documentation", "manual", "help", "website",
+            "license", "changelog", "what's new", "repair", "windows", "bin", "app", "app-", "current", "latest",
+            "program files", " (x86)", "shell:", "AppsFolder", "shell:AppsFolder", "chrome", "firefox", "arc",
+            "msedge", "floorp", "%DOCKLY_T10%", "%DOCKLY_UNSET%", "C:",
+            QString(QChar(0x017F)), QString(QChar(0x212A)), QString(QChar(0x00A0)), QString(QChar(0x2003)),
+            QString(QChar(0x00C9)), QString(QChar(0x0130)), QString(QChar(0x0663)), QString(QChar(0x0928))
+        };
+        QRandomGenerator random(103);
+        const auto make = [&](int most) {
+            QString s;
+            for (int n = random.bounded(most); n > 0; --n)
+                s += pieces.at(random.bounded(int(pieces.size())));
+            return s;
+        };
+        const auto u = [](const QString &s) { return Rust::units(s); };
+        const auto n = [](const QString &s) { return Rust::length(s); };
+        qputenv("DOCKLY_T10", "C:\\a %DOCKLY_T10% b");
+        qunsetenv("DOCKLY_UNSET");
+        int noise = 0, installers = 0, stripped = 0, commands = 0;
+        for (int i = 0; i < 200000; ++i) {
+            const QString s = make(10);
+            const QByteArray context = s.toUtf8().toPercentEncoding();
+            const char *c = context.constData();
+            const bool noisy = dn_noise_name(u(s), n(s)) == 1;
+            QVERIFY2(noisy == Ref10::noiseName(s), c);
+            noise += noisy;
+            const bool installer = dn_installer_file(u(s), n(s), nullptr, 0) == 1;
+            QVERIFY2(installer == Ref10::installerBase(s), c);
+            installers += installer;
+            QVERIFY2((dn_installer_description(u(s), n(s)) == 1) == Ref10::installerDescription(s), c);
+            const QString plain = stripVersionDecoration(s);
+            QVERIFY2(plain == Ref10::stripVersionDecoration(s), c);
+            stripped += plain != s.trimmed();
+
+            bool ok = false, oldOk = false;
+            QVERIFY2(expandEnvironment(s, &ok) == Ref10::expandEnvironment(s, &oldOk) && ok == oldOk, c);
+            for (const QString &value : {s, "\"" + s, s + ".exe" + make(4), "\"" + s + ".exe\"" + make(4)}) {
+                QString args = "x", oldArgs = "x";
+                const QString exe = exeFromRegistryValue(value, &args);
+                const QByteArray what = value.toUtf8().toPercentEncoding();
+                QVERIFY2(exe == Ref10::exeFromRegistryValue(value, &oldArgs) && args == oldArgs, what.constData());
+                commands += !exe.isEmpty();
+            }
+
+            for (const QString &target : {s, "shell:AppsFolder" + s, " Shell:appsfolder\\" + s})
+                QVERIFY2(isPackagedTarget(target) == Ref10::isPackagedTarget(target), c);
+            const QString trimmed = s.trimmed();
+            QVERIFY2(trimmed.mid(dn_aumid_start(u(trimmed), n(trimmed))) == Ref10::normalizeAumid(s), c);
+            QVERIFY2((dn_aumid_like(u(s), n(s)) == 1) == Ref10::looksLikeAumid(s), c);
+            const QString lower = s.toLower();
+            const bool digit = !s.isEmpty() && s[0].isDigit();
+            QVERIFY2((dn_product_folder(u(lower), n(lower), digit) == 1) == Ref10::productFolder(s), c);
+            for (const QString &exe : {s, s + ".exe", "C:/x/" + s + ".EXE"})
+                QVERIFY2(BrowserDiscovery::browserTypeFor(exe) == Ref10::browserTypeFor(exe), c);
+        }
+        qunsetenv("DOCKLY_T10");
+        qInfo() << "rustScanMatchesQt" << noise << "noise" << installers << "installers" << stripped << "stripped"
+                << commands << "commands";
+        QVERIFY(noise > 1000 && installers > 100 && stripped > 1000 && commands > 1000);
+
+        for (int s = 0; s < 5; ++s)
+            QCOMPARE(dn_source_prior(uint32_t(s)), Ref10::sourcePrior(AppSource(s)));
+        int joined = 0;
+        for (int round = 0; round < 40000; ++round) {
+            QVector<Ref10::Raw> old;
+            std::vector<uint32_t> sources, facts, keys, bases;
+            QHash<QString, uint32_t> ids;
+            const auto id = [&](const QString &key) {
+                if (!ids.contains(key))
+                    ids.insert(key, uint32_t(ids.size()));
+                return ids.value(key);
+            };
+            for (int count = random.bounded(9); count > 0; --count) {
+                const auto source = AppSource(random.bounded(5));
+                const bool noLaunch = random.bounded(8) == 0, isNoise = random.bounded(8) == 0;
+                const QString base = QString::number(random.bounded(3));
+                const QString args = random.bounded(2) ? QString::number(random.bounded(2)) : QString();
+                old.append({source, noLaunch, isNoise, base, args});
+                sources.push_back(uint32_t(source));
+                facts.push_back((noLaunch ? DN_RECORD_NO_LAUNCH : 0u) | (isNoise ? DN_RECORD_NOISE : 0u)
+                                | (args.isEmpty() ? DN_RECORD_NO_ARGS : 0u));
+                keys.push_back(id(args.isEmpty() ? base : base + QChar(0x1f) + args));
+                bases.push_back(id(base));
+            }
+            std::vector<int32_t> into(sources.size(), -3);
+            QCOMPARE(dn_group_plan(sources.data(), facts.data(), keys.data(), bases.data(), uint32_t(sources.size()),
+                                   into.data()),
+                     DN_OK);
+            const QVector<int> expected = Ref10::groupPlan(old);
+            for (int j = 0; j < expected.size(); ++j) {
+                QCOMPARE(into[size_t(j)], expected[j]);
+                joined += expected[j] >= 0 && expected[j] != j;
+            }
+        }
+        QVERIFY(joined > 1000);
     }
 
     // Add-item rules and "#" filters (native/src/add_item.rs, filter.rs) against the old Qt code.
