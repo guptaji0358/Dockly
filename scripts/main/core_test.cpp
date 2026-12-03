@@ -1,4 +1,6 @@
 #include "appcore.h"
+#include <QRandomGenerator>
+#include <QRegularExpression>
 #include <QMessageAuthenticationCode>
 #include "appsettings.h"
 #include "database.h"
@@ -38,6 +40,84 @@ class CoreTest : public QObject
     }
 
 private slots:
+    // The Rust keys and tags (native/src/item.rs) must equal what the Qt code produced before:
+    // they are stored in library.db.
+    void rustItemTextMatchesQt()
+    {
+        const auto oldTarget = [](const QString &target) {
+            const QString t = target.trimmed();
+            const int scheme = t.indexOf(QLatin1String("://"));
+            if (scheme < 0)
+                return QDir::cleanPath(t).toLower();
+            int end = scheme + 3;
+            while (end < t.size() && !QStringLiteral("/?#").contains(t.at(end)))
+                ++end;
+            return t.left(end).toLower() + t.mid(end);
+        };
+        const auto oldLaunch = [&](const QString &target, const QString &args) {
+            const QString a = args.simplified();
+            return a.isEmpty() ? oldTarget(target) : oldTarget(target) + QChar(0x1f) + a.toLower();
+        };
+        const auto oldTags = [](const QString &text) {
+            QStringList out;
+            for (QString t : text.split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts)) {
+                t = t.toLower();
+                while (t.startsWith(QLatin1Char('#')))
+                    t.remove(0, 1);
+                t.replace(QLatin1Char('_'), QLatin1Char('-'));
+                if (!t.isEmpty() && t.size() <= 24 && !out.contains(t))
+                    out << t;
+            }
+            out.sort();
+            return out.mid(0, 12);
+        };
+
+        // every path of up to 7 characters that matter to path cleaning
+        const QString alphabet = QStringLiteral("a./\:");
+        int mismatches = 0;
+        for (int length = 0, count = 1; length <= 7; ++length, count *= int(alphabet.size())) {
+            for (int n = 0; n < count; ++n) {
+                QString s;
+                for (int i = 0, rest = n; i < length; ++i, rest /= int(alphabet.size()))
+                    s += alphabet.at(rest % alphabet.size());
+                if (Item::normalizedTarget(s) != oldTarget(s) && ++mismatches <= 40)
+                    qWarning().noquote() << "path" << s << "new" << Item::normalizedTarget(s) << "old" << oldTarget(s);
+            }
+        }
+        QCOMPARE(mismatches, 0);
+
+        // random strings built from the pieces that matter to paths, links and tags
+        const QStringList pieces = {
+            "a", "B", "c", "..", ".", "/", "/", "\\", "\\", ":", "://", "?", "#", " ", "\t", "\n", ",", ";", "_",
+            "-", "C:", "http", "Z9", "long-long-long-word", QString(QChar(0x00A0)), QString(QChar(0x2003)),
+            QString(QChar(0x0130)), QString(QChar(0x03A3)), QString(QChar(0x00C9)), QString(QChar(0xD800)),
+            QString::fromUtf8("\xF0\x90\x90\x80"), QString(QChar(0))
+        };
+        QRandomGenerator random(1234);
+        const auto make = [&] {
+            QString s;
+            for (int n = random.bounded(14); n > 0; --n)
+                s += pieces.at(random.bounded(int(pieces.size())));
+            return s;
+        };
+        for (int i = 0; i < 100000; ++i) {
+            const QString a = make(), b = make();
+            const QByteArray context = a.toUtf8().toPercentEncoding() + " | " + b.toUtf8().toPercentEncoding();
+            // Unpaired surrogates are the one intended difference (Qt turns them into U+FFFD or drops
+            // every tag, Rust keeps them): such input only has to get through.
+            if (!a.isValidUtf16() || !b.isValidUtf16()) {
+                Item::normalizedLaunch(a, b);
+                Item::parseTags(a + b);
+                continue;
+            }
+            QVERIFY2(Item::normalizedTarget(a) == oldTarget(a), context.constData());
+            QVERIFY2(Item::normalizedLaunch(a, b) == oldLaunch(a, b), context.constData());
+            QVERIFY2(Item::parseTags(a + b) == oldTags(a + b), context.constData());
+        }
+        const QString big = QStringLiteral("C:/") + QString(5000, QLatin1Char('X')); // past the first buffer
+        QCOMPARE(Item::normalizedTarget(big), oldTarget(big));
+    }
+
     void initTestCase()
     {
         QVERIFY(m_dir.isValid());

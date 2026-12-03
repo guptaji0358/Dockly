@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define DN_ABI_VERSION 2u
+#define DN_ABI_VERSION 3u
 
 #define DN_OK 0
 #define DN_ERR_ARG (-1)   /* null or misaligned pointer, unknown kind or handle */
@@ -113,6 +113,22 @@ typedef struct dn_watch_counts {
 
 /* The ABI version the DLL was built with. Compare with DN_ABI_VERSION before any other call. */
 uint32_t dn_abi_version(void);
+
+/*
+ * Card identity and tags. Unlike the rest of this file, lhcore links against these directly.
+ * Text is UTF-16 with a length and no NUL; an input pointer may be null when its length is 0.
+ * The result follows the dn_device_list convention: *count receives the length in code units,
+ * and out is written only when all of it fits (otherwise DN_ERR_MORE).
+ * A target must already be trimmed, and a file path cleaned with QDir::cleanPath.
+ */
+int32_t dn_item_normalized_target(const uint16_t *target, uint32_t target_len,
+                                  uint16_t *out, uint32_t capacity, uint32_t *count);
+int32_t dn_item_normalized_launch(const uint16_t *target, uint32_t target_len,
+                                  const uint16_t *args, uint32_t args_len,
+                                  uint16_t *out, uint32_t capacity, uint32_t *count);
+/* tags are joined with commas */
+int32_t dn_item_parse_tags(const uint16_t *text, uint32_t text_len,
+                           uint16_t *out, uint32_t capacity, uint32_t *count);
 
 /* Fills *out with a read-only snapshot.
  * out must point to a writable object of at least out->struct_size bytes.

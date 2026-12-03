@@ -1,8 +1,9 @@
 #include "item.h"
 
+#include "dockly_native.h"
+
 #include <QDir>
 #include <QJsonArray>
-#include <QRegularExpression>
 
 QString Item::categoryKey(LH::Category c)
 {
@@ -40,38 +41,59 @@ QString Item::categoryLabel(LH::Category c)
     }
 }
 
-QString Item::normalizedTarget(const QString &target)
+namespace {
+
+const uint16_t *units(const QString &s) { return reinterpret_cast<const uint16_t *>(s.utf16()); }
+
+// Runs one text export of the Rust layer (native/src/item.rs), growing the buffer when asked to.
+template <typename Call>
+QString fromRust(Call call)
+{
+    QString out(260, Qt::Uninitialized);
+    uint32_t count = 0;
+    int32_t status = call(reinterpret_cast<uint16_t *>(out.data()), uint32_t(out.size()), &count);
+    if (status == DN_ERR_MORE) {
+        out.resize(qsizetype(count));
+        status = call(reinterpret_cast<uint16_t *>(out.data()), uint32_t(out.size()), &count);
+    }
+    // only a bug in the library can get here; a wrong key must not reach the database
+    if (status != DN_OK)
+        qFatal("dockly_native text call failed with status %d", int(status));
+    out.resize(qsizetype(count));
+    return out;
+}
+
+// What the Rust key functions expect: trimmed, and a file path (not a link) cleaned by Qt.
+QString prepared(const QString &target)
 {
     const QString t = target.trimmed();
-    const int scheme = t.indexOf(QLatin1String("://"));
-    if (scheme < 0)
-        return QDir::cleanPath(t).toLower(); // Windows paths ignore case
-    // in a link only the scheme and the host do; paths and queries (video ids ...) are case-sensitive
-    int end = scheme + 3;
-    while (end < t.size() && t.at(end) != QLatin1Char('/') && t.at(end) != QLatin1Char('?') && t.at(end) != QLatin1Char('#'))
-        ++end;
-    return t.left(end).toLower() + t.mid(end);
+    return t.contains(QLatin1String("://")) ? t : QDir::cleanPath(t);
+}
+
+}
+
+QString Item::normalizedTarget(const QString &target)
+{
+    const QString t = prepared(target);
+    return fromRust([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+        return dn_item_normalized_target(units(t), uint32_t(t.size()), out, capacity, count);
+    });
 }
 
 QString Item::normalizedLaunch(const QString &target, const QString &args)
 {
-    const QString a = args.simplified();
-    return a.isEmpty() ? normalizedTarget(target) : normalizedTarget(target) + QChar(0x1f) + a.toLower();
+    const QString t = prepared(target);
+    return fromRust([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+        return dn_item_normalized_launch(units(t), uint32_t(t.size()),
+                                         units(args), uint32_t(args.size()), out, capacity, count);
+    });
 }
 
 QStringList Item::parseTags(const QString &text)
 {
-    QStringList out;
-    for (QString t : text.split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts)) {
-        t = t.toLower();
-        while (t.startsWith(QLatin1Char('#')))
-            t.remove(0, 1);
-        t.replace(QLatin1Char('_'), QLatin1Char('-'));
-        if (!t.isEmpty() && t.size() <= 24 && !out.contains(t))
-            out << t;
-    }
-    out.sort();
-    return out.mid(0, 12);
+    return fromRust([&](uint16_t *out, uint32_t capacity, uint32_t *count) {
+        return dn_item_parse_tags(units(text), uint32_t(text.size()), out, capacity, count);
+    }).split(QLatin1Char(','), Qt::SkipEmptyParts);
 }
 
 QJsonObject Item::toJson() const
