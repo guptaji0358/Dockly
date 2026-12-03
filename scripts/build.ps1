@@ -26,7 +26,7 @@ if (Test-Path $cache) {
     $line = Select-String -Path $cache -Pattern '^CMAKE_CACHEFILE_DIR:INTERNAL=(.+)$' | Select-Object -First 1
     $want = (Join-Path (Get-Location).Path 'build').Replace('\', '/')
     # the same goes for a folder configured with a compiler that has since been replaced
-    $oldKit = -not (Select-String -Path $cache -SimpleMatch -Quiet -Pattern $mingw.Replace('\', '/'))
+    $oldKit = -not (Select-String -Path $cache -SimpleMatch -Quiet -Pattern $mingw.FullName.Replace('\', '/'))
     if (($line -and $line.Matches[0].Groups[1].Value -ne $want) -or $oldKit) {
         Write-Host "The build folder belongs to another location or toolkit - recreating it."
         try { Remove-Item build -Recurse -Force -ErrorAction Stop }
