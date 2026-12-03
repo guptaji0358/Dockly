@@ -13,6 +13,8 @@
 #include "port8_reference.h"
 #include "port9_reference.h"
 #include "port10_reference.h"
+#include "port11_reference.h"
+#include "guardstartup.h"
 #include "rusttext.h"
 #include <vector>
 #include "itemmodel.h"
@@ -43,6 +45,107 @@ struct FixedOps : Guard::ProcessOps {
     bool setPriority(quint32, quint64, int, int *, QString *) override { return false; }
     void sleepMs(int) override {}
 };
+
+// A fake OS whose answers come from a seed. Two runs that ask the same things in the same order get
+// the same answers, and the log shows every call.
+struct ScriptOps : Guard::ProcessOps {
+    explicit ScriptOps(quint32 seed) : rng(seed) {}
+    QRandomGenerator rng;
+    QStringList log;
+    std::atomic_bool cancel{false};
+    bool oneIn(int n) { return rng.bounded(n) == 0; }
+    void note(const QString &what) { log << what; if (oneIn(60)) cancel = true; }
+    int someClass() { const int c[] = {0, 0x20, 0x20, 0x40, 0x4000, 0x80}; return c[rng.bounded(6)]; }
+    Guard::LiveIdentity identity(quint32 pid) override
+    {
+        note(QStringLiteral("identity %1").arg(pid));
+        Guard::LiveIdentity id;
+        id.alive = !oneIn(8); id.accessDenied = oneIn(20); id.unreadable = oneIn(20);
+        id.created = oneIn(15) ? 0 : oneIn(15) ? 6 : 5;
+        id.exePath = oneIn(15) ? QString() : oneIn(15) ? QStringLiteral("C:\B.exe") : QStringLiteral("C:\A.exe");
+        return id;
+    }
+    int requestClose(quint32 pid, quint64) override { note(QStringLiteral("close %1").arg(pid)); return rng.bounded(3); }
+    bool forceTerminate(quint32 pid, quint64, QString *err) override
+    {
+        note(QStringLiteral("force %1").arg(pid));
+        if (!oneIn(3)) return true;
+        *err = QStringLiteral("no"); return false;
+    }
+    bool setPriority(quint32 pid, quint64, int cls, int *prior, QString *err) override
+    {
+        note(QStringLiteral("set %1 %2").arg(pid).arg(cls));
+        if (oneIn(5)) { *err = QStringLiteral("no"); return false; }
+        *prior = someClass(); return true;
+    }
+    void sleepMs(int ms) override { note(QStringLiteral("sleep %1").arg(ms)); }
+    int priorityOf(quint32 pid, quint64) override { note(QStringLiteral("priority %1").arg(pid)); return someClass(); }
+};
+
+static QStringList recordLines(const QVector<Guard::ActionRecord> &records)
+{
+    QStringList out;
+    for (const auto &r : records)
+        out << QStringLiteral("%1|%2|%3|%4|%5|%6|%7").arg(r.pid).arg(int(r.outcome)).arg(r.acted).arg(r.priorClass)
+                   .arg(r.stored).arg(r.cardId, r.explanation);
+    return out;
+}
+
+// Startup entries in memory, with failures drawn from a seed.
+struct ScriptBackend : Guard::StartupBackend {
+    QRandomGenerator rng{1};
+    QMap<QString, QString> values; // name -> value
+    QStringList log;
+    bool oneIn(int n) { return rng.bounded(n) == 0; }
+    QVector<Guard::StartupEntry> list() override { return {}; }
+    bool read(Guard::StartupSource s, const QString &n, Guard::StartupEntry *out) override
+    {
+        log << "read " + n;
+        if (oneIn(9)) return false;
+        *out = {};
+        out->source = s; out->name = n; out->location = "loc"; out->present = values.contains(n);
+        out->value = values.value(n); out->meta = "m"; out->exeHint = oneIn(10) ? QString() : "C:\\Apps\\" + n + ".exe";
+        return true;
+    }
+    bool remove(Guard::StartupSource, const QString &n, QString *err) override
+    {
+        log << "remove " + n;
+        if (oneIn(6)) { *err = "denied"; return false; }
+        if (!oneIn(6)) values.remove(n);
+        return true;
+    }
+    bool write(Guard::StartupSource, const QString &n, const QString &v, const QString &meta, QString *err) override
+    {
+        log << "write " + n + " " + v + " " + meta;
+        if (oneIn(6)) { *err = "denied"; return false; }
+        values[n] = oneIn(6) ? v + "x" : v;
+        return true;
+    }
+};
+
+struct PlainProtector : Guard::ValueProtector {
+    bool broken = false;
+    QByteArray protect(const QByteArray &p, bool *ok) override { *ok = !broken; return "P" + p; }
+    QByteArray unprotect(const QByteArray &b, bool *ok) override { *ok = !broken; return b.mid(1); }
+};
+
+static QStringList storeLines(const Guard::GuardStore &store, const QString &db)
+{
+    QStringList out;
+    for (const auto &e : store.entries())
+        out << QStringList{QString::number(e.id), e.cardId, e.name, e.state, e.originalHash}.join('|');
+    {
+        QSqlDatabase conn = QSqlDatabase::addDatabase("QSQLITE", "port11");
+        conn.setDatabaseName(db);
+        conn.open();
+        QSqlQuery q(conn);
+        q.exec("SELECT entry_id, kind, detail FROM recovery_events ORDER BY id");
+        while (q.next())
+            out << QStringList{q.value(0).toString(), q.value(1).toString(), q.value(2).toString()}.join('|');
+    }
+    QSqlDatabase::removeDatabase("port11");
+    return out;
+}
 
 class CoreTest : public QObject
 {
@@ -2447,6 +2550,224 @@ private slots:
                                 ++checked;
                             }
         QCOMPARE(checked, 5 * 4 * 2 * 2 * 3 * 3);
+    }
+
+    // Random and hand-picked requests through the Rust reader and the old C++ parsing.
+    void rustBridgeMatchesQt()
+    {
+        const QByteArray token = "0123456789abcdef0123456789abcdef";
+        const auto rust = [&](const QByteArray &buf) -> QList<QByteArray> {
+            dn_bridge_request r{};
+            r.struct_size = sizeof(r);
+            if (dn_bridge_read(reinterpret_cast<const uint8_t *>(buf.constData()), uint32_t(buf.size()),
+                               reinterpret_cast<const uint8_t *>(token.constData()), uint32_t(token.size()), &r) != DN_OK)
+                return {"error"};
+            static const char *const names[] = {"wait", "large", "length", "host", "preflight", "hello", "nonce",
+                                                "unauthorized", "ping", "match", "site", "add", "notfound"};
+            const QByteArray name = r.action <= DN_BRIDGE_NOT_FOUND ? names[r.action] : "?";
+            if (r.action <= DN_BRIDGE_BAD_HOST)
+                return {name};
+            const QByteArray origin = buf.mid(r.origin_start, r.origin_len);
+            if (r.action == DN_BRIDGE_HELLO)
+                return {name, {}, buf.mid(r.nonce_start, r.nonce_len), origin};
+            const bool routed = r.action >= DN_BRIDGE_PING && r.action <= DN_BRIDGE_ADD;
+            return {name, routed ? buf.mid(r.body_start, r.body_len) : QByteArray(), {}, origin};
+        };
+        QRandomGenerator rng(11);
+        const auto pick = [&](const QList<QByteArray> &from) { return from[rng.bounded(from.size())]; };
+        // one in twelve pieces is damaged, so most requests still reach the access checks
+        const auto damaged = [&](QByteArray s) {
+            static const QByteArray junk("\0\t\n\v\f\r :+-0aZ\x80\xff", 15);
+            if (rng.bounded(12) == 0)
+                s.insert(rng.bounded(s.size() + 1), junk[rng.bounded(junk.size())]);
+            return s;
+        };
+        const QList<QByteArray> methods = {"GET", "POST", "OPTIONS", "get", "PUT", ""};
+        const QList<QByteArray> paths = {"/ping", "/match", "/site", "/add", "/", "/hello?nonce=0011223344556677",
+                                         "/hello?nonce=00112233445566AA", "/hello?nonce=12", "/hello?nonce=", ""};
+        const QList<QByteArray> hosts = {"127.0.0.1", "localhost:47821", "LocalHost", "127.0.0.1:65536", "127.0.0.1:",
+                                         "localhost: 80", "localhost:+80", "localhost:-0", "evil.example", "[::1]:80", ""};
+        const QList<QByteArray> auths = {"Bearer " + token, "Bearer " + token, "bearer " + token, "Bearer  " + token,
+                                         "Bearer x", "Bearer ", ""};
+        const QList<QByteArray> lengths = {"0", "2", "5", "+2", "-1", "-0", "262144", "262145", "2147483648", "0x2", "2 2", ""};
+        const QList<QByteArray> origins = {"chrome-extension://abc", "moz-extension://x", "https://evil.example", ""};
+        QHash<QByteArray, int> seen;
+        int stricter = 0;
+        for (int i = 0; i < 200000; ++i) {
+            QByteArray buf = damaged(pick(methods)) + pick({" ", " ", " ", "  ", "\t"}) + damaged(pick(paths)) + " HTTP/1.1\r\n";
+            const auto header = [&](const QByteArray &name, const QByteArray &value) {
+                if (rng.bounded(8) == 0)
+                    return;
+                buf += damaged(rng.bounded(4) ? name : name.toUpper()) + pick({": ", ": ", ":", " : ", " "})
+                       + damaged(value) + pick({"\r\n", "\r\n", "\r\n", "\n", " \r\n"});
+            };
+            header("Host", pick(hosts));
+            header("Authorization", pick(auths));
+            header("Origin", pick(origins));
+            if (rng.bounded(2))
+                header("Content-Length", pick(lengths));
+            if (rng.bounded(10) == 0)
+                header("Host", pick(hosts)); // repeated: the last one counts
+            buf += pick({"\r\n", "\r\n", "\r\n", "", "\n"}) + pick({"", "{}", "{\"a\":1}", "xx"});
+            if (rng.bounded(20) == 0)
+                buf.truncate(rng.bounded(buf.size() + 1));
+            const auto expected = Port11Reference::readRequest(buf, token);
+            const auto got = rust(buf);
+            // on purpose: Qt accepts a number followed by a NUL byte, the Rust reader refuses it
+            if (got != expected && buf.contains('\0') && (got.value(0) == "length" || got.value(0) == "host")) {
+                ++stricter;
+                continue;
+            }
+            QVERIFY2(got == expected, qPrintable(QString::fromLatin1(buf.toPercentEncoding()) + " rust=" + got.value(0)
+                                                 + " qt=" + expected.value(0)));
+            ++seen[expected.value(0)];
+        }
+        for (const int size : {262143, 262144, 262145})
+            QCOMPARE(rust(QByteArray(size, 'a')), Port11Reference::readRequest(QByteArray(size, 'a'), token));
+        qInfo() << "rustBridgeMatchesQt" << seen << "refused for a NUL byte:" << stricter;
+        QCOMPARE(seen.size(), 12); // every verdict but "large", checked above
+    }
+
+    void rustExecutorMatchesQt()
+    {
+        using namespace Guard;
+        QRandomGenerator rng(12);
+        QHash<int, int> closedSeen, openSeen;
+        for (int run = 0; run < 40000; ++run) {
+            DryRunReport rep;
+            QVector<OpenDecision> plan;
+            QHash<QString, ClosedPolicy> policies;
+            QSet<QString> closed;
+            for (quint32 i = 0; i < 1 + rng.bounded(3u); ++i) {
+                Decision d;
+                d.action = rng.bounded(8) ? Action::WouldStop : Action::Keep;
+                d.verdict.cardId = QStringLiteral("c%1").arg(i);
+                d.verdict.proc.pid = 100 + i;
+                d.verdict.proc.created = rng.bounded(12) ? 5 : 0;
+                d.verdict.proc.exePath = rng.bounded(12) ? QStringLiteral("C:\A.exe") : QString();
+                rep.decisions << d;
+                policies.insert(d.verdict.cardId, {int(rng.bounded(5u)) * 90, bool(rng.bounded(2))});
+                if (rng.bounded(6))
+                    closed.insert(d.verdict.cardId);
+                OpenDecision o;
+                o.verdict = d.verdict;
+                o.role = rng.bounded(8) ? Role::Eligible : Role::Observed;
+                o.control = Control(rng.bounded(3));
+                o.forceAcknowledged = rng.bounded(4);
+                plan << o;
+            }
+            const quint32 seed = rng.generate();
+            const bool withStore = rng.bounded(4);
+            const auto closedRun = [&](bool reference, QStringList *log) {
+                ScriptOps ops(seed);
+                const StillClosed still = [&](const QString &card) { ops.note("still " + card); return !ops.oneIn(8); };
+                const auto out = reference ? Port11Reference::enforceClosed(rep, closed, policies, &ops, still, &ops.cancel)
+                                           : enforceClosed(rep, closed, policies, &ops, still, &ops.cancel);
+                *log = ops.log;
+                for (const auto &r : out) ++closedSeen[int(r.outcome)];
+                return recordLines(out);
+            };
+            const auto openRun = [&](bool reference, QStringList *log) {
+                ScriptOps ops(seed);
+                StoreRestore store;
+                if (withStore)
+                    store = [&](const ActionRecord &r) { ops.note(QStringLiteral("store %1").arg(r.priorClass)); return !ops.oneIn(6); };
+                const auto out = reference ? Port11Reference::applyOpen(plan, &ops, store) : applyOpen(plan, &ops, store);
+                *log = ops.log;
+                for (const auto &r : out) ++openSeen[int(r.outcome)];
+                return recordLines(out);
+            };
+            QStringList a, b;
+            const QStringList was = closedRun(true, &a), now = closedRun(false, &b);
+            QCOMPARE(b, a);
+            QCOMPARE(now, was);
+            const QStringList openWas = openRun(true, &a), openNow = openRun(false, &b);
+            QCOMPARE(b, a);
+            QCOMPARE(openNow, openWas);
+        }
+        qInfo() << "rustExecutorMatchesQt closed" << closedSeen << "open" << openSeen;
+        QCOMPARE(closedSeen.size(), 10); // every outcome the closed-app flow can end with
+        QCOMPARE(openSeen.size(), 8);
+    }
+
+    // Random sequences of disable, restore and recovery, each side with its own store and backend.
+    void rustStartupMatchesQt()
+    {
+        using namespace Guard;
+        for (int source = 0; source < 5; ++source)
+            for (bool present : {false, true}) {
+                StartupEntry e;
+                e.source = StartupSource(source);
+                e.present = present;
+                const StartupPlan was = Port11Reference::planStartup(e), now = planStartup(e);
+                QCOMPARE(now.reason, was.reason);
+                QCOMPARE(now.actionable, was.actionable);
+                QCOMPARE(now.managedByWindows, was.managedByWindows);
+            }
+
+        const auto card = [](const QString &id, const QString &exe, const QString &dir) {
+            ProcInspect::CardRef c;
+            c.id = id; c.name = id.toUpper(); c.exePath = exe; c.installDir = dir;
+            return c;
+        };
+        const QVector<ProcInspect::CardRef> cards = {
+            card("a", "C:\\Apps\\a.exe", ""), card("b", "", "C:\\Apps"), card("c", "C:\\apps\\c.EXE", ""),
+            card("d", "C:\\Other\\d.exe", "C:\\Other")};
+        const QStringList names = {"a", "b", "c", "d", "none"};
+        const auto line = [](const StartupResult &r) {
+            return QStringLiteral("%1|%2|%3|%4").arg(r.ok).arg(r.conflict).arg(int(r.verdict)).arg(r.message);
+        };
+
+        QRandomGenerator rng(13);
+        QSet<QString> messages;
+        for (int run = 0; run < 60; ++run) {
+            QTemporaryDir dir;
+            GuardStore storeA, storeB;
+            PlainProtector protA, protB;
+            QVERIFY(storeA.open(dir.path() + "/a.db", &protA));
+            QVERIFY(storeB.open(dir.path() + "/b.db", &protB));
+            ScriptBackend a, b;
+            const quint32 seed = rng.generate();
+            a.rng.seed(seed);
+            b.rng.seed(seed);
+            Port11Reference::Manager was(&storeA, &a);
+            StartupManager now(&storeB, &b);
+            // fewer cards in some runs, so that one, none and several matches all happen
+            const auto some = cards.mid(rng.bounded(4), 1 + rng.bounded(4));
+            for (int step = 0; step < 40; ++step) {
+                const QString name = names[rng.bounded(names.size())];
+                const auto source = StartupSource(rng.bounded(4) ? 0 : rng.bounded(5));
+                const int what = rng.bounded(10);
+                if (what < 3) {
+                    const QString value = QString::number(rng.bounded(3));
+                    a.values[name] = value;
+                    b.values[name] = value;
+                } else if (what < 6) {
+                    const bool consent = rng.bounded(8);
+                    const QString got = line(now.disable(source, name, some, consent));
+                    QCOMPARE(got, line(was.disable(source, name, some, consent)));
+                    messages.insert(got.section('|', 3).left(16));
+                } else if (what < 9) {
+                    const qint64 id = rng.bounded(8);
+                    protA.broken = protB.broken = rng.bounded(10) == 0;
+                    const QString got = line(now.restore(id));
+                    QCOMPARE(got, line(was.restore(id)));
+                    messages.insert(got.section('|', 3).left(16));
+                    protA.broken = protB.broken = false;
+                } else {
+                    // an interrupted disable: a row left "planned"
+                    LedgerEntry e;
+                    e.cardId = "a"; e.name = name; e.location = "loc"; e.originalValue = "1"; e.originalHash = hashOf("1");
+                    QCOMPARE(storeB.addPlanned(e, "m"), storeA.addPlanned(e, "m"));
+                    QCOMPARE(now.recover(), was.recover());
+                }
+                QCOMPARE(b.log, a.log);
+                QCOMPARE(b.values, a.values);
+            }
+            QCOMPARE(storeLines(storeB, dir.path() + "/b.db"), storeLines(storeA, dir.path() + "/a.db"));
+        }
+        qInfo() << "rustStartupMatchesQt messages seen" << messages.size() << messages.values();
+        QVERIFY(messages.size() >= 14);
     }
 };
 
