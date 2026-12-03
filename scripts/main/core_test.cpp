@@ -11,6 +11,7 @@
 #include "attribute_reference.h"
 #include "guard_reference.h"
 #include "port8_reference.h"
+#include "port9_reference.h"
 #include "rusttext.h"
 #include <vector>
 #include "itemmodel.h"
@@ -270,6 +271,84 @@ private slots:
         }
         qInfo() << "rustNamingMatchesQt compared" << merged << "merges";
         QVERIFY(merged > 1000);
+    }
+
+    // Add-item rules and "#" filters (native/src/add_item.rs, filter.rs) against the old Qt code.
+    void rustAddAndFilterMatchQt()
+    {
+        const QStringList pieces = {
+            "#", "#", " ", " ", " ", "\t", "\n", "a", "B", "we", "web", "work", "s", "www.", "WWW.", "://", "mailto:",
+            "x.io", "/", ".", QString(QChar(0x00A0)), QString(QChar(0x2003)), QString(QChar(0x0130)),
+            QString(QChar(0x03A3)), QString(QChar(0x00C9)), QString::fromUtf8("\xF0\x90\x90\x80")
+        };
+        QRandomGenerator random(91);
+        const auto make = [&](int most) {
+            QString s;
+            for (int n = random.bounded(most); n > 0; --n)
+                s += pieces.at(random.bounded(int(pieces.size())));
+            return s;
+        };
+        const auto u = [](const QString &s) { return Rust::units(s); };
+        const auto n = [](const QString &s) { return Rust::length(s); };
+        const QVector<QPair<QString, QString>> categories = {{"software", "apps"}, {"documents", "docs"},
+            {"entertainment", "media"}, {"web", "links"}, {"collections", "workspaces"}};
+        int chosenCount = 0;
+        for (int i = 0; i < 60000; ++i) {
+            const QString a = make(10), b = make(6);
+            const QByteArray context = (a + '|' + b).toUtf8().toPercentEncoding();
+            const QString url = Rust::text([&](uint16_t *o, uint32_t cap, uint32_t *count) {
+                return dn_url_complete(u(a), n(a), o, cap, count);
+            });
+            QVERIFY2(url == Ref::completeUrl(a), context.constData());
+            const QString name = Rust::text([&](uint16_t *o, uint32_t cap, uint32_t *count) {
+                return dn_web_name(u(a), n(a), u(b), n(b), o, cap, count);
+            });
+            QVERIFY2(name == Ref::webName(a, b), context.constData());
+
+            uint32_t picked = 9, start = 0, length = 0;
+            const QString word = Rust::text([&](uint16_t *o, uint32_t cap, uint32_t *count) {
+                return dn_filter_parse(u(a), n(a), &picked, &start, &length, o, cap, count);
+            });
+            const Ref::Filter old = Ref::parseFilter(a);
+            QVERIFY2(word == old.word, context.constData());
+            QVERIFY2((picked != 0) == old.picked, context.constData());
+            QVERIFY2(a.mid(start, length) == old.needle, context.constData());
+            QVERIFY2((dn_filter_offers(u(a), n(a), u(b), n(b), u(url), n(url)) == 1) == Ref::filterOffers(a, b, url),
+                     context.constData());
+
+            // a short word and few tags, so that exact and abbreviated matches both happen
+            static const QStringList words = {"", "s", "so", "software", "apps", "w", "we", "web", "websites", "wor",
+                                              "work", "workspaces", "d", "docs", "x", "co", "media"};
+            const QString typed = words.at(random.bounded(int(words.size())));
+            QStringList tags;
+            for (int k = random.bounded(4); k > 0; --k)
+                tags << words.at(1 + random.bounded(int(words.size()) - 1));
+            QString joined;
+            std::vector<uint32_t> lengths;
+            for (const auto &c : categories) {
+                joined += c.first + c.second;
+                lengths.push_back(n(c.first));
+                lengths.push_back(n(c.second));
+            }
+            for (const QString &t : tags) {
+                joined += t;
+                lengths.push_back(n(t));
+            }
+            int32_t chosen = -2;
+            QCOMPARE(dn_filter_choose(u(typed), n(typed), uint32_t(categories.size()), uint32_t(tags.size()),
+                                      lengths.data(), u(joined), n(joined), &chosen),
+                     DN_OK);
+            QCOMPARE(chosen, Ref::chooseFilter(typed, categories, tags));
+            chosenCount += chosen >= categories.size();
+        }
+        QVERIFY(chosenCount > 1000); // tags really were picked
+
+        const QStringList extensions = {"", "exe", "lnk", "bat", "cmd", "com", "mp4", "mkv", "avi", "mov", "webm",
+            "mp3", "wav", "flac", "ogg", "m4a", "png", "jpg", "jpeg", "gif", "bmp", "webp", "svg", "EXE", "ex",
+            "exee", "txt", "pdf"};
+        for (const QString &ext : extensions)
+            for (int hint = -1; hint <= LH::Browser + 1; ++hint)
+                QCOMPARE(dn_drop_category(u(ext), n(ext), hint), Ref::dropCategory(ext, hint));
     }
 
     void initTestCase()
