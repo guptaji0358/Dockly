@@ -24,7 +24,7 @@
 extern "C" {
 #endif
 
-#define DN_ABI_VERSION 10u
+#define DN_ABI_VERSION 11u
 
 #define DN_OK 0
 #define DN_ERR_ARG (-1)   /* null or misaligned pointer, unknown kind or handle */
@@ -436,6 +436,34 @@ int32_t dn_filter_offers(const uint16_t *word, uint32_t word_len, const uint16_t
  * has 2 * categories + tags entries. *chosen is a category index, categories + a tag index, or -1. */
 int32_t dn_filter_choose(const uint16_t *word, uint32_t word_len, uint32_t categories, uint32_t tags,
                          const uint32_t *lengths, const uint16_t *units, uint32_t units_len, int32_t *chosen);
+
+/* Browser bridge: what to do with the bytes received so far. Offsets point into data. */
+#define DN_BRIDGE_WAIT 0u
+#define DN_BRIDGE_TOO_LARGE 1u
+#define DN_BRIDGE_BAD_LENGTH 2u
+#define DN_BRIDGE_BAD_HOST 3u
+#define DN_BRIDGE_PREFLIGHT 4u
+#define DN_BRIDGE_HELLO 5u
+#define DN_BRIDGE_BAD_NONCE 6u
+#define DN_BRIDGE_UNAUTHORIZED 7u
+#define DN_BRIDGE_PING 8u
+#define DN_BRIDGE_MATCH 9u
+#define DN_BRIDGE_SITE 10u
+#define DN_BRIDGE_ADD 11u
+#define DN_BRIDGE_NOT_FOUND 12u
+#define DN_BRIDGE_MAX_REQUEST (256u * 1024u)
+typedef struct dn_bridge_request {
+    uint32_t struct_size;
+    uint32_t action; /* DN_BRIDGE_* */
+    uint32_t body_start;
+    uint32_t body_len;
+    uint32_t nonce_start; /* DN_BRIDGE_HELLO only */
+    uint32_t nonce_len;
+    uint32_t origin_start; /* length 0 unless the origin is a browser extension */
+    uint32_t origin_len;
+} dn_bridge_request;
+int32_t dn_bridge_read(const uint8_t *data, uint32_t len, const uint8_t *token, uint32_t token_len,
+                       dn_bridge_request *out);
 
 /* Fills *out with a read-only snapshot.
  * out must point to a writable object of at least out->struct_size bytes.

@@ -3,6 +3,7 @@
 
 mod add_item;
 mod attribute;
+mod bridge;
 mod devices;
 mod dock;
 mod ffi;
@@ -26,7 +27,7 @@ pub use sysinfo::SystemInfo;
 pub use watch::WatchCounts;
 
 /// Must equal `DN_ABI_VERSION` in the header.
-const ABI_VERSION: u32 = 10;
+const ABI_VERSION: u32 = 11;
 
 #[no_mangle]
 pub extern "C" fn dn_abi_version() -> u32 {
