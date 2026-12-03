@@ -1,15 +1,26 @@
 # Remaining C++ that could be refactored or rewritten in Rust
 
-Inventory of 2026-12-03 (after ABI 8; tasks 1 and 2 done in ABI 9, 3 to 5 in ABI 10), from function lists and spot checks, not a line-by-line read.
+Inventory of 2026-12-03 (after ABI 8; tasks 1 and 2 done in ABI 9, 3 to 5 in ABI 10; 7, 15, 16 in ABI 11), from function lists and spot checks, not a line-by-line read.
 Nothing here is scheduled: ask the user before starting one. Method:
 [rust-migration.md](rust-migration.md). Files are in `scripts/src/`.
+
+## Is it worth porting? (assessment 2026-12-03, a judgement, nothing profiled)
+
+Rule (user): port only what Rust handles better (accuracy, improvement, speed).
+
+| Verdict | Tasks | Reason |
+|---|---|---|
+| Done in ABI 11 | 7, 15, 16 | User asked for them |
+| Keep in C++ | 6, 8-14, 17-22 | Small rules, Qt-bound or Windows calls; no expected gain |
+| Keep in Qt | 23-25 | Qt already does SQLite, JSON and HTTP; Rust would add crates |
+
+No task is a known speed hotspot: measure before porting anything for speed.
 
 ## A. Decision logic, portable the same way as before
 
 | # | Task | Where |
 |---|---|---|
 | 6 | Bookmark tree walk and local-URI parsing | `connectors.cpp` |
-| 7 | Bridge request parsing and access checks (security-sensitive) | `connectors.cpp` |
 | 8 | Site suggestion counting and group ordering | `sites.cpp` |
 | 9 | Setting range validation and defaults | `appsettings.cpp` |
 | 10 | Dock idle/peek timing, speed tracking, wall and full-screen decisions | `dockguard.cpp` |
@@ -18,12 +29,10 @@ Nothing here is scheduled: ask the user before starting one. Method:
 | 13 | Running-app window matching | `runningapps.cpp` |
 | 14 | Process path rules: shared location, package family, card reference | `procinspect.cpp`, `procinspect_attr.cpp` |
 
-## B. Left in C++ on purpose earlier; porting reverses that decision
+## B. Left in C++ on purpose earlier
 
 | # | Task | Where |
 |---|---|---|
-| 15 | Guard executor sequence (`enforceClosed`, `applyOpen`, callbacks into `ProcessOps`) | `guardexec.cpp` |
-| 16 | Startup manager, startup attribution, `planStartup`, recovery | `guardstartup.cpp`, `guardledger.cpp` |
 | 17 | `closedCardsOf`, guard sentences, policy building | `guardexec.cpp`, `guardengine.cpp`, `appcore_guard.cpp` |
 
 ## C. Windows adapters (Rust needs hand-written Win32 FFI, as in `devices/os.rs`)
@@ -52,7 +61,7 @@ providers, `theme.cpp`, `tray.cpp`, `iconpack.cpp`, `app_main.cpp`, `launcher_ma
 
 ## Cleanup inside the Rust layer and follow-ups
 
-- Split the exports in `native/src/lib.rs` (about 660 lines) into one FFI file per module.
+- Split the exports in `native/src/lib.rs` (over 600 lines) into one FFI file per module.
 - Silence the `TRI_YES is never used` warning in `guard.rs`.
 - The reference headers in `scripts/main/` (`*_reference.h`) can go once the ports are trusted.
 - Redeploy `dist\`, push `website-dev`, try the dock hover by hand.

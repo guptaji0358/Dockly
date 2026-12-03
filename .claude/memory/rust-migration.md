@@ -1,12 +1,13 @@
 # C++ to Rust migration: progress
 
-Goal (user, 2026-12-03): replace the existing C++ logic with Rust, module by module. The QML UI
+Goal (user, 2026-12-03, revised): not a full rewrite. Use several languages, each where it is
+better; move a part to Rust only when it clearly gains accuracy, improvement or speed. The QML UI
 stays; the app must keep working after each step.
 
 ## Where we are (2026-12-03)
 
-ABI 10, committed on `website-dev` (bc0c08d code and tests), not pushed.
-`dist\` still runs the old code. Tasks 1 to 5 of rust-remaining.md are done.
+ABI 11 in the working tree, not committed (ABI 10 is bc0c08d, not pushed).
+`dist\` still runs the old code. Tasks 1 to 5, 7, 15 and 16 of rust-remaining.md are done.
 
 ## Done
 
@@ -53,12 +54,20 @@ ABI 10, committed on `website-dev` (bc0c08d code and tests), not pushed.
   `scripts/main/port10_reference.h`; `rustScanMatchesQt` matches. `cargo test` 53 and all 5 suites
   pass (`build-port10`, `DOCKLY_NATIVE=ON`). Real-machine scan counts equal to ABI 9 (167 shell
   entries, 178 apps, same rejection counts). App not launched.
+- 2026-12-03, ABI 11: bridge request framing and access checks (`bridge.rs`, `dn_bridge_read`; token
+  compared in constant time), guard executor order (`flow_exec.rs`), startup disable / restore /
+  recover order, `planStartup` and the startup attribution decision (`flow_startup.rs`). Ordered work
+  is a step machine (`flow.rs`, `dn_flow_next`, C++ driver `scripts/include/rustflow.h`): C++ performs
+  each command, Rust never calls into C++. Old code: `scripts/main/port11_reference.h`;
+  `rustBridgeMatchesQt`, `rustExecutorMatchesQt`, `rustStartupMatchesQt` match. One difference on
+  purpose: a number followed by a NUL byte (`Content-Length`, Host port) is now refused. All 5 suites
+  pass (`build-port11`, `DOCKLY_NATIVE=ON`, `core_test` 85). App not launched.
 
 ## Next
 
 - Full task list: [rust-remaining.md](rust-remaining.md). Ask the user which to port.
-- Left in C++ on purpose: executor sequence (`enforceClosed`, `applyOpen`), startup manager,
-  ledger/database, startup attribution, `closedCardsOf`, `planStartup`, Windows adapters; QUrl,
+- Left in C++ on purpose: ledger/database, `closedCardsOf`, `StartupManager::rows` and
+  `checkConsistency`, Windows adapters; QUrl,
   Unicode-class work (`squash`, `prettifyFileName`, name facts incl. two regexes); env lookup;
   dock idle/peek timing.
 - `guard.rs` gives a harmless `TRI_YES is never used` warning outside tests.
