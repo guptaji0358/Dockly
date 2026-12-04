@@ -13,13 +13,28 @@ GridLayout {
     columnSpacing: 16
     rowSpacing: 4
 
-    Text {
-        textFormat: Text.PlainText
-        text: row.label
-        color: core.theme.text
-        wrapMode: Text.Wrap
-        Layout.preferredWidth: 180
-        Layout.maximumWidth: 180
+    property string iconName: ""
+
+    RowLayout {
+        spacing: 10
+        Layout.fillWidth: false
+        Layout.preferredWidth: 204
+        Layout.maximumWidth: 204
+        Icon {
+            visible: row.iconName !== ""
+            name: row.iconName
+            color: core.theme.subtext
+            size: 16
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+        }
+        Text {
+            textFormat: Text.PlainText
+            text: row.label
+            color: core.theme.text
+            wrapMode: Text.Wrap
+            Layout.fillWidth: true
+        }
     }
     Flow {
         id: box
