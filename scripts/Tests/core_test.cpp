@@ -1,4 +1,5 @@
 #include "appcore.h"
+#include "httpfetch.h"
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QMessageAuthenticationCode>
@@ -750,6 +751,40 @@ private slots:
         const int first = lookups;
         QTRY_VERIFY_WITH_TIMEOUT(lookups > first, 25000); // the second try
         core->removeItem(id);
+    }
+
+    // The downloader behind site icons: follows a redirect, reports the status and final address,
+    // and answers status 0 when nothing listens.
+    void httpGetFollowsRedirectsAndReportsFailure()
+    {
+        QTcpServer server;
+        QVERIFY(server.listen(QHostAddress::LocalHost));
+        connect(&server, &QTcpServer::newConnection, &server, [&] {
+            while (QTcpSocket *c = server.nextPendingConnection()) {
+                connect(c, &QTcpSocket::readyRead, c, [c] {
+                    c->write(c->readAll().startsWith("GET /old ")
+                                 ? "HTTP/1.1 302 Found\r\nLocation: /new\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+                                 : "HTTP/1.1 200 OK\r\nContent-Length: 5\r\nConnection: close\r\n\r\nhello");
+                    c->disconnectFromHost();
+                });
+            }
+        });
+        const QString base = QStringLiteral("http://127.0.0.1:%1").arg(server.serverPort());
+        HttpResult got;
+        bool done = false;
+        const auto keep = [&](const HttpResult &r) { got = r; done = true; };
+        httpGet(QUrl(base + "/old"), "test", this, keep);
+        QTRY_VERIFY_WITH_TIMEOUT(done, 20000);
+        QCOMPARE(got.status, 200);
+        QCOMPARE(got.body, QByteArray("hello"));
+        QCOMPARE(got.url.path(), QString("/new"));
+        QVERIFY(!got.truncated);
+
+        server.close();
+        done = false;
+        httpGet(QUrl(base + "/new"), "test", this, keep);
+        QTRY_VERIFY_WITH_TIMEOUT(done, 40000);
+        QCOMPARE(got.status, 0);
     }
 
     void backupRestoreRoundTrip()
