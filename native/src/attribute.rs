@@ -1,5 +1,5 @@
 //! Process attribution: which card owns each process and what role it has (was the decision part of
-//! `ProcInspect::attribute` in scripts/src/procinspect_attr.cpp). Pure logic, no Windows calls and no
+//! `ProcInspect::attribute` in cpp/src/procinspect_attr.cpp). Pure logic, no Windows calls and no
 //! strings: C++ compares paths and names (with Qt) into the flags below and writes the sentences.
 
 use std::collections::HashMap;

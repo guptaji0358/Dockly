@@ -19,5 +19,5 @@ endfunction()
 option(DOCKLY_NATIVE "Add the hardware bridge to the Rust layer (native/ itself is always built; needs cargo)" OFF)
 
 enable_testing()
-add_subdirectory(scripts)
+add_subdirectory(cpp)
 add_subdirectory(qml)

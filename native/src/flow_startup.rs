@@ -1,4 +1,4 @@
-//! Startup management order and decisions (was scripts/src/guardstartup.cpp and `planStartup`):
+//! Startup management order and decisions (was cpp/src/guardstartup.cpp and `planStartup`):
 //! disable, restore, crash recovery, what a source allows and which card an entry belongs to.
 //! C++ owns the registry, the ledger database, path matching and every sentence. Startup values
 //! never cross the boundary.

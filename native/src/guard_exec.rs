@@ -1,4 +1,4 @@
-//! Guard decisions around execution and recovery (were in scripts/src/guardexec.cpp and
+//! Guard decisions around execution and recovery (were in cpp/src/guardexec.cpp and
 //! guardledger.cpp): the open-app plan, the identity check before acting and the restore verdict.
 //! Pure logic. C++ still talks to Windows, drives the executor and writes every sentence.
 

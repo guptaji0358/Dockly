@@ -53,7 +53,7 @@ impl Device {
     }
 }
 
-// the same layout checks exist in scripts/src/nativebridge.cpp
+// the same layout checks exist in cpp/src/nativebridge.cpp
 const _: () = {
     use std::mem::{offset_of, size_of};
     assert!(size_of::<Device>() == 928);

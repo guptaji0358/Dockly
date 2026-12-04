@@ -1,4 +1,4 @@
-//! The browser bridge's request framing and access checks (were in scripts/src/connectors.cpp).
+//! The browser bridge's request framing and access checks (were in cpp/src/connectors.cpp).
 //! Any local program can send these bytes. C++ keeps the socket, the limits on clients and time,
 //! the HMAC proof, the JSON and every answer text. Offsets point into the caller's buffer.
 

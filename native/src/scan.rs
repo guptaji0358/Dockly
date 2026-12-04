@@ -1,5 +1,5 @@
 //! Scanner rules for registry values, packaged targets, folder names and the first grouping pass
-//! (were in scripts/src/softwarescanner.cpp). File access, environment variables, `QDir` and
+//! (were in cpp/src/softwarescanner.cpp). File access, environment variables, `QDir` and
 //! Unicode letter classes stay with Qt.
 
 use std::collections::HashMap;

@@ -1,4 +1,4 @@
-//! Card identity keys and tags (was scripts/src/item.cpp). Works on UTF-16 so that Qt strings,
+//! Card identity keys and tags (was cpp/src/item.cpp). Works on UTF-16 so that Qt strings,
 //! including unpaired surrogates, pass through unchanged. Keys are stored in library.db: a change
 //! in behaviour needs a database migration.
 //!

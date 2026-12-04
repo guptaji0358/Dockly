@@ -1,4 +1,4 @@
-//! Scanner text rules (were regular expressions in scripts/src/softwarescanner.cpp). They keep
+//! Scanner text rules (were regular expressions in cpp/src/softwarescanner.cpp). They keep
 //! the PCRE behaviour Qt had: `\w`, `\d`, `\s` and `\b` are ASCII, caseless letters also fold the
 //! long s and the Kelvin sign, and `$` allows one final line feed.
 

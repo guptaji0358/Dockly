@@ -1,4 +1,4 @@
-//! Pointer-intent decisions of the edge dock (was scripts/src/dockguard.cpp). C++ measures the
+//! Pointer-intent decisions of the edge dock (was cpp/src/dockguard.cpp). C++ measures the
 //! pointer and keeps the timers; these two functions judge what it measured.
 
 pub const IN_EDGE: u32 = 1 << 0;

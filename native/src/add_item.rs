@@ -1,4 +1,4 @@
-//! Add-item rules (were in scripts/src/appcore.cpp). URL parsing and file checks stay with Qt:
+//! Add-item rules (were in cpp/src/appcore.cpp). URL parsing and file checks stay with Qt:
 //! hosts and extensions arrive here already split out.
 
 use crate::item::is_space;

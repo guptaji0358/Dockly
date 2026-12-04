@@ -1,5 +1,5 @@
 //! Background Process Guard: the dry-run gate decision (was `Guard::dryRun` in
-//! scripts/src/guardengine.cpp). Pure logic, no Windows calls and no strings.
+//! cpp/src/guardengine.cpp). Pure logic, no Windows calls and no strings.
 //!
 //! C++ still does the collection, the attribution and every piece of text: it reduces each
 //! verdict to the facts below, and turns the blocker bits back into the same sentences as before.

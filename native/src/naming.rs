@@ -1,6 +1,6 @@
 //! Software scanner decisions: how good a display name is, which candidate wins, which file in an
 //! install folder is the program, and which entries are the same program (was
-//! scripts/src/softwarescanner.cpp). Regular expressions and Unicode letter classes stay in Qt:
+//! cpp/src/softwarescanner.cpp). Regular expressions and Unicode letter classes stay in Qt:
 //! C++ reports what a string looks like, this module judges it.
 
 use crate::item::contains;

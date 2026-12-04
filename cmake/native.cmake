@@ -1,4 +1,4 @@
-# The Rust native layer (native/), included from scripts/CMakeLists.txt.
+# The Rust native layer (native/), included from cpp/CMakeLists.txt.
 # Builds dockly_native.dll with cargo, puts it beside the other binaries and adds its tests.
 # lhcore links against it; DOCKLY_NATIVE only adds the run-time loaded hardware bridge.
 
@@ -38,8 +38,8 @@ endif()
 target_sources(lhcore PRIVATE ${LH_INCLUDE}/nativebridge.h ${LH_SRC}/nativebridge.cpp)
 target_compile_definitions(lhcore PUBLIC DOCKLY_NATIVE)
 
-add_library(dn_badabi MODULE ${LH_MAIN}/native_badabi.c)
-qt_add_executable(native_test ${LH_MAIN}/native_test.cpp)
+add_library(dn_badabi MODULE ${LH_TESTS}/native_badabi.c)
+qt_add_executable(native_test ${LH_TESTS}/native_test.cpp)
 target_link_libraries(native_test PRIVATE lhcore Qt6::Test)
 target_compile_definitions(native_test PRIVATE DN_BADABI_PATH="$<TARGET_FILE:dn_badabi>")
 add_dependencies(native_test dn_badabi)

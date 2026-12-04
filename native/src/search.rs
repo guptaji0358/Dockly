@@ -1,4 +1,4 @@
-//! Quick-search ranking (was a lambda in scripts/src/appcore.cpp). Lower comes first.
+//! Quick-search ranking (was a lambda in cpp/src/appcore.cpp). Lower comes first.
 
 use crate::item::{contains, lower};
 

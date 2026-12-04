@@ -1,5 +1,5 @@
 //! The order of the guard executor for one process (was `enforceClosed` and `applyOpen` in
-//! scripts/src/guardexec.cpp). Only `CMD_REQUEST_CLOSE`, `CMD_SET_LOWER`, `CMD_RESTORE_IDLE` and
+//! cpp/src/guardexec.cpp). Only `CMD_REQUEST_CLOSE`, `CMD_SET_LOWER`, `CMD_RESTORE_IDLE` and
 //! `CMD_FORCE` change anything, and each comes only after its checks have passed.
 
 use crate::flow::{finish, run, State, Step};

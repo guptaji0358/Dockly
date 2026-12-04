@@ -1,9 +1,11 @@
 # Core library, test executable and launcher stub. Layout:
-#   include/  headers          src/  implementation (.cpp)          main/  entry points (one per executable / DLL)
+#   include/  headers          src/  implementation (.cpp)          main/  entry points (app DLL, launcher)
+# Tests are in ../tests.
 
 set(LH_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(LH_SRC     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set(LH_MAIN    ${CMAKE_CURRENT_SOURCE_DIR}/main)
+set(LH_TESTS   ${CMAKE_SOURCE_DIR}/tests)
 set(LH_INCLUDE ${LH_INCLUDE} PARENT_SCOPE)
 set(LH_SRC     ${LH_SRC}     PARENT_SCOPE)
 set(LH_MAIN    ${LH_MAIN}    PARENT_SCOPE)
@@ -44,13 +46,13 @@ target_link_libraries(lhcore PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
 # core_test.exe
 find_package(Qt6 REQUIRED COMPONENTS Test)
 include(${CMAKE_SOURCE_DIR}/cmake/native.cmake)
-qt_add_executable(core_test ${LH_MAIN}/core_test.cpp)
+qt_add_executable(core_test ${LH_TESTS}/core_test.cpp)
 if(WIN32)
     target_link_libraries(lhcore PUBLIC psapi dwmapi pdh version ole32 shell32 uuid gdi32 crypt32)
 endif()
 target_link_libraries(core_test PRIVATE lhcore Qt6::Test)
 add_test(NAME core_test COMMAND core_test)
-qt_add_executable(guard_test ${LH_MAIN}/guard_test.cpp)
+qt_add_executable(guard_test ${LH_TESTS}/guard_test.cpp)
 target_link_libraries(guard_test PRIVATE lhcore Qt6::Test)
 add_test(NAME guard_test COMMAND guard_test)
 
@@ -59,6 +61,6 @@ add_executable(Dockly WIN32 ${LH_MAIN}/launcher_main.c)
 target_link_options(Dockly PRIVATE -static -mwindows)
 lh_add_version_info(Dockly "Dockly")
 
-qt_add_executable(guard3_test ${LH_MAIN}/guard3_test.cpp)
+qt_add_executable(guard3_test ${LH_TESTS}/guard3_test.cpp)
 target_link_libraries(guard3_test PRIVATE lhcore Qt6::Test)
 add_test(NAME guard3_test COMMAND guard3_test)

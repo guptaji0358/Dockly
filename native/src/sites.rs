@@ -1,4 +1,4 @@
-//! Site rule matching (was scripts/src/sites.cpp). URL parsing stays with QUrl: hosts and paths
+//! Site rule matching (was cpp/src/sites.cpp). URL parsing stays with QUrl: hosts and paths
 //! arrive here already split out.
 
 use crate::item::{is_space, lower};
