@@ -19,6 +19,7 @@ add_library(lhcore STATIC
     ${LH_INCLUDE}/theme.h ${LH_SRC}/theme.cpp
     ${LH_INCLUDE}/softwarescanner.h ${LH_SRC}/softwarescanner.cpp
     ${LH_INCLUDE}/appcore.h ${LH_SRC}/appcore.cpp
+    ${LH_INCLUDE}/httpfetch.h ${LH_SRC}/httpfetch.cpp
     ${LH_INCLUDE}/itemmodel.h ${LH_SRC}/itemmodel.cpp
     ${LH_INCLUDE}/tray.h ${LH_SRC}/tray.cpp
     ${LH_INCLUDE}/hotkey.h ${LH_SRC}/hotkey.cpp
@@ -48,7 +49,7 @@ find_package(Qt6 REQUIRED COMPONENTS Test)
 include(${CMAKE_SOURCE_DIR}/scripts/CMake/native.cmake)
 qt_add_executable(core_test ${LH_TESTS}/core_test.cpp)
 if(WIN32)
-    target_link_libraries(lhcore PUBLIC psapi dwmapi pdh version ole32 shell32 uuid gdi32 crypt32)
+    target_link_libraries(lhcore PUBLIC psapi dwmapi pdh version ole32 shell32 uuid gdi32 crypt32 winhttp)
 endif()
 target_link_libraries(core_test PRIVATE lhcore Qt6::Test)
 add_test(NAME core_test COMMAND core_test)
