@@ -1458,8 +1458,11 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
             const QString html = QString::fromUtf8(page.body.left(256 * 1024));
             const QUrl base = page.url.isValid() ? page.url : pageUrl;
             static const QRegularExpression linkTag("<link\\b[^>]*>", QRegularExpression::CaseInsensitiveOption);
-            static const QRegularExpression relAttr("\\brel\\s*=\\s*[\"']([^\"']*)[\"']", QRegularExpression::CaseInsensitiveOption);
-            static const QRegularExpression hrefAttr("\\bhref\\s*=\\s*[\"']([^\"']+)[\"']", QRegularExpression::CaseInsensitiveOption);
+            // attribute values may be quoted either way, or not at all (minified pages)
+            static const QRegularExpression relAttr("\\brel\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))",
+                                                    QRegularExpression::CaseInsensitiveOption);
+            static const QRegularExpression hrefAttr("\\bhref\\s*=\\s*(?:\"([^\"]+)\"|'([^']+)'|([^\\s\"'>]+))",
+                                                     QRegularExpression::CaseInsensitiveOption);
             QList<QUrl> touch, plain;
             auto it = linkTag.globalMatch(html);
             while (it.hasNext()) {
@@ -1468,8 +1471,8 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
                 const auto href = hrefAttr.match(tag);
                 if (!rel.hasMatch() || !href.hasMatch())
                     continue;
-                const QString r = rel.captured(1).toLower();
-                const QUrl u = base.resolved(QUrl(href.captured(1).trimmed()));
+                const QString r = rel.captured(rel.lastCapturedIndex()).toLower();
+                const QUrl u = base.resolved(QUrl(href.captured(href.lastCapturedIndex()).trimmed()));
                 // web addresses only (never less secure than the page): a page must not make Dockly
                 // open local or network files
                 if (!u.isValid() || (u.scheme() != QLatin1String("https") && u.scheme() != base.scheme())
@@ -1477,7 +1480,7 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
                     continue;
                 if (r.contains("apple-touch-icon"))
                     touch << u;
-                else if (r.contains("icon"))
+                else if (r.contains("icon") && !r.contains("mask-icon")) // mask-icon is a one-colour shape
                     plain << u;
             }
             candidates = touch + plain;
