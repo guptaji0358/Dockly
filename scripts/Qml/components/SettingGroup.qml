@@ -5,6 +5,7 @@ import QtQuick.Layouts
 Rectangle {
     id: g
     property string title
+    property string iconName: ""
     default property alias rows: col.data
 
     Layout.fillWidth: true
@@ -22,12 +23,23 @@ Rectangle {
         anchors.margins: 18
         anchors.topMargin: 14
         spacing: 10
-        Text {
-            textFormat: Text.PlainText
-            text: g.title
-            color: core.theme.text
-            font.pixelSize: 16
-            font.weight: Font.DemiBold
+        Row {
+            spacing: 10
+            Icon {
+                visible: g.iconName !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                name: g.iconName
+                color: core.theme.accent
+                size: 20
+            }
+            Text {
+                textFormat: Text.PlainText
+                anchors.verticalCenter: parent.verticalCenter
+                text: g.title
+                color: core.theme.text
+                font.pixelSize: 16
+                font.weight: Font.DemiBold
+            }
         }
     }
 }
