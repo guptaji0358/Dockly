@@ -52,6 +52,7 @@ class AppCore : public QObject
 public:
     static AppCore *instance();
     static QIcon appIcon();
+    static QImage largestImage(QByteArray data); // the biggest picture in an image file (.ico holds several)
 
     // Loads settings, opens the databases (creating them on first run), starts background checks.
     void init();

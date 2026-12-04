@@ -7,6 +7,7 @@
 #include "softwarescanner.h"
 
 #include <QApplication>
+#include <QBuffer>
 #include <QColorDialog>
 #include <QCryptographicHash>
 #include <QDesktopServices>
@@ -1410,6 +1411,27 @@ constexpr int kFaviconTries = 3;
 
 } // namespace
 
+// The largest picture in an icon file: an .ico usually holds several sizes, smallest first.
+QImage AppCore::largestImage(QByteArray data)
+{
+    QBuffer buffer(&data);
+    buffer.open(QIODevice::ReadOnly);
+    QImageReader reader(&buffer);
+    if (reader.format() == "svg") { // drawn at its own tiny size unless asked otherwise
+        const QSize s = reader.size();
+        if (s.isValid())
+            reader.setScaledSize(s.scaled(256, 256, Qt::KeepAspectRatio));
+        return reader.read();
+    }
+    QImage best = reader.read();
+    for (int i = 1; i < reader.imageCount() && reader.jumpToImage(i); ++i) {
+        const QImage img = reader.read();
+        if (img.width() > best.width() || (img.width() == best.width() && img.depth() > best.depth()))
+            best = img;
+    }
+    return best;
+}
+
 // Looks up a site's real icon: the page's own <link rel="icon"> / apple-touch-icon first,
 // then /favicon.ico. The result is cached on disk; until then (or if the site has none) the
 // card shows a coloured letter tile.
@@ -1495,7 +1517,7 @@ void AppCore::tryIcon(const QString &host, const QList<QUrl> &candidates, const 
             [this, host, candidates, best](const HttpResult &r) {
         QImage img;
         if (r.ok() && !r.truncated)
-            img = QImage::fromData(r.body);
+            img = largestImage(r.body);
         if (img.width() >= 64) {
             storeIcon(host, img);
             return;
