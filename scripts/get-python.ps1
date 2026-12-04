@@ -1,12 +1,12 @@
-# Puts Dockly's own Python in .\third_party\python (git-ignored). Nothing is installed on the PC:
+# Puts Dockly's own Python in .\out\third_party\python (git-ignored). Nothing is installed on the PC:
 # no PATH or registry changes. Run once after cloning:  .\scripts\get-python.ps1
-# To update, change $version and $sha256 and delete .\third_party\python.
+# To update, change $version and $sha256 and delete .\out\third_party\python.
 $ErrorActionPreference = 'Stop'
 Set-Location (Split-Path $PSScriptRoot -Parent)
 
 $version = '3.13.15'
 $sha256 = 'D1F04D990AEE1253D8569E8E5104E30FA9F5FA830899F14843448872D936A2CF'
-$target = 'third_party\python'
+$target = 'out\third_party\python'
 
 if (Test-Path "$target\python.exe") { Write-Host "$target is already there."; exit 0 }
 

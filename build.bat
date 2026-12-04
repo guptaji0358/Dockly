@@ -1,8 +1,8 @@
 @echo off
-rem Incremental build of Dockly: only what changed is recompiled, and Qt is deployed into .\dist only once.
+rem Incremental build of Dockly: only what changed is recompiled, and Qt is deployed into .\out\dist only once.
 rem   build.bat                  incremental build + deploy
 rem   build.bat nodeploy         incremental build only
-rem   build.bat clean            wipe .\build and .\dist first (full rebuild); "clean nodeploy" also works
+rem   build.bat clean            wipe .\out\dist (including .\out\dist\build) first (full rebuild); "clean nodeploy" also works
 rem On a successful build, commits everything with .\commit.txt and pushes (if commit.txt exists).
 rem commit.txt is deleted once the commit succeeds, so each message is used only once.
 cd /d "%~dp0"
@@ -15,9 +15,8 @@ for %%A in (%*) do (
 )
 
 if defined CLEAN (
-    if exist build rmdir /s /q build
-    if exist dist rmdir /s /q dist
-    if exist build (
+    if exist out\dist rmdir /s /q out\dist
+    if exist out\dist\build (
         echo Could not delete the build folder - is Dockly.exe still running?
         exit /b 1
     )
@@ -62,11 +61,11 @@ if exist commit.txt (
     echo commit.txt not found - skipping commit and push.
 )
 
-rem Auto-launch: the deployed copy in .\dist, or the raw build output with "nodeploy".
+rem Auto-launch: the deployed copy in .\out\dist, or the raw output in .\out\dist\build with "nodeploy".
 if defined NODEPLOY (
-    set "DOCKLY_EXE=build\Dockly.exe"
+    set "DOCKLY_EXE=out\dist\build\Dockly.exe"
 ) else (
-    set "DOCKLY_EXE=dist\Dockly.exe"
+    set "DOCKLY_EXE=out\dist\Dockly.exe"
 )
 if exist "%DOCKLY_EXE%" (
     echo Launching %DOCKLY_EXE%
