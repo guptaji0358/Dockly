@@ -32,6 +32,9 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
   in a `SettingRow`, and use `AppButton` for actions.
 - `SettingGroup`'s default content slot is the alias `rows`: a card must not declare its own `rows`
   property, or all its children vanish (this blanked Startup management until 2026-12-04).
+- Settings icons: `SettingGroup`/`SettingRow`/`SettingCheck`/`SettingHint` take `iconName`, combo
+  options an optional `icon`, `host.ask` a 6th `icons` array; glyphs live in `iconpack.cpp`.
+- `Icon` inside a Qt `*Layout` needs `Layout.preferredWidth/Height`, or it draws at twice `size`.
 - `SettingsPage` sizes its `StackLayout` to the current section only and caps card width at 820.
 - Button and field tints derive from `th.text` (white alpha was invisible on light themes).
 - `--uiscript` click coordinates are screenshot pixels (logical x display scale), and a real mouse
