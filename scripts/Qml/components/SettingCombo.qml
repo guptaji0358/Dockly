@@ -1,7 +1,7 @@
 import QtQuick
 import QtQuick.Controls
 
-// "Label    [ combo ]" row bound to a setting key. options: [{text, value}, ...]
+// "Label    [ combo ]" row bound to a setting key. options: [{text, value, icon?}, ...]
 SettingRow {
     id: row
     property string key
@@ -73,13 +73,23 @@ SettingRow {
         }
 
         contentItem: Text {
+            id: shown
+            readonly property string iconName: row.options[combo.currentIndex]?.icon ?? ""
             textFormat: Text.PlainText
             text: combo.displayText
             color: row.th.text
             verticalAlignment: Text.AlignVCenter
-            leftPadding: 12
+            leftPadding: iconName !== "" ? 36 : 12
             rightPadding: 28
             elide: Text.ElideRight
+            Icon {
+                visible: shown.iconName !== ""
+                x: 12
+                anchors.verticalCenter: parent.verticalCenter
+                name: shown.iconName
+                color: row.th.text
+                size: 16
+            }
         }
         background: Rectangle {
             radius: 8
@@ -99,10 +109,21 @@ SettingRow {
             required property var modelData
             width: combo.width
             contentItem: Text {
+                id: optText
+                readonly property string iconName: opt.modelData.icon ?? ""
                 textFormat: Text.PlainText
                 text: opt.modelData.text
                 color: opt.highlighted ? "white" : row.th.text
                 verticalAlignment: Text.AlignVCenter
+                leftPadding: iconName !== "" ? 26 : 0
+                elide: Text.ElideRight
+                Icon {
+                    visible: optText.iconName !== ""
+                    anchors.verticalCenter: parent.verticalCenter
+                    name: optText.iconName
+                    color: optText.color
+                    size: 16
+                }
             }
             background: Rectangle { color: opt.highlighted ? row.th.accent : row.th.surface }
             highlighted: combo.highlightedIndex === index
