@@ -18,7 +18,7 @@ TextField {
             anchors.right: parent.right
             anchors.bottom: parent.bottom
             height: 1
-            color: Qt.rgba(1, 1, 1, 0.18)
+            color: Qt.rgba(f.th.text.r, f.th.text.g, f.th.text.b, 0.18)
         }
         Rectangle {   // accent underline grows from the left on focus
             anchors.left: parent.left
