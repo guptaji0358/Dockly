@@ -1,10 +1,11 @@
 build/
+out/
 dist/
 *.user
 build-*/
-native/target/
+scripts/Rust/target/
 
-# Dockly's own Python, fetched by scripts/get-python.ps1
+# Dockly's own Python, fetched by scripts/PowerShell/get-python.ps1
 third_party/python/
 
 # Commit message for build.bat

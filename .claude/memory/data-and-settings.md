@@ -21,7 +21,7 @@ Rendered-icon disk cache is separate, under Qt `CacheLocation\pix`, cleared at s
 
 Evidence: `database.cpp` lines ~44-80, `appcore.cpp::init`, `app_main.cpp`.
 
-## Settings keys (defaults in `scripts/src/appsettings.cpp::defaults()`)
+## Settings keys (defaults in `scripts/Cpp/src/appsettings.cpp::defaults()`)
 
 Only keys present in `defaults()` can be set; a new setting needs an entry there first.
 

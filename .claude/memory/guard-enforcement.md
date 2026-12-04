@@ -1,11 +1,11 @@
 # Background Process Guard Stages 3.2-3.4 / 3.6 (user-triggered enforcement)
 
-Files (scripts/): `guardexec.h/.cpp/_win.cpp` (ProcessOps adapter, enforceClosed, planOpen, applyOpen),
+Files (scripts/Cpp/): `guardexec.h/.cpp/_win.cpp` (ProcessOps adapter, enforceClosed, planOpen, applyOpen),
 `guardstore.h/.cpp` (SQLite guard.db: DPAPI-protected originals, action log, per-card policy, soft-control
 records, revertPendingSoft), `guardstartup.h/.cpp/_win.cpp` (StartupBackend, StartupManager), `appcore_guard.cpp`
-(AppCore glue). Tests: `guard3_test.cpp` -> `build\guard3_test.exe` (19 cases, fake adapters + isolated registry key).
+(AppCore glue). Tests: `guard3_test.cpp` -> `out\dist\build\guard3_test.exe` (19 cases, fake adapters + isolated registry key).
 
-The `planOpen` and identity-check decisions run in `native/src/guard_exec.rs`; the executor order in
+The `planOpen` and identity-check decisions run in `scripts/Rust/src/guard_exec.rs`; the executor order in
 `flow_exec.rs` and the startup disable / restore / recover order in `flow_startup.rs`, as step machines
 driven from C++ ([rust-migration.md](rust-migration.md)). Change the order there, not in the `.cpp`.
 

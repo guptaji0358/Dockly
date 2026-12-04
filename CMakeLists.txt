@@ -12,12 +12,12 @@ qt_standard_project_setup()
 function(lh_add_version_info target description)
     set(RC_NAME ${target})
     set(RC_DESCRIPTION ${description})
-    configure_file(${CMAKE_SOURCE_DIR}/cmake/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc @ONLY)
+    configure_file(${CMAKE_SOURCE_DIR}/scripts/CMake/version.rc.in ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc @ONLY)
     target_sources(${target} PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/${target}.rc)
 endfunction()
 
-option(DOCKLY_NATIVE "Add the hardware bridge to the Rust layer (native/ itself is always built; needs cargo)" OFF)
+option(DOCKLY_NATIVE "Add the hardware bridge to the Rust layer (scripts/Rust itself is always built; needs cargo)" OFF)
 
 enable_testing()
-add_subdirectory(scripts)
-add_subdirectory(qml)
+add_subdirectory(scripts/Cpp cpp)   # second argument: keep the build tree layout
+add_subdirectory(scripts/Qml qml)

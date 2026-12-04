@@ -9,7 +9,7 @@ Add **one small Rust DLL with a C ABI**, and grow it only when a feature or a me
 
 - Do not rewrite or move existing C++ code. Nothing measured so far justifies it.
 - Do not add new C code yet. There is no vendor SDK, driver interface or C library to wrap.
-  `scripts/main/launcher_main.c` stays as it is.
+  `scripts/Cpp/main/launcher_main.c` stays as it is.
 - Do not build a custom allocator or memory engine. No allocation bottleneck has been shown.
 - Expect **new capability** (hardware detection) from this work, not a faster launcher.
 
@@ -93,14 +93,14 @@ The crash was not root-caused. A msvcrt/UCRT toolchain mismatch is the suspected
 Seven separate modules would be mostly empty, so start with one crate and split by file.
 
 ```
-native/
+scripts/Rust/
   Cargo.toml  Cargo.lock
   include/dockly_native.h     the whole contract, hand-written
   src/lib.rs                  exports only
   src/ffi.rs                  pointer and length checks; all boundary unsafe code
   src/sysinfo.rs              first module
-scripts/include/nativebridge.h, scripts/src/nativebridge.cpp   Qt wrapper, the only C++ caller
-scripts/main/native_test.cpp  boundary tests from C++
+scripts/Cpp/include/nativebridge.h, scripts/Cpp/src/nativebridge.cpp   Qt wrapper, the only C++ caller
+scripts/Tests/native_test.cpp  boundary tests from C++
 ```
 
 Later modules (`devices.rs`, `events.rs`) are added when a feature needs them.
@@ -128,13 +128,13 @@ Later modules (`devices.rs`, `events.rs`) are added when a feature needs them.
 
 - CMake option `DOCKLY_NATIVE`, default OFF until stable; `build.ps1 -Native` turns it on.
   OFF builds the application without any native code.
-- `cmake/native.cmake` runs `cargo build --release --locked` and copies the DLL into `build\`.
+- `scripts/CMake/native.cmake` runs `cargo build --release --locked` and copies the DLL into `out\dist\build\`.
 - The DLL is **loaded at run time** by full path (no import library), so a missing or mismatched
   file disables native features instead of stopping Dockly.
-- `build.ps1 -Native -Deploy` copies `dockly_native.dll` into `dist\resources\DLLs`.
+- `build.ps1 -Native -Deploy` copies `dockly_native.dll` into `out\dist\resources\DLLs`.
 - Prefer no third-party crates at first (hand-declared Win32 functions). `windows-sys` is the
   likely later choice; it needs one download and should then be vendored or locked.
-- `native/target/` goes into `.gitignore`. This matters because `build.bat` runs `git add -A`.
+- `scripts/Rust/target/` goes into `.gitignore`. This matters because `build.bat` runs `git add -A`.
 
 ## 9. Hardware support
 
@@ -189,8 +189,8 @@ device tiles, a serial or BLE device)? Phase 3 does not depend on the answer; Ph
 
 ## 14. Phase 3 result (2026-11-27)
 
-Added: `native/` (crate and header), `nativebridge.h/.cpp`, `native_test.cpp`,
-`native_badabi.c` (test fixture), `cmake/native.cmake`, the CMake option, `build.ps1 -Native`, and
+Added: `scripts/Rust/` (crate and header), `nativebridge.h/.cpp`, `native_test.cpp`,
+`native_badabi.c` (test fixture), `scripts/CMake/native.cmake`, the CMake option, `build.ps1 -Native`, and
 one startup log line in `app_main.cpp`. The interface is `dn_abi_version` and
 `dn_system_info_read` (processors, memory, Windows version). No UI change.
 
@@ -212,7 +212,7 @@ without MSYS2 or with more than 64 logical processors, a `rustup` toolchain, Mir
 
 ## 15. Phases 4 to 6 result (2026-11-28)
 
-Interface (ABI 2, `native/include/dockly_native.h` is the contract):
+Interface (ABI 2, `scripts/Rust/include/dockly_native.h` is the contract):
 
 | Export | Purpose |
 |---|---|

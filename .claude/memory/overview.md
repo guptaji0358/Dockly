@@ -2,18 +2,18 @@
 
 Dockly is a Windows launcher / hub / shortcut plate written in C++17 with Qt 6 (Qt Quick, GPU
 rendered). Version 1.0.0 (`CMakeLists.txt`). Author/org string: "Robin Gupta Studios". Windows only
-in practice (Win32 APIs, MinGW kit). Evidence: `README.md`, `CMakeLists.txt`, `scripts/main/app_main.cpp`.
+in practice (Win32 APIs, MinGW kit). Evidence: `README.md`, `CMakeLists.txt`, `scripts/Cpp/main/app_main.cpp`.
 
 ## Item model
 
-An **Item** (`scripts/include/item.h`) is one card: id, category, name, target (file path or URL),
+An **Item** (`scripts/Cpp/include/item.h`) is one card: id, category, name, target (file path or URL),
 args (shortcut arguments, programs only), custom icon, favorite, tags, status, lastOpened.
 
 Categories (`lhtypes.h`): Software, Document, Entertainment, Web, Collection. `SiteViewBase = 100`
 marks pseudo-categories for per-site views. Status: Normal / Warning / Missing (validated on startup
 and every 5 minutes on a worker thread when not in Lite mode).
 
-## Main window tabs (`qml/Main.qml`)
+## Main window tabs (`scripts/Qml/Main.qml`)
 
 Home, Software, Documents, Entertainment, Web, Collections, Sites, Connectors, Settings
 (`Ctrl+1..` jumps). Pages are lazily loaded (`win.keep(i)`) and unloaded on memory trim.

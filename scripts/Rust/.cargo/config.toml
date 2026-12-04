@@ -1,0 +1,4 @@
+# Cargo run by hand puts its output in out\ too, not in native\target.
+# The CMake build passes --target-dir itself, which takes precedence.
+[build]
+target-dir = "../../out/cargo"

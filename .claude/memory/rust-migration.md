@@ -15,11 +15,11 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
 ## Done
 
 - 2026-12-03, ABI 3: card keys and tags (`Item::normalizedTarget`, `normalizedLaunch`,
-  `parseTags`) run in `native/src/item.rs`. All suites passed (4 default, 5 with
+  `parseTags`) run in `scripts/Rust/src/item.rs`. All suites passed (4 default, 5 with
   `DOCKLY_NATIVE=ON`); a scratch deploy started and exited cleanly.
 
-- 2026-12-03, ABI 4: the guard dry-run gate decision (`dn_guard_decide`, `native/src/guard.rs`).
-  C++ (`scripts/src/guardengine.cpp` `dryRun`) still attributes, collects facts and writes every
+- 2026-12-03, ABI 4: the guard dry-run gate decision (`dn_guard_decide`, `scripts/Rust/src/guard.rs`).
+  C++ (`scripts/Cpp/src/guardengine.cpp` `dryRun`) still attributes, collects facts and writes every
   sentence; Rust decides Keep / Observe / WouldStop and returns a bitmask of failed gates. Passed:
   `cargo test` (27), `guard_test`, `guard3_test`, `core_test` (built in `build-guard4`, exit 0).
   Differential test `core_test` `rustGuardMatchesQt` (old C++ `dryRun` kept as reference): 50,107
@@ -28,40 +28,40 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
   `Guard::diffSnapshots`. C++ sorts the records by flag. Rust tests 29 pass; `guard_test` covers the
   diff cases (no separate differential test for it). Guard engine now fully ported except the
   Windows collectors and `normPath` (kept in Qt on purpose, see Decisions).
-- 2026-12-03, ABI 6: process attribution decisions (`dn_attribute`, `native/src/attribute.rs`).
+- 2026-12-03, ABI 6: process attribution decisions (`dn_attribute`, `scripts/Rust/src/attribute.rs`).
   `procinspect_attr.cpp` compares paths and names into signal bits and writes every sentence; Rust
   picks parent, owner, class and reason. Old code is the reference in
-  `scripts/main/attribute_reference.h`; `rustAttributeMatchesQt` compared 159,947 verdicts, all equal.
+  `scripts/Cpp/main/attribute_reference.h`; `rustAttributeMatchesQt` compared 159,947 verdicts, all equal.
 - Same day: `rustPollDiffMatchesQt` added for `diffSnapshots`; fixed the `rustItemTextMatchesQt`
   alphabet, which had lost its backslash. All 5 suites pass with `DOCKLY_NATIVE=ON`, `native_test`
   included. A scratch deploy ran the process inspector (362 processes, 27 ms).
 - 2026-12-03, ABI 7: open-app plan, pre-action identity check and restore verdict
-  (`dn_guard_open`, `dn_guard_identity`, `dn_guard_restore`, `native/src/guard_exec.rs`). Old code is
-  the reference in `scripts/main/guard_reference.h`; `rustOpenPlanMatchesQt` (all 14 answers),
+  (`dn_guard_open`, `dn_guard_identity`, `dn_guard_restore`, `scripts/Rust/src/guard_exec.rs`). Old code is
+  the reference in `scripts/Cpp/main/guard_reference.h`; `rustOpenPlanMatchesQt` (all 14 answers),
   `rustIdentityMatchesQt` and `rustRestoreMatchesQt` (both exhaustive) match. All 5 suites pass with
   `DOCKLY_NATIVE=ON`. App not launched after this step.
 
 - 2026-12-03, ABI 8: quick-search rank (`search.rs`), site host/group/label rules (`sites.rs`), dock
   open and leave decisions (`dock.rs`), name quality, name choice, install-folder score and the final
-  merge (`naming.rs`). Old code: `scripts/main/port8_reference.h`; `rustSearchAndSitesMatchQt`,
+  merge (`naming.rs`). Old code: `scripts/Cpp/main/port8_reference.h`; `rustSearchAndSitesMatchQt`,
   `rustDockMatchesCpp`, `rustNamingMatchesQt` match. All 5 suites pass (`build-port8`,
   `DOCKLY_NATIVE=ON`); a scratch deploy started and logged ABI 8. Dock hover not tried by hand.
 - 2026-12-03, ABI 9: add-item rules (`add_item.rs`: link completion, web name, dropped-file
-  category) and quick-search `#` filters (`filter.rs`). Old code: `scripts/main/port9_reference.h`;
+  category) and quick-search `#` filters (`filter.rs`). Old code: `scripts/Cpp/main/port9_reference.h`;
   `rustAddAndFilterMatchQt` matches. `cargo test` 47 and all 5 suites pass (`build-port9`,
   `DOCKLY_NATIVE=ON`). App not launched after this step.
 
 - 2026-12-03, ABI 10: scanner text rules (`scan_text.rs`, hand-written, no regex crate), registry
   command, env-reference spans, packaged/AUMID checks, product-folder rule, source priority, first
   grouping pass and browser engines (`scan.rs`); exports in `scan_ffi.rs`. Old code:
-  `scripts/main/port10_reference.h`; `rustScanMatchesQt` matches. `cargo test` 53 and all 5 suites
+  `scripts/Cpp/main/port10_reference.h`; `rustScanMatchesQt` matches. `cargo test` 53 and all 5 suites
   pass (`build-port10`, `DOCKLY_NATIVE=ON`). Real-machine scan counts equal to ABI 9 (167 shell
   entries, 178 apps, same rejection counts). App not launched.
 - 2026-12-03, ABI 11: bridge request framing and access checks (`bridge.rs`, `dn_bridge_read`; token
   compared in constant time), guard executor order (`flow_exec.rs`), startup disable / restore /
   recover order, `planStartup` and the startup attribution decision (`flow_startup.rs`). Ordered work
-  is a step machine (`flow.rs`, `dn_flow_next`, C++ driver `scripts/include/rustflow.h`): C++ performs
-  each command, Rust never calls into C++. Old code: `scripts/main/port11_reference.h`;
+  is a step machine (`flow.rs`, `dn_flow_next`, C++ driver `scripts/Cpp/include/rustflow.h`): C++ performs
+  each command, Rust never calls into C++. Old code: `scripts/Cpp/main/port11_reference.h`;
   `rustBridgeMatchesQt`, `rustExecutorMatchesQt`, `rustStartupMatchesQt` match. One difference on
   purpose: a number followed by a NUL byte (`Content-Length`, Host port) is now refused. All 5 suites
   pass (`build-port11`, `DOCKLY_NATIVE=ON`, `core_test` 85). App not launched.
@@ -71,7 +71,7 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
   (`build-port11`). `cargo fmt` is deliberately not applied: it differs from the hand-wrapped style.
   Committed as a681231.
 
-- 2026-12-04: removed the six `scripts/main/*_reference.h` files and their 12 comparison tests from
+- 2026-12-04: removed the six `scripts/Cpp/main/*_reference.h` files and their 12 comparison tests from
   `core_test` (user's choice). Mentions of them above are history. `rustItemTextMatchesQt`,
   `rustGuardMatchesQt` and `rustPollDiffMatchesQt` stay (old code inline). All 5 suites passed with
   `DOCKLY_NATIVE=ON`.
@@ -88,7 +88,7 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
 ## Decisions
 
 - `lhcore` links `dockly_native.dll` at build time, so cargo is required for every build.
-- `scripts/include/rusttext.h` holds the QString helpers for text exports.
+- `scripts/Cpp/include/rusttext.h` holds the QString helpers for text exports.
 - `QDir::cleanPath` stays in Qt: a Rust rewrite differed on paths like `//` and `..//`, and the
   keys are stored in `library.db`.
 - Unpaired UTF-16 surrogates: Rust keeps them and still reads tags (the old Qt code did not).

@@ -11,7 +11,7 @@ Last full pass: 2026-11-19 (initial analysis; not every `.qml` file was read lin
 |---|---|
 | [overview.md](overview.md) | What Dockly is, its hubs, features, and user-visible behaviour |
 | [architecture.md](architecture.md) | CMake targets, DLL/launcher packaging, startup sequence, windows, memory model |
-| [core-modules.md](core-modules.md) | Responsibility of each C++ class in `scripts/` (AppCore, Database, DockGuard...) |
+| [core-modules.md](core-modules.md) | Responsibility of each C++ class in `scripts/Cpp/` (AppCore, Database, DockGuard...) |
 | [data-and-settings.md](data-and-settings.md) | Data folder, SQLite files, settings keys, env vars, CLI flags |
 | [qml-frontend.md](qml-frontend.md) | The QML app: main window, dock window, quick launcher, pages, effects |
 | [connectors-and-sites.md](connectors-and-sites.md) | Browser extension bridge, importers, Sites rules |

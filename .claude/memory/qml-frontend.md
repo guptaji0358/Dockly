@@ -1,7 +1,7 @@
-# QML frontend (`qml/`)
+# QML frontend (`scripts/Qml/`)
 
 One QML module `DocklyUI` (version 1.0, `NO_PLUGIN`) inside `DocklyApp.dll`; every file must be
-listed in `qml/CMakeLists.txt` `QML_FILES` or it will not be compiled in. `components/Fx.qml` is a
+listed in `scripts/Qml/CMakeLists.txt` `QML_FILES` or it will not be compiled in. `components/Fx.qml` is a
 singleton (`QT_QML_SINGLETON_TYPE`). QML imports `LH` for enums and `ItemModel`.
 
 ## Root windows (loaded in this order by `app_main.cpp`)
@@ -14,12 +14,12 @@ singleton (`QT_QML_SINGLETON_TYPE`). QML imports `LH` for enums and `ItemModel`.
 
 If fewer than three root objects load, startup fails with a message pointing to `dockly.log`.
 
-## Pages (`qml/pages/`)
+## Pages (`scripts/Qml/pages/`)
 
 `HomePage` (favorites, recents, global search), `CategoryPage` (Software/Documents/Entertainment/
 Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage`, `SettingsPage`.
 
-## Components (`qml/components/`)
+## Components (`scripts/Qml/components/`)
 
 - Cards/layout: `Card`, `Tile` (floating glass hexagon, tilts toward pointer), `ItemGrid`,
   `ItemSpace` (honeycomb/orbit pan-zoom map), `DetailPanel`, `ViewToolbar`.
@@ -27,9 +27,20 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
   `Glass`, `HudField`, `AppButton`, `Icon`, `SiteIcon`.
 - Background/effects: `Nebula` (gradient / aurora shader / star field by GPU level),
   `Fx` (singleton deciding which effects run), `shaders/aurora.frag` (compiled to `.qsb`).
-- Settings widgets: `SettingGroup`, `SettingCheck`, `SettingCombo`.
+- Settings widgets: `SettingGroup`, `SettingCheck`, `SettingCombo`, `SettingRow` (label column +
+  wrapping controls; stacks below 440 px), `SettingSpin`, `SettingHint`. Put any new labelled control
+  in a `SettingRow`, and use `AppButton` for actions.
+- `SettingGroup`'s default content slot is the alias `rows`: a card must not declare its own `rows`
+  property, or all its children vanish (this blanked Startup management until 2026-12-04).
+- Settings icons: `SettingGroup`/`SettingRow`/`SettingCheck`/`SettingHint` take `iconName`, combo
+  options an optional `icon`, `host.ask` a 6th `icons` array; glyphs live in `iconpack.cpp`.
+- `Icon` inside a Qt `*Layout` needs `Layout.preferredWidth/Height`, or it draws at twice `size`.
+- `SettingsPage` sizes its `StackLayout` to the current section only and caps card width at 820.
+- Button and field tints derive from `th.text` (white alpha was invisible on light themes).
+- `--uiscript` click coordinates are screenshot pixels (logical x display scale), and a real mouse
+  over the test window can disturb a run.
 
-## Dialogs (`qml/dialogs/`)
+## Dialogs (`scripts/Qml/dialogs/`)
 
 `ItemDialog`, `AppDialog`, `PickDialog`, `PickSoftwareDialog` (searchable catalog picker),
 `ChoiceDialog`, `ArgsDialog` (run with arguments), `SiteDialog`, `SiteIconPromptDialog`,

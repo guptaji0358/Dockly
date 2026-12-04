@@ -1,4 +1,4 @@
-# Core C++ modules (`scripts/include/*.h`, `scripts/src/*.cpp`)
+# Core C++ modules (`scripts/Cpp/include/*.h`, `scripts/Cpp/src/*.cpp`)
 
 All in static lib `lhcore` except the three image providers (in `DocklyApp`). Line counts are
 approximate sizes at time of analysis.

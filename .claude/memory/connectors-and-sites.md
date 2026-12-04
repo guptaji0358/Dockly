@@ -1,7 +1,7 @@
 # Connectors and Sites
 
-Sources: `scripts/include/connectors.h`, `sites.h`, `scripts/src/connectors.cpp`,
-`connectors/browser/*`, `README.md`.
+Sources: `scripts/Cpp/include/connectors.h`, `sites.h`, `scripts/Cpp/src/connectors.cpp`,
+`scripts/Connectors/browser/*`, `README.md`.
 
 ## Browser bridge (`Connectors`)
 
@@ -13,7 +13,7 @@ Sources: `scripts/include/connectors.h`, `sites.h`, `scripts/src/connectors.cpp`
 - Every request needs header `Authorization: Bearer <token>`. CORS answers are only for browser
   extension origins; only `http(s)` links are accepted (README claim, covered by test
   `bridgeOnlyAcceptsPairedHttpLinks`).
-- Request framing and the Host, nonce, token and route checks run in `native/src/bridge.rs`
+- Request framing and the Host, nonce, token and route checks run in `scripts/Rust/src/bridge.rs`
   (`dn_bridge_read`); `connectors.cpp` keeps the socket limits, the HMAC proof and the JSON.
 - Endpoints (`connectors.cpp::handle`): `GET /ping`, `POST /match` (is a URL saved, which site
   would take it), `POST /site` (create a site from a host), `POST /add` (items with url, title,
@@ -33,25 +33,25 @@ Sources: `scripts/include/connectors.h`, `sites.h`, `scripts/src/connectors.cpp`
 - Firefox bookmarks: `firefoxInstalled()`, `fetchFirefox()` async -> `firefoxReady(entries, error)`,
   `firefoxBusy`. Only `%APPDATA%\Mozilla\Firefox` is read (not the Microsoft Store Firefox);
   all profiles.
-- `PyHelper` (`pyhelper.h/.cpp`) runs `connectors/python/dockly_import.py` (stdlib only) with
+- `PyHelper` (`pyhelper.h/.cpp`) runs `scripts/Connectors/python/dockly_import.py` (stdlib only) with
   `-I -B`: JSON `{v, source}` in, `{v, ok, entries|error}` out, 30 s and 16 MB limits.
   `PyHelper::parse` keeps only http(s), unique, length-limited entries.
 - Interpreter order: `DOCKLY_PYTHON`, `resources\python` or `python` beside the app,
-  `third_party\python` above it. Installed Python (`PATH`) is deliberately not used.
-- Runtime: embeddable 3.13.15 amd64 in `third_party\python` (git-ignored, 20 MB), fetched and
-  hash-checked by `scripts\get-python.ps1`; `build.ps1 -Deploy` copies it to `dist\resources\python`.
+  `out\third_party\python` above it. Installed Python (`PATH`) is deliberately not used.
+- Runtime: embeddable 3.13.15 amd64 in `out\third_party\python` (git-ignored, 20 MB), fetched and
+  hash-checked by `scripts\PowerShell\get-python.ps1`; `build.ps1 -Deploy` copies it to `out\dist\resources\python`.
 - New source: add a function to `SOURCES` in the script, plus a call and a button.
-- The script is copied to `build\connectors` only when `DocklyApp` relinks (as the extension is).
+- The script is copied to `out\dist\build\connectors` only when `DocklyApp` relinks (as the extension is).
 - Tests: `helperRepliesAreValidated`, `firefoxBookmarksComeThroughThePythonHelper` (synthetic
   profile; skips without Python).
 
-## Browser extension (`connectors/browser`, MV3, v1.2.0)
+## Browser extension (`scripts/Connectors/browser`, MV3, v1.2.0)
 
 Files: `manifest.json`, `background.js` (69 lines), `dockly.js` (API client: `ping`, `match`,
 `addSite`, `add`), `popup.html/.css/.js` (258 lines). Permissions: activeTab, contextMenus, storage,
 tabs; host permission `http://127.0.0.1/*`. Shortcuts `Alt+Shift+D` (add page) and `Alt+Shift+T`
 (add all tabs). Pairing is stored in `chrome.storage.local` as `pair`. The extension is copied
-next to the build (`DocklyApp` post-build step) and into `dist\resources\connectors` on deploy;
+next to the build (`DocklyApp` post-build step) and into `out\dist\resources\connectors` on deploy;
 users load it unpacked via `chrome://extensions`.
 Placement values sent to `/add`: `""` follow site rules, `"__none__"` leave loose, else a group name.
 

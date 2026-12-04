@@ -1216,7 +1216,8 @@
     const bmMap = {
       chrome: 'Found 42 <code>http(s)</code> bookmarks in <code>Google\\Chrome\\User Data\\Default\\Bookmarks</code>',
       edge: 'Found 28 <code>http(s)</code> bookmarks in <code>Microsoft\\Edge\\User Data\\Default\\Bookmarks</code>',
-      brave: 'Found 19 <code>http(s)</code> bookmarks in <code>BraveSoftware\\Brave-Browser\\User Data\\Default\\Bookmarks</code>'
+      brave: 'Found 19 <code>http(s)</code> bookmarks in <code>BraveSoftware\\Brave-Browser\\User Data\\Default\\Bookmarks</code>',
+      firefox: 'Found 31 <code>http(s)</code> bookmarks in <code>Mozilla\\Firefox\\Profiles\\*.default-release\\places.sqlite</code> (via bundled Python helper)'
     };
     $$("[data-bm-browser]", cGrid).forEach((btn) => {
       btn.addEventListener("click", () => {
