@@ -3,16 +3,17 @@
 ## Directory map
 
 ```
-CMakeLists.txt        root: C/C++/RC project, Qt6 components, adds scripts/ then qml/
+CMakeLists.txt        root: C/C++/RC project, Qt6 components, adds cpp/ then qml/
 cmake/version.rc.in   Windows version resource template (lh_add_version_info function)
-scripts/              C++ (despite the name): include/ headers, src/ implementation, main/ entry points
-  CMakeLists.txt      lhcore static lib, core_test, Dockly launcher stub
-  build.ps1           configure + build + optional deploy
+cpp/                  C++: include/ headers, src/ implementation, main/ app + launcher entry points
+  CMakeLists.txt      lhcore static lib, test targets (sources in tests/), Dockly launcher stub
+tests/                QtTest suites and native_badabi.c
+scripts/              build.ps1 (configure + build + optional deploy), get-python.ps1
 qml/                  Qt Quick frontend, built into DocklyApp.dll as QML module URI `DocklyUI`
   components/ dialogs/ pages/ shaders/aurora.frag
 connectors/browser/   Chrome/Edge MV3 extension (copied next to the build output)
 build.bat             wrapper around scripts/build.ps1 + commit/push + launch
-build/  dist/         build output / deployed copy (both git-ignored); any build-*/ ignored too
+out/dist/                 git-ignored: deployed app; out/dist/build/ holds build output; out/third_party/python is the fetched Python; out/cargo is hand-run cargo output (.cargo/config.toml); any build-*/ ignored too
 ```
 
 ## CMake targets
@@ -20,7 +21,7 @@ build/  dist/         build output / deployed copy (both git-ignored); any build
 | Target | Kind | Notes |
 |---|---|---|
 | `lhcore` | static lib | All logic: AppCore, Database, Sites, Connectors, DockGuard, scanner, etc. Links Qt Core/Gui/Widgets/Network/Concurrent/Sql/Svg plus Win32 libs (psapi dwmapi pdh version ole32 shell32 uuid gdi32). Defines `LH_VERSION`. |
-| `core_test` | exe | QtTest, `scripts/main/core_test.cpp`; registered with `add_test` |
+| `core_test` | exe | QtTest, `tests/core_test.cpp`; registered with `add_test` |
 | `Dockly` | WIN32 exe | C stub `launcher_main.c`, statically linked, no Qt |
 | `DocklyApp` | shared lib (DLL) | `app_main.cpp` + image providers + QML module; exports `dockly_main`; post-build copies `connectors/` beside it |
 
@@ -39,12 +40,12 @@ via `qt_add_shaders` (prefix `/qt/qml/DocklyUI`).
 
 ## Packaging (verified in `launcher_main.c`, `build.ps1`)
 
-`dist/Dockly.exe` is only a stub. It sets `SetDllDirectoryW(resources\DLLs)`, `QT_PLUGIN_PATH =
+`out/dist/Dockly.exe` is only a stub. It sets `SetDllDirectoryW(resources\DLLs)`, `QT_PLUGIN_PATH =
 resources`, `QML2_IMPORT_PATH = resources\qml`, loads `resources\DLLs\DocklyApp.dll` and calls
 `dockly_main(argc, argv)`. All Qt DLLs live in `resources\DLLs`; plugin folders and QML modules are
 moved up into `resources\` by `build.ps1` after `windeployqt`.
 
-## Startup sequence (`dockly_main`, `scripts/main/app_main.cpp`)
+## Startup sequence (`dockly_main`, `cpp/main/app_main.cpp`)
 
 1. Read `graphicsApi` straight from `settings.json` before any window (software / d3d11 / opengl;
    OpenGL adds 4x MSAA). `LH_NO_GL=1` skips this.

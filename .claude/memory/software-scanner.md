@@ -1,4 +1,4 @@
-# Software scanner (`scripts/include/softwarescanner.h`, `scripts/src/softwarescanner.cpp`, ~1100 lines)
+# Software scanner (`cpp/include/softwarescanner.h`, `cpp/src/softwarescanner.cpp`, ~1100 lines)
 
 Purpose: find installed programs on demand and store them in the hidden `catalog.db`; the user
 chooses which become cards. Nothing is scanned at startup. Triggered by `AppCore::refreshSoftware()`

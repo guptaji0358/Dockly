@@ -1,6 +1,6 @@
 # Connectors and Sites
 
-Sources: `scripts/include/connectors.h`, `sites.h`, `scripts/src/connectors.cpp`,
+Sources: `cpp/include/connectors.h`, `sites.h`, `cpp/src/connectors.cpp`,
 `connectors/browser/*`, `README.md`.
 
 ## Browser bridge (`Connectors`)
@@ -37,11 +37,11 @@ Sources: `scripts/include/connectors.h`, `sites.h`, `scripts/src/connectors.cpp`
   `-I -B`: JSON `{v, source}` in, `{v, ok, entries|error}` out, 30 s and 16 MB limits.
   `PyHelper::parse` keeps only http(s), unique, length-limited entries.
 - Interpreter order: `DOCKLY_PYTHON`, `resources\python` or `python` beside the app,
-  `third_party\python` above it. Installed Python (`PATH`) is deliberately not used.
-- Runtime: embeddable 3.13.15 amd64 in `third_party\python` (git-ignored, 20 MB), fetched and
-  hash-checked by `scripts\get-python.ps1`; `build.ps1 -Deploy` copies it to `dist\resources\python`.
+  `out\third_party\python` above it. Installed Python (`PATH`) is deliberately not used.
+- Runtime: embeddable 3.13.15 amd64 in `out\third_party\python` (git-ignored, 20 MB), fetched and
+  hash-checked by `scripts\get-python.ps1`; `build.ps1 -Deploy` copies it to `out\dist\resources\python`.
 - New source: add a function to `SOURCES` in the script, plus a call and a button.
-- The script is copied to `build\connectors` only when `DocklyApp` relinks (as the extension is).
+- The script is copied to `out\dist\build\connectors` only when `DocklyApp` relinks (as the extension is).
 - Tests: `helperRepliesAreValidated`, `firefoxBookmarksComeThroughThePythonHelper` (synthetic
   profile; skips without Python).
 
@@ -51,7 +51,7 @@ Files: `manifest.json`, `background.js` (69 lines), `dockly.js` (API client: `pi
 `addSite`, `add`), `popup.html/.css/.js` (258 lines). Permissions: activeTab, contextMenus, storage,
 tabs; host permission `http://127.0.0.1/*`. Shortcuts `Alt+Shift+D` (add page) and `Alt+Shift+T`
 (add all tabs). Pairing is stored in `chrome.storage.local` as `pair`. The extension is copied
-next to the build (`DocklyApp` post-build step) and into `dist\resources\connectors` on deploy;
+next to the build (`DocklyApp` post-build step) and into `out\dist\resources\connectors` on deploy;
 users load it unpacked via `chrome://extensions`.
 Placement values sent to `/add`: `""` follow site rules, `"__none__"` leave loose, else a group name.
 

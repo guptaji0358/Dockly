@@ -2,7 +2,7 @@
 
 Inventory of 2026-12-03 (after ABI 8; tasks 1 and 2 done in ABI 9, 3 to 5 in ABI 10; 7, 15, 16 in ABI 11), from function lists and spot checks, not a line-by-line read.
 Nothing here is scheduled: ask the user before starting one. Method:
-[rust-migration.md](rust-migration.md). Files are in `scripts/src/`.
+[rust-migration.md](rust-migration.md). Files are in `cpp/src/`.
 
 ## Is it worth porting? (assessment 2026-12-03, a judgement, nothing profiled)
 

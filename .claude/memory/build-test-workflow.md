@@ -4,22 +4,22 @@
 
 Qt **6.12.1 MinGW 64** at `C:\Qt\6.12.1\mingw_64`, MinGW 15.1 (`C:\Qt\Tools\mingw1510_64`), Ninja,
 CMake under `C:\Qt\Tools` (changed 2026-11-28 after Qt 6.12.0 was replaced). `build.ps1` holds the
-paths (`$qtRoot`, `$qt`, `$mingw`), recreates a `build/` made with another toolkit and re-deploys
-when `dist\.qt-deployed` names another Qt. Release build in
-`.\build`. Qt components: Core Gui Widgets Network Concurrent Sql Svg Qml Quick QuickControls2
+paths (`$qtRoot`, `$qt`, `$mingw`), recreates a `out/dist/build/` made with another toolkit and re-deploys
+when `out\dist\.qt-deployed` names another Qt. Release build in
+`.\out\dist\build`. Qt components: Core Gui Widgets Network Concurrent Sql Svg Qml Quick QuickControls2
 ShaderTools GuiPrivate (+ Test for `core_test`).
 
 ## Commands
 
 ```powershell
-.\scripts\build.ps1            # incremental build into .\build
-.\scripts\build.ps1 -Deploy    # also deploy Qt runtime into .\dist
-build.bat                      # build + deploy, then commit/push if commit.txt exists, then launch dist\Dockly.exe
-build.bat nodeploy             # build only, launches build\Dockly.exe
-build.bat clean                # wipe build and dist first (also: clean nodeploy)
+.\scripts\build.ps1            # incremental build into .\out\dist\build
+.\scripts\build.ps1 -Deploy    # also deploy Qt runtime into .\out\dist
+build.bat                      # build + deploy, then commit/push if commit.txt exists, then launch out\dist\Dockly.exe
+build.bat nodeploy             # build only, launches out\dist\build\Dockly.exe
+build.bat clean                # wipe out\dist (incl. out\dist\build) first (also: clean nodeploy)
 ```
 
-- Deploy is incremental: `windeployqt` runs only if `dist\.qt-deployed` is missing; `Dockly.exe`
+- Deploy is incremental: `windeployqt` runs only if `out\dist\.qt-deployed` is missing; `Dockly.exe`
   and `DocklyApp.dll` are copied only when their hash changed. Close a running Dockly before
   building or the linker/copy fails.
 - Open the top-level `CMakeLists.txt` in Qt Creator for IDE work.
@@ -34,9 +34,9 @@ Migration status: [rust-migration.md](rust-migration.md).
 Runs with `LH_DATA_DIR` set (tests included) leave the `HKCU\...\Run\Dockly` autostart entry
 alone since 2026-11-28; builds older than that rewrite it.
 
-`guard_test` (16) and `guard3_test` (28) are separate executables; `core_test` (QtTest, `scripts/main/core_test.cpp`, ~1390 lines, 66 results at the 2026-11-28 audit) is built with the
-project and registered via `add_test`. Run `build\core_test.exe` (needs the Qt DLLs on PATH) or
-`ctest` in `build`. Groups: items/dedupe/status/collections, scanner and naming (synthetic and
+`guard_test` (16) and `guard3_test` (28) are separate executables; `core_test` (QtTest, `tests/core_test.cpp`, ~1390 lines, 66 results at the 2026-11-28 audit) is built with the
+project and registered via `add_test`. Run `out\dist\build\core_test.exe` (needs the Qt DLLs on PATH) or
+`ctest` in `out\dist\build`. Groups: items/dedupe/status/collections, scanner and naming (synthetic and
 real-machine), catalog, backup/restore, drag-drop routing, quick search ranking and `#` filters,
 running apps, colour themes, icon pack, search escaping, bridge security, bookmarks, sites,
 process inspection, Background Process Guard (card switch, master switch persistence, and the
@@ -69,10 +69,11 @@ folder, scanner tests, dynamic software names.
 
 - `.claude/CLAUDE.md` says `build.bat` does a clean rebuild; the real `build.bat` is incremental
   and cleans only with the `clean` argument (known-issues.md).
-- Any `build-*/` folder is ignored; never commit build output. A `build/` configured under another
+- Any `build-*/` folder is ignored; never commit build output. A `out/dist/build/` configured under another
   path makes CMake refuse to configure; since 2026-11-28 `build.ps1` detects that and recreates
-  `build/` itself.
-- `build\Dockly.exe` is only the loader and needs `resources\` beside it (use `dist\` or a copy).
+  `out/dist/build/` itself.
+- To copy the app to another PC, leave out `out\dist\build\`.
+- `out\dist\build\Dockly.exe` is only the loader and needs `resources\` beside it (use `out\dist\` or a copy).
 
 ## Kept on purpose although the app does not call them (2026-11-27)
 

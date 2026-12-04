@@ -9,7 +9,7 @@ Add **one small Rust DLL with a C ABI**, and grow it only when a feature or a me
 
 - Do not rewrite or move existing C++ code. Nothing measured so far justifies it.
 - Do not add new C code yet. There is no vendor SDK, driver interface or C library to wrap.
-  `scripts/main/launcher_main.c` stays as it is.
+  `cpp/main/launcher_main.c` stays as it is.
 - Do not build a custom allocator or memory engine. No allocation bottleneck has been shown.
 - Expect **new capability** (hardware detection) from this work, not a faster launcher.
 
@@ -99,8 +99,8 @@ native/
   src/lib.rs                  exports only
   src/ffi.rs                  pointer and length checks; all boundary unsafe code
   src/sysinfo.rs              first module
-scripts/include/nativebridge.h, scripts/src/nativebridge.cpp   Qt wrapper, the only C++ caller
-scripts/main/native_test.cpp  boundary tests from C++
+cpp/include/nativebridge.h, cpp/src/nativebridge.cpp   Qt wrapper, the only C++ caller
+tests/native_test.cpp  boundary tests from C++
 ```
 
 Later modules (`devices.rs`, `events.rs`) are added when a feature needs them.
@@ -128,10 +128,10 @@ Later modules (`devices.rs`, `events.rs`) are added when a feature needs them.
 
 - CMake option `DOCKLY_NATIVE`, default OFF until stable; `build.ps1 -Native` turns it on.
   OFF builds the application without any native code.
-- `cmake/native.cmake` runs `cargo build --release --locked` and copies the DLL into `build\`.
+- `cmake/native.cmake` runs `cargo build --release --locked` and copies the DLL into `out\dist\build\`.
 - The DLL is **loaded at run time** by full path (no import library), so a missing or mismatched
   file disables native features instead of stopping Dockly.
-- `build.ps1 -Native -Deploy` copies `dockly_native.dll` into `dist\resources\DLLs`.
+- `build.ps1 -Native -Deploy` copies `dockly_native.dll` into `out\dist\resources\DLLs`.
 - Prefer no third-party crates at first (hand-declared Win32 functions). `windows-sys` is the
   likely later choice; it needs one download and should then be vendored or locked.
 - `native/target/` goes into `.gitignore`. This matters because `build.bat` runs `git add -A`.

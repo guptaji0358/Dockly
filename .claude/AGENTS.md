@@ -37,12 +37,12 @@ If a linked file is missing or stale, say so and rely on source. Do not recreate
 
 Dockly: Windows launcher/hub, C++17 + Qt 6 (Qt Quick, GPU rendered). One `Dockly.exe` stub loads `DocklyApp.dll`.
 
-- `scripts/` (`include/`, `src/`, `main/`) → static lib `lhcore`
+- `cpp/` (`include/`, `src/`, `main/`) → static lib `lhcore`; `tests/` → QtTest suites; `scripts/` → build scripts
 - `qml/` → `DocklyApp.dll`, QML module `DocklyUI`
 - Data: `%APPDATA%\Robin Gupta Studios\Dockly\` (`LH_DATA_DIR` overrides)
 - `connectors/browser/` → Chrome/Edge MV3 extension
 - `native/` → optional Rust layer, CMake `DOCKLY_NATIVE` default OFF
-- Build/test details: `README.md` and `scripts/build.ps1`; run `ctest` in `build` with Qt DLLs on PATH
+- Build/test details: `README.md` and `scripts/build.ps1`; run `ctest` in `out/dist/build` with Qt DLLs on PATH
 
 ## Autonomous capability discovery & orchestration
 

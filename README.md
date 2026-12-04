@@ -4,10 +4,18 @@ A launcher / hub / shortcut plate for Windows, built with C++17 and Qt 6 (Qt Qui
 One core library, one frontend (`Dockly.exe`):
 
 ```
-scripts/  C++ code: include/ (headers), src/ (.cpp), main/ (entry points and QtTest tests), build.ps1
+cpp/      C++ code: include/ (headers), src/ (.cpp), main/ (app and launcher entry points)
           core logic (SQLite, settings, launching, tray, theme ...) builds into the static lib lhcore
 qml/      Qt Quick frontend (DocklyApp.dll): honeycomb / orbit / grid layouts, radial ring, GLSL aurora shader
+native/   Rust layer (dockly_native.dll)
+tests/    QtTest suites and the test-only DLL
+scripts/  build.ps1, get-python.ps1
+cmake/    CMake helpers and templates
+connectors/  browser extension and the Python import helper
+docs/     design documents
 build.bat build, deploy, commit and launch
+out/dist/     generated, git-ignored: the runnable app (Dockly.exe, resources/) and build/ (compiler output, tests)
+          also out/third_party/ (fetched Python) and out/cargo/ (cargo run by hand)
 ```
 
 ## Interface
@@ -49,8 +57,8 @@ The **Sites** tab keeps links to the websites you use most (GitHub, ChatGPT, Cla
 ## Build
 
 ```powershell
-.\scripts\build.ps1            # build into .\build
-.\scripts\build.ps1 -Deploy    # also copy Qt runtime into .\dist (runs on any PC)
+.\scripts\build.ps1            # build into .\out\dist\build
+.\scripts\build.ps1 -Deploy    # also copy Qt runtime into .\out\dist (to run on any PC, copy it without out\dist\build)
 ```
 
 Needs Qt 6.12 (MinGW 64) + CMake + Ninja and Rust (`cargo` on PATH); adjust `$qtRoot` in `scripts/build.ps1` if Qt lives elsewhere.
@@ -98,7 +106,7 @@ catalog instead of becoming cards; the old file is renamed `data.json.migrated`)
 * **View toolbar** next to the search box on every page: Grid / List / Compact switch and a
   card-size slider (these moved out of Settings).
 * **Custom SVG icons**: the whole icon set (navigation, toolbar, card buttons, warnings, the
-  rocket logo / app icon) is drawn from SVG markup embedded in `scripts/src/iconpack.cpp`; any colour
+  rocket logo / app icon) is drawn from SVG markup embedded in `cpp/src/iconpack.cpp`; any colour
   is applied at render time, so icons follow the skin.
 * **Web shortcuts show the site's real icon**: the page's `<link rel="icon">` / apple-touch-icon,
   then `/favicon.ico`, cached on disk. Until it arrives (or if a site has none) the card shows a
