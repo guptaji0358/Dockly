@@ -2,6 +2,7 @@
 #include "rusttext.h"
 #include "browserdiscovery.h"
 #include "connectors.h"
+#include "httpfetch.h"
 #include "iconpack.h"
 #include "softwarescanner.h"
 
@@ -18,9 +19,6 @@
 #include <QJsonDocument>
 #include <QSet>
 #include <QLinearGradient>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QPainter>
 #include <QProcess>
 #include <QRegularExpression>
@@ -1406,11 +1404,10 @@ QString AppCore::faviconPath(const QString &host) const
 }
 
 namespace {
-// Qt's first HTTPS handshake in a process can block for most of a minute (42 s measured with the
-// Schannel backend), so a lookup has to outlast that, and one that still ends empty is tried again.
-constexpr int kFaviconTimeoutMs = 60000;
+// A lookup that ends empty (offline, slow site) is made again a little later.
 constexpr int kFaviconRetryMs = 15000;
 constexpr int kFaviconTries = 3;
+
 } // namespace
 
 // Looks up a site's real icon: the page's own <link rel="icon"> / apple-touch-icon first,
@@ -1424,37 +1421,20 @@ void AppCore::requestFavicon(const QString &host)
     fetchFavicon(host, QUrl(QStringLiteral("https://%1/").arg(host)));
 }
 
-// A website decides how much it sends: stop a download far larger than any page head or icon.
-void AppCore::capReply(QNetworkReply *reply)
-{
-    constexpr qint64 kMaxBytes = 4 * 1024 * 1024;
-    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got, qint64) {
-        if (got > kMaxBytes)
-            reply->abort();
-    });
-}
-
 void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
 {
-    if (!m_net)
-        m_net = new QNetworkAccessManager(this);
-    QNetworkRequest req(pageUrl);
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Dockly/%1").arg(version()));
-    req.setTransferTimeout(kFaviconTimeoutMs);
-    QNetworkReply *reply = m_net->get(req);
-    capReply(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, host, pageUrl] {
-        reply->deleteLater();
-        // No answer at all (stalled handshake, network down): ask for the page again rather than
+    httpGet(pageUrl, QStringLiteral("Dockly/%1").arg(version()), this, [this, host, pageUrl](const HttpResult &page) {
+        // No answer at all (network down, connection dropped): ask for the page again rather than
         // settle for the small /favicon.ico. After the last try the usual addresses are still tried.
-        if (!reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid() && retryFavicon(host))
-            return;
+        if (page.status == 0) {
+            qWarning("icon lookup: no answer from %s (Windows error %lu)", qPrintable(host), page.error);
+            if (retryFavicon(host))
+                return;
+        }
         QList<QUrl> candidates;
-        // a page cut off by the size cap still has its <head>
-        if (reply->error() == QNetworkReply::NoError || reply->error() == QNetworkReply::OperationCanceledError) {
-            const QString html = QString::fromUtf8(reply->read(256 * 1024));
-            const QUrl base = reply->url().isValid() ? reply->url() : pageUrl;
+        if (page.ok()) { // a page cut off by the size cap still has its <head>
+            const QString html = QString::fromUtf8(page.body.left(256 * 1024));
+            const QUrl base = page.url.isValid() ? page.url : pageUrl;
             static const QRegularExpression linkTag("<link\\b[^>]*>", QRegularExpression::CaseInsensitiveOption);
             static const QRegularExpression relAttr("\\brel\\s*=\\s*[\"']([^\"']*)[\"']", QRegularExpression::CaseInsensitiveOption);
             static const QRegularExpression hrefAttr("\\bhref\\s*=\\s*[\"']([^\"']+)[\"']", QRegularExpression::CaseInsensitiveOption);
@@ -1511,16 +1491,11 @@ void AppCore::tryIcon(const QString &host, const QList<QUrl> &candidates, const 
             retryFavicon(host);
         return; // without an icon the card keeps the letter tile
     }
-    QNetworkRequest req(candidates.first());
-    req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    req.setTransferTimeout(kFaviconTimeoutMs);
-    QNetworkReply *reply = m_net->get(req);
-    capReply(reply);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, host, candidates, best] {
-        reply->deleteLater();
+    httpGet(candidates.first(), QStringLiteral("Dockly/%1").arg(version()), this,
+            [this, host, candidates, best](const HttpResult &r) {
         QImage img;
-        if (reply->error() == QNetworkReply::NoError)
-            img = QImage::fromData(reply->readAll());
+        if (r.ok() && !r.truncated)
+            img = QImage::fromData(r.body);
         if (img.width() >= 64) {
             storeIcon(host, img);
             return;

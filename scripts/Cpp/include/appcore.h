@@ -29,7 +29,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-class QNetworkAccessManager;
 
 // Owns settings, the SQLite databases, launching and validation.
 // The QML interface talks to this class and ItemModel. Only a small row cache lives in
@@ -271,7 +270,6 @@ private:
     QMultiHash<QString, QString> m_pixIndex; // owner (item id / file path) -> cache keys
     QTimer m_trimTimer;
     qint64 m_lastInput = 0;
-    QNetworkAccessManager *m_net = nullptr;
     QSet<QString> m_faviconRequested;
     QHash<QString, int> m_faviconFailures; // host -> lookups that ended without any icon
 
@@ -301,7 +299,6 @@ private:
     QString newCollection(const QString &name, bool own);
     QJsonObject iconsOf(const QJsonObject &data) const;
     void unpackIcons(const QJsonObject &icons, QJsonObject *data) const;
-    static void capReply(class QNetworkReply *reply);
     void shutdownGuard();
     QVector<std::array<QString, 3>> softwareCardsRaw() const;
     std::atomic_bool m_guardCancel{false};
