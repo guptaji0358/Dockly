@@ -1532,8 +1532,21 @@ void AppCore::tryIcon(const QString &host, const QList<QUrl> &candidates, const 
 
 void AppCore::storeIcon(const QString &host, const QImage &img)
 {
+    // A repeat lookup that brings nothing better must not make every icon load again.
+    const QImage old(faviconPath(host));
+    if (!old.isNull() && (img.width() < old.width()
+                          || img.convertToFormat(QImage::Format_ARGB32) == old.convertToFormat(QImage::Format_ARGB32)))
+        return;
     img.save(faviconPath(host), "PNG");
-    clearPixCache();
+    // Redraw only this site's cards: emptying the whole cache redrew every icon on the UI thread,
+    // about half a second for each site that arrived.
+    const QStringList owners = m_pixIndex.uniqueKeys();
+    for (const QString &owner : owners) {
+        const QString id = owner.startsWith(QLatin1String("o:")) ? owner.mid(2) : owner;
+        const Item it = item(id);
+        if (it.category == LH::Web && QUrl(it.target).host() == host)
+            evictIcon(id, true);
+    }
     ++m_iconVersion;
     emit iconsChanged();
 }
