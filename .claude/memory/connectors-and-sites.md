@@ -28,6 +28,23 @@ Sources: `scripts/include/connectors.h`, `sites.h`, `scripts/src/connectors.cpp`
 - VS Code: `vscodeRecent()` - folders/workspaces opened via `vscode://`.
 - GitHub: `fetchGithub(user)` async -> `githubReady(entries, error)`; public repos, no sign-in.
 
+## Python import helper (added 2026-12-03)
+
+- Firefox bookmarks: `firefoxInstalled()`, `fetchFirefox()` async -> `firefoxReady(entries, error)`,
+  `firefoxBusy`. Only `%APPDATA%\Mozilla\Firefox` is read (not the Microsoft Store Firefox);
+  all profiles.
+- `PyHelper` (`pyhelper.h/.cpp`) runs `connectors/python/dockly_import.py` (stdlib only) with
+  `-I -B`: JSON `{v, source}` in, `{v, ok, entries|error}` out, 30 s and 16 MB limits.
+  `PyHelper::parse` keeps only http(s), unique, length-limited entries.
+- Interpreter order: `DOCKLY_PYTHON`, `resources\python` or `python` beside the app,
+  `third_party\python` above it. Installed Python (`PATH`) is deliberately not used.
+- Runtime: embeddable 3.13.15 amd64 in `third_party\python` (git-ignored, 20 MB), fetched and
+  hash-checked by `scripts\get-python.ps1`; `build.ps1 -Deploy` copies it to `dist\resources\python`.
+- New source: add a function to `SOURCES` in the script, plus a call and a button.
+- The script is copied to `build\connectors` only when `DocklyApp` relinks (as the extension is).
+- Tests: `helperRepliesAreValidated`, `firefoxBookmarksComeThroughThePythonHelper` (synthetic
+  profile; skips without Python).
+
 ## Browser extension (`connectors/browser`, MV3, v1.2.0)
 
 Files: `manifest.json`, `background.js` (69 lines), `dockly.js` (API client: `ping`, `match`,
