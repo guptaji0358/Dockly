@@ -8,17 +8,19 @@ Rectangle {
     default property alias rows: col.data
 
     Layout.fillWidth: true
-    implicitHeight: col.implicitHeight + 32
+    implicitHeight: col.implicitHeight + 30
     radius: 12
     color: core.theme.surface
     border.color: core.theme.border
 
     ColumnLayout {
         id: col
-        anchors.fill: parent
+        // not anchored to the bottom: a card taller than its rows must not spread them apart
+        anchors.left: parent.left
+        anchors.right: parent.right
+        anchors.top: parent.top
         anchors.margins: 18
         anchors.topMargin: 14
-        anchors.bottomMargin: 16
         spacing: 10
         Text {
             textFormat: Text.PlainText

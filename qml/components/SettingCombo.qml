@@ -1,12 +1,10 @@
 import QtQuick
 import QtQuick.Controls
-import QtQuick.Layouts
 
 // "Label    [ combo ]" row bound to a setting key. options: [{text, value}, ...]
-RowLayout {
+SettingRow {
     id: row
     property string key
-    property string label
     property var options: []
     readonly property var th: core.theme
     // Optional free-entry value: an option with value -1 ("Custom") shows a number box next to the combo.
@@ -57,16 +55,9 @@ RowLayout {
         function onValuesChanged() { row.sync() }
     }
 
-    spacing: 16
-    Text {
-        textFormat: Text.PlainText
-        text: row.label
-        color: row.th.text
-        Layout.preferredWidth: 170
-    }
     ComboBox {
         id: combo
-        Layout.preferredWidth: 240
+        width: Math.min(240, parent.width)
         implicitHeight: 38
         model: row.options
         textRole: "text"
@@ -87,6 +78,8 @@ RowLayout {
             color: row.th.text
             verticalAlignment: Text.AlignVCenter
             leftPadding: 12
+            rightPadding: 28
+            elide: Text.ElideRight
         }
         background: Rectangle {
             radius: 8
@@ -128,12 +121,11 @@ RowLayout {
             background: Rectangle { color: row.th.surface; border.color: row.th.border; radius: 8 }
         }
     }
-    SpinBox {
+    SettingSpin {
         id: custom
         visible: row.customActive
         from: row.customMin
         to: row.customMax
-        editable: true
         value: Math.max(row.customMin, core.settings.values[row.key])
         onValueModified: core.settings.set(row.key, value)
         textFromValue: (v) => v + row.customSuffix
@@ -143,5 +135,4 @@ RowLayout {
             function onValuesChanged() { custom.value = Math.max(row.customMin, core.settings.values[row.key]) }
         }
     }
-    Item { Layout.fillWidth: true }
 }

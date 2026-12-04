@@ -1,5 +1,6 @@
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Layouts
 
 CheckBox {
     id: box
@@ -14,10 +15,14 @@ CheckBox {
     }
 
     spacing: 10
+    // long labels wrap in a narrow card; the click area never grows past the label
+    Layout.fillWidth: true
+    Layout.maximumWidth: implicitWidth
     contentItem: Text {
         textFormat: Text.PlainText
         text: box.text
         color: box.th.text
+        wrapMode: Text.Wrap
         verticalAlignment: Text.AlignVCenter
         leftPadding: box.indicator.width + box.spacing
     }

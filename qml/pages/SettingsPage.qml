@@ -32,9 +32,18 @@ Item {
             Layout.fillHeight: true
             spacing: 18
 
-        ColumnLayout {
+        // scrolls by itself when the window is too short for every section name
+        Flickable {
             Layout.preferredWidth: 170
-            Layout.alignment: Qt.AlignTop
+            Layout.fillHeight: true
+            contentWidth: width
+            contentHeight: nav.implicitHeight
+            clip: true
+            boundsBehavior: Flickable.StopAtBounds
+
+        ColumnLayout {
+            id: nav
+            width: parent.width
             spacing: 4
             Repeater {
                 model: ["General", "Dock", "Appearance", "Items", "Startup", "Lite mode", "Performance", "Memory", "Data & About"]
@@ -61,6 +70,7 @@ Item {
                 }
             }
         }
+        }
 
         ScrollView {
             id: scroll
@@ -68,10 +78,16 @@ Item {
             Layout.fillHeight: true
             clip: true
             contentWidth: availableWidth
+            contentHeight: stack.height
+            Component.onCompleted: contentItem.boundsBehavior = Flickable.StopAtBounds
 
             StackLayout {
                 id: stack
-                width: scroll.availableWidth - 14
+                // only as tall as the section shown (not the tallest one), and not wider than is comfortable to read
+                readonly property Item section: children[currentIndex] ?? null
+                width: Math.min(scroll.availableWidth - 14, 820)
+                height: section ? section.implicitHeight : 0
+                onCurrentIndexChanged: scroll.contentItem.contentY = 0
 
                 SettingGroup {
                     title: "General"
@@ -117,13 +133,8 @@ Item {
                                   {text: "Right", value: "right"}, {text: "Top", value: "top"},
                                   {text: "Bottom (above the taskbar)", value: "bottom"}]
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    SettingHint {
                         text: "With two edges, drag the dots to move the dock (into a corner to bend it) and the bars at the free end of a strip to decide how many icons sit on each edge. The bottom edge works only as one half of a two-edge dock."
-                        color: page.th.subtext
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
                     }
                     SettingCombo {
                         key: "dockHotkey"; label: "Shortcut"
@@ -152,13 +163,8 @@ Item {
                     }
                     SettingCheck { key: "dockAutoHide"; text: "Auto-hide after launching an app" }
                     SettingCheck { key: "dockHideFullscreen"; text: "Hide in full-screen apps (rest the pointer on the edge to show)" }
-                    Text {
-                        textFormat: Text.PlainText
+                    SettingHint {
                         text: "Calm apps: maximised programs (editors, creative suites) where the dock stays hidden and needs a longer rest on the edge. Comma-separated program names."
-                        color: page.th.subtext
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
                     }
                     HudField {
                         id: calmField
@@ -174,13 +180,8 @@ Item {
                             }
                         }
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    SettingHint {
                         text: "With the dock off, open the full window from the tray icon."
-                        color: page.th.subtext
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
                     }
                 }
 
@@ -191,9 +192,8 @@ Item {
                         options: [{text: "Neon", value: "neon"}, {text: "Playful", value: "playful"},
                                   {text: "Editorial", value: "editorial"}]
                     }
-                    RowLayout {
-                        spacing: 16
-                        Text { textFormat: Text.PlainText; text: "Colour theme"; color: page.th.text; Layout.preferredWidth: 170 }
+                    SettingRow {
+                        label: "Colour theme"
                         Repeater {
                             model: page.th.palettes()
                             delegate: Item {
@@ -243,11 +243,10 @@ Item {
                         options: [{text: "System", value: "system"}, {text: "Light", value: "light"},
                                   {text: "Dark", value: "dark"}]
                     }
-                    RowLayout {
-                        spacing: 16
-                        Text { textFormat: Text.PlainText; text: "Accent colour"; color: page.th.text; Layout.preferredWidth: 170 }
+                    SettingRow {
+                        label: "Accent colour"
                         AppButton {
-                            Layout.preferredWidth: 240
+                            width: Math.min(240, parent.width)
                             primary: true
                             text: page.th.accent.toString()
                             onClicked: {
@@ -267,14 +266,12 @@ Item {
                 SettingGroup {
                     title: "Items"
                     SettingCheck { key: "recentEnabled"; text: "Recent items" }
-                    RowLayout {
-                        spacing: 16
-                        Text { textFormat: Text.PlainText; text: "Max recent items"; color: page.th.text; Layout.preferredWidth: 170 }
-                        SpinBox {
+                    SettingRow {
+                        label: "Max recent items"
+                        SettingSpin {
                             id: maxRecent
                             from: 1
                             to: 100
-                            editable: true
                             value: core.settings.values.maxRecent
                             onValueModified: core.settings.set("maxRecent", value)
                             Connections {
@@ -305,9 +302,8 @@ Item {
                     property string note: ""
                     function reload() { entries = core.startupRows(); ledger = core.startupLedger() }
                     Component.onCompleted: if (core.settings.values.startupManagement) reload()
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#d29922"
+                    SettingHint {
+                        color: page.th.warning
                         text: "Off by default and separate from the process guard. When enabled, Dockly can disable a program's per-user startup entry "
                               + "(HKCU Run or your Startup folder) and keeps its original value, encrypted for your Windows account only, so it can be restored. "
                               + "The value may contain launch arguments; Dockly never displays or logs it. Machine-wide entries, scheduled tasks, services and "
@@ -316,40 +312,43 @@ Item {
                     }
                     SettingCheck { key: "startupManagement"; text: "I understand, allow Dockly to manage per-user startup entries" }
                     Connections { target: core.settings; function onValuesChanged() { if (core.settings.values.startupManagement) startupGroup.reload() } }
-                    Text { textFormat: Text.PlainText; visible: startupGroup.note !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#58a6ff"; text: startupGroup.note }
+                    SettingHint { visible: startupGroup.note !== ""; color: page.th.accent; font.pixelSize: 14; text: startupGroup.note }
                     Repeater {
                         model: core.settings.values.startupManagement ? startupGroup.entries : []
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true; spacing: 10
-                            Text { textFormat: Text.PlainText; Layout.preferredWidth: 220; elide: Text.ElideRight; color: "#e6e6e6"; text: modelData.name + " (" + modelData.sourceLabel + ")" }
-                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: "#9aa0a6"
+                            Text { textFormat: Text.PlainText; Layout.preferredWidth: 220; Layout.maximumWidth: 220; Layout.fillWidth: true; elide: Text.ElideRight; color: page.th.text; text: modelData.name + " (" + modelData.sourceLabel + ")" }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: page.th.subtext
                                    text: modelData.status === "available" ? "Belongs to " + modelData.cardName : modelData.why }
-                            Button {
+                            AppButton {
+                                Layout.preferredWidth: 100
                                 text: "Disable"; enabled: modelData.status === "available"
                                 onClicked: { const r = core.startupDisable(modelData.source, modelData.name); startupGroup.note = r.message; startupGroup.reload() }
                             }
                         }
                     }
-                    Text { textFormat: Text.PlainText; visible: core.settings.values.startupManagement; color: "#9aa0a6"; text: "Disabled by Dockly:" }
+                    Text { textFormat: Text.PlainText; visible: core.settings.values.startupManagement; Layout.topMargin: 6; color: page.th.text; font.weight: Font.DemiBold; text: "Disabled by Dockly:" }
                     Repeater {
                         model: core.settings.values.startupManagement ? startupGroup.ledger : []
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true; spacing: 10
-                            Text { textFormat: Text.PlainText; Layout.preferredWidth: 220; elide: Text.ElideRight; color: "#e6e6e6"; text: modelData.name + " (" + modelData.card + ")" }
-                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; color: "#9aa0a6"; text: modelData.state }
-                            Button {
+                            Text { textFormat: Text.PlainText; Layout.preferredWidth: 220; Layout.maximumWidth: 220; Layout.fillWidth: true; elide: Text.ElideRight; color: page.th.text; text: modelData.name + " (" + modelData.card + ")" }
+                            Text { textFormat: Text.PlainText; Layout.fillWidth: true; elide: Text.ElideRight; color: page.th.subtext; text: modelData.state }
+                            AppButton {
+                                Layout.preferredWidth: 100
                                 text: "Restore"; visible: modelData.state === "applied"
                                 onClicked: { const r = core.startupRestore(modelData.id); startupGroup.note = (r.conflict ? "CONFLICT: " : "") + r.message; startupGroup.reload() }
                             }
                         }
                     }
-                    RowLayout {
+                    Flow {
+                        Layout.fillWidth: true
                         visible: core.settings.values.startupManagement; spacing: 8
-                        Button { text: "Restore all"; onClicked: { const r = core.startupRestoreAll(); let ok = 0, c = 0; for (const x of r) { if (x.ok) ok++; else if (x.conflict) c++ }
+                        AppButton { text: "Restore all"; width: 180; onClicked: { const r = core.startupRestoreAll(); let ok = 0, c = 0; for (const x of r) { if (x.ok) ok++; else if (x.conflict) c++ }
                                  startupGroup.note = ok + " restored, " + c + " conflict(s) kept as you left them."; startupGroup.reload() } }
-                        Button { text: "Check consistency"; onClicked: { const p = core.startupCheck(); startupGroup.note = p.length ? p.join(" | ") : "Ledger is consistent."
+                        AppButton { text: "Check consistency"; width: 180; onClicked: { const p = core.startupCheck(); startupGroup.note = p.length ? p.join(" | ") : "Ledger is consistent."
                                  } }
                     }
                 }
@@ -362,42 +361,39 @@ Item {
                         model: [ { key: "liteCpu", label: "CPU is high at" },
                                  { key: "liteGpu", label: "GPU is high at" },
                                  { key: "liteRam", label: "RAM is high at" } ]
-                        delegate: RowLayout {
+                        delegate: SettingRow {
+                            id: limit
                             required property var modelData
-                            Layout.fillWidth: true
+                            label: modelData.label
                             enabled: core.settings.values.liteAuto
                             opacity: enabled ? 1 : 0.5
-                            spacing: 12
-                            Text { textFormat: Text.PlainText; text: modelData.label; color: page.th.text; Layout.preferredWidth: 110 }
                             Slider {
                                 id: thr
-                                Layout.fillWidth: true
+                                width: Math.min(300, parent.width - percent.width - parent.spacing)
+                                height: 32
                                 from: 30; to: 100; stepSize: 5
-                                value: core.settings.values[modelData.key]
-                                onMoved: core.settings.set(modelData.key, value)
+                                value: core.settings.values[limit.modelData.key]
+                                onMoved: core.settings.set(limit.modelData.key, value)
                             }
-                            Text { textFormat: Text.PlainText; text: Math.round(thr.value) + "%"; color: page.th.text; Layout.preferredWidth: 40 }
+                            Text {
+                                id: percent
+                                textFormat: Text.PlainText
+                                text: Math.round(thr.value) + "%"
+                                color: page.th.text
+                                width: 40; height: 32
+                                verticalAlignment: Text.AlignVCenter
+                            }
                         }
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    SettingHint {
                         readonly property var p: core.perf
                         text: (p.lite ? (p.autoTriggered ? "Lite mode is ON (usage was high)" : "Lite mode is ON") : "Lite mode is off")
                               + (core.settings.values.liteAuto
                                  ? "  -  CPU " + p.cpu + "%   RAM " + p.ram + "%   GPU " + (p.gpu < 0 ? "n/a" : p.gpu + "%")
                                  : "")
-                        color: page.th.subtext
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    SettingHint {
                         text: "Lite mode only lightens Dockly itself. It never closes or slows your other programs."
-                        color: page.th.subtext
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
                     }
                 }
 
@@ -414,13 +410,8 @@ Item {
                         options: [{text: "OpenGL", value: "opengl"}, {text: "Direct3D 11", value: "d3d11"},
                                   {text: "Software (no GPU)", value: "software"}]
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    SettingHint {
                         text: "Graphics backend applies after a restart."
-                        color: page.th.subtext
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
                     }
                     SettingCheck { key: "animations"; text: "Animations" }
                     SettingCheck { key: "floatingTiles"; text: "Floating tiles" }
@@ -436,19 +427,13 @@ Item {
                                   {text: "After 1 minute", value: 60}, {text: "After 5 minutes", value: 300},
                                   {text: "Custom…", value: -1}]
                     }
-                    RowLayout {
-                        Layout.fillWidth: true
-                        spacing: 12
-                        Text {
-                            textFormat: Text.PlainText
-                            id: memText
-                            color: page.th.text
-                            font.pixelSize: 13
-                            text: "In use: " + core.memoryUsageMB().toFixed(0) + " MB"
-                            Timer {
-                                interval: 1500; repeat: true; running: page.visible
-                                onTriggered: memText.text = "In use: " + core.memoryUsageMB().toFixed(0) + " MB"
-                            }
+                    SettingRow {
+                        id: memRow
+                        function usage() { return "In use: " + core.memoryUsageMB().toFixed(0) + " MB" }
+                        label: usage()
+                        Timer {
+                            interval: 1500; repeat: true; running: page.visible
+                            onTriggered: memRow.label = memRow.usage()
                         }
                         AppButton {
                             text: "Free memory now"
@@ -460,25 +445,23 @@ Item {
                         Timer {
                             id: memRefresh
                             interval: 1200
-                            onTriggered: memText.text = "In use: " + core.memoryUsageMB().toFixed(0) + " MB"
+                            onTriggered: memRow.label = memRow.usage()
                         }
                     }
-                    Text {
-                        textFormat: Text.PlainText
+                    SettingHint {
                         text: "Icons are kept on disk, so freeing memory does not slow anything down: pages and images reload the moment you use them."
-                        color: page.th.subtext
-                        font.pixelSize: 12
-                        wrapMode: Text.Wrap
-                        Layout.fillWidth: true
                     }
                 }
 
                 SettingGroup {
                     title: "Data & About"
-                    ColumnLayout {
+                    Text { textFormat: Text.PlainText; color: page.th.subtext; font.pixelSize: 12; font.weight: Font.DemiBold; Layout.topMargin: 4; text: "Backup" }
+                    Flow {
                         Layout.fillWidth: true
                         spacing: 8
                         AppButton {
+                            width: Math.min(230, parent.width)
+                            primary: true
                             text: "Backup Data (Export JSON)"
                             onClicked: {
                                 const p = core.pickSaveFile("Backup data", core.defaultBackupPath(), "JSON (*.json)")
@@ -487,6 +470,7 @@ Item {
                             }
                         }
                         AppButton {
+                            width: Math.min(230, parent.width)
                             text: "Restore Data (Import JSON)"
                             onClicked: {
                                 const f = core.pickFiles("Restore data", "JSON (*.json)", false)
@@ -503,16 +487,34 @@ Item {
                                               ["Restore", "Cancel"], i => { if (i === 0) core.restoreFrom(f[0]) })
                             }
                         }
-                        AppButton { text: "Open Backup Folder"; onClicked: core.openBackupFolder() }
-                        AppButton { text: "Clear Cache"; onClicked: core.clearCache() }
+                        AppButton { width: Math.min(230, parent.width); text: "Open Backup Folder"; onClicked: core.openBackupFolder() }
+                    }
+                    Text { textFormat: Text.PlainText; color: page.th.subtext; font.pixelSize: 12; font.weight: Font.DemiBold; Layout.topMargin: 4; text: "Maintenance" }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        AppButton { width: Math.min(230, parent.width); text: "Clear Cache"; onClicked: core.clearCache() }
+                    }
+                    Text { textFormat: Text.PlainText; color: page.th.subtext; font.pixelSize: 12; font.weight: Font.DemiBold; Layout.topMargin: 4; text: "About" }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
+                        AppButton { width: Math.min(230, parent.width); text: "About"; onClicked: page.host.ask("About Dockly", core.aboutText(), ["OK"]) }
+                        AppButton { width: Math.min(230, parent.width); text: "Check for Updates"; onClicked: page.host.ask("Check for Updates", core.checkForUpdates(), ["OK"]) }
+                    }
+                    // the destructive action sits apart from everything else
+                    Rectangle { Layout.fillWidth: true; Layout.topMargin: 8; implicitHeight: 1; color: page.th.border }
+                    Text { textFormat: Text.PlainText; color: page.th.subtext; font.pixelSize: 12; font.weight: Font.DemiBold; Layout.topMargin: 4; text: "Reset" }
+                    Flow {
+                        Layout.fillWidth: true
+                        spacing: 8
                         AppButton {
+                            width: Math.min(230, parent.width)
                             text: "Reset All Settings"
                             danger: true
                             onClicked: page.host.ask("Reset settings", "Restore every setting to its default?",
                                                      ["Reset", "Cancel"], i => { if (i === 0) core.resetSettings() }, 0)
                         }
-                        AppButton { text: "About"; onClicked: page.host.ask("About Dockly", core.aboutText(), ["OK"]) }
-                        AppButton { text: "Check for Updates"; onClicked: page.host.ask("Check for Updates", core.checkForUpdates(), ["OK"]) }
                     }
                 }
             }

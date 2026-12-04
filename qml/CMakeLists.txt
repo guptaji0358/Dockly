@@ -50,6 +50,9 @@ qt_add_qml_module(DocklyApp
         dialogs/ConnectorPicker.qml
         pages/SettingsPage.qml
         components/SettingGroup.qml
+        components/SettingRow.qml
+        components/SettingSpin.qml
+        components/SettingHint.qml
         components/SettingCheck.qml
         components/SettingCombo.qml
 )
