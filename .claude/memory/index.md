@@ -25,6 +25,7 @@ Last full pass: 2026-11-19 (initial analysis; not every `.qml` file was read lin
 | [rust-remaining.md](rust-remaining.md) | Numbered list of C++ still open to a Rust rewrite |
 | [python-integration.md](python-integration.md) | Planned Python integration and the handover state |
 | [audit-2026-11-28.md](audit-2026-11-28.md) | Audit results: fixes, evidence, open findings |
+| [performance-audit.md](performance-audit.md) | 2026-12-04 language verdict and open speed fixes |
 
 ## Task shortcuts
 

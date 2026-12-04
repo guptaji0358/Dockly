@@ -22,8 +22,11 @@ is best and brings improvements.
 - `scripts\build.ps1` build and all 4 ctest suites passed. The Connectors page was checked by
   screenshot from a scratch copy; the Firefox button was not clicked in the running app.
 - Not tried against a real Firefox (none installed on this machine).
-- `dist\` is not redeployed (Dockly was running from it). The download path of
-  `get-python.ps1` has not been run; `third_party\python` was filled by hand with the same file.
+- 2026-12-04 later: `dist\` was redeployed (18:29, has the helper and Python) and running. The three
+  Firefox/Python commits were not yet on `origin/website-dev`.
+- The download path of `get-python.ps1` has not been run; `third_party\python` was filled by hand
+  with the same file.
+- The importer move has no measurable speed gain ([performance-audit.md](performance-audit.md)).
 - Seen, not changed: only each Chromium browser's `Default` profile is read; GitHub import stops at
   100 repos (no paging).
 - No LIAS commit automation here: ask before using plain git. `build.bat` commits and pushes if

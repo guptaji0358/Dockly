@@ -6,8 +6,9 @@ stays; the app must keep working after each step.
 
 ## Where we are (2026-12-03)
 
-ABI 11, committed on `website-dev` (5123c0e to 7077e38, 9 commits), not pushed.
-`dist\` still runs the old code and the app was not launched on ABI 11.
+ABI 11, committed on `website-dev` (5123c0e to 7077e38, 9 commits). As of 2026-12-04 these and the
+Clippy fix are on `origin/website-dev`, and `dist\` was redeployed and running that day. The dock
+hover has not been recorded as tried by hand.
 Tasks 1 to 5, 7, 15 and 16 of rust-remaining.md are done. Only the final state was built and tested;
 at 5123c0e and 0430d81 just the Rust crate was compile-checked.
 
@@ -68,7 +69,12 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
   fixed the 4 Clippy warnings (`guard.rs`, `lib.rs`, `scan.rs`, `scan_text.rs`), no behaviour change.
   `cargo clippy --all-targets -- -D warnings` is clean, 60 Rust tests and all 5 suites pass
   (`build-port11`). `cargo fmt` is deliberately not applied: it differs from the hand-wrapped style.
-  Committed as a681231, not pushed.
+  Committed as a681231.
+
+- 2026-12-04: removed the six `scripts/main/*_reference.h` files and their 12 comparison tests from
+  `core_test` (user's choice). Mentions of them above are history. `rustItemTextMatchesQt`,
+  `rustGuardMatchesQt` and `rustPollDiffMatchesQt` stay (old code inline). All 5 suites passed with
+  `DOCKLY_NATIVE=ON`.
 
 ## Next
 
@@ -90,7 +96,7 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
 ## How to port the next module
 
 - Put a differential test in `core_test` first (see `rustItemTextMatchesQt`: old code as the
-  reference, random plus exhaustive short input).
+  reference, random plus exhaustive short input). It may be removed again once the port is trusted.
 - A new export touches the header, `lib.rs`, `ABI_VERSION` and the ABI string in `native_test`.
 - Build into a separate `build-*/` folder while Dockly is running.
 
@@ -98,4 +104,3 @@ at 5123c0e and 0430d81 just the Rust crate was compile-checked.
 
 - The first launch of the scratch deploy hung over 60 s without a log; later launches worked.
   Cause unknown.
-- The real `dist\` was not redeployed.
