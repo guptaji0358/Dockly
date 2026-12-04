@@ -226,6 +226,8 @@ private:
     void migrateLegacyJson();
     void applyStartWithWindows();
     void requestFavicon(const QString &host);
+    void requestFaviconFor(const Item &it); // only when the card's site icon is missing or small
+    void prefetchFavicons();                // every web card, so a page is ready before it is opened
     QString faviconPath(const QString &host) const;
     QPixmap originalPixmap(const Item &it, int size);
     QPixmap letterTile(const QString &seed, const QString &label, int size) const;

@@ -389,6 +389,7 @@ void AppCore::init()
     applyPerfSettings();
     applyStartWithWindows();
     m_connectors->start();
+    QTimer::singleShot(0, this, &AppCore::prefetchFavicons);
     if (m_settings->boolean("checkMissingOnStartup"))
         checkItems();
     if (!lite())
@@ -1432,6 +1433,26 @@ QImage AppCore::largestImage(QByteArray data)
     return best;
 }
 
+void AppCore::requestFaviconFor(const Item &it)
+{
+    const QUrl url(it.target);
+    if (it.category != LH::Web || !url.scheme().startsWith("http"))
+        return;
+    const QString path = faviconPath(url.host());
+    // a small cached icon (from before larger icons were preferred) is fetched again
+    if (!QFile::exists(path) || QImageReader(path).size().width() < 64)
+        requestFavicon(url.host());
+}
+
+void AppCore::prefetchFavicons()
+{
+    if (m_closed)
+        return;
+    const QStringList ids = queryIds(LH::ModeCategory, LH::Web, {}, {}, {});
+    for (const QString &id : ids)
+        requestFaviconFor(item(id));
+}
+
 // Looks up a site's real icon: the page's own <link rel="icon"> / apple-touch-icon first,
 // then /favicon.ico. The result is cached on disk; until then (or if the site has none) the
 // card shows a coloured letter tile.
@@ -1707,9 +1728,7 @@ QPixmap AppCore::originalPixmap(const Item &it, int size)
         const bool cached = QFile::exists(path);
         if (cached)
             pm = QPixmap(path).scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
-        // a small cached icon (from before larger icons were preferred) is fetched again
-        if ((!cached || QImageReader(path).size().width() < 64) && QUrl(it.target).scheme().startsWith("http"))
-            requestFavicon(host);
+        requestFaviconFor(it);
         if (pm.isNull())
             pm = letterTile(QUrl(it.target).host(), it.name, size);
         break;
