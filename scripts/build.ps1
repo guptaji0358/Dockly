@@ -75,4 +75,11 @@ if ($Deploy) {
     Sync-IfChanged build\DocklyApp.dll dist\resources\DLLs\DocklyApp.dll
     Sync-IfChanged build\dockly_native.dll dist\resources\DLLs\dockly_native.dll
     Copy-Item build\connectors dist\resources\ -Recurse -Force
+    # Dockly's own Python for the importers
+    if (Test-Path third_party\python\python.exe) {
+        New-Item -ItemType Directory -Force dist\resources\python | Out-Null
+        Get-ChildItem third_party\python -File | ForEach-Object { Sync-IfChanged $_.FullName "dist\resources\python\$($_.Name)" }
+    } else {
+        Write-Host "WARNING: third_party\python is missing, so the Firefox import will not work. Run .\scripts\get-python.ps1"
+    }
 }

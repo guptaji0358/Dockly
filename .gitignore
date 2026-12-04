@@ -4,5 +4,8 @@ dist/
 build-*/
 native/target/
 
+# Dockly's own Python, fetched by scripts/get-python.ps1
+third_party/python/
+
 # Commit message for build.bat
 commit.txt
