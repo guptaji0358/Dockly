@@ -150,7 +150,7 @@ ApplicationWindow {
     function addUrl() { itemDialog.openAdd(LH.Web) }
     function addCollection() { itemDialog.openAdd(LH.Collection) }
     function pickExisting(collectionId) { pickDialog.openFor(collectionId) }
-    function ask(title, text, labels, callback, dangerIndex) { choice.ask(title, text, labels, callback, dangerIndex) }
+    function ask(title, text, labels, callback, dangerIndex, icons) { choice.ask(title, text, labels, callback, dangerIndex, icons) }
 
     // ---- window behaviour -----------------------------------------------
 
