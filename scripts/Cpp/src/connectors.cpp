@@ -1,4 +1,5 @@
 #include "connectors.h"
+#include "httpfetch.h"
 
 #include "appcore.h"
 #include "dockly_native.h"
@@ -16,9 +17,6 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QMessageAuthenticationCode>
-#include <QNetworkAccessManager>
-#include <QNetworkReply>
-#include <QNetworkRequest>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QSqlDatabase>
@@ -496,41 +494,33 @@ void Connectors::fetchGithub(const QString &userIn)
         emit githubReady({}, QStringLiteral("That doesn't look like a GitHub username."));
         return;
     }
-    if (!m_net)
-        m_net = new QNetworkAccessManager(this);
     m_busy = true;
     emit busyChanged();
 
-    QNetworkRequest req(QUrl(QStringLiteral("https://api.github.com/users/%1/repos?per_page=100&sort=updated").arg(user)));
-    req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Dockly/%1").arg(m_core->version()));
-    req.setRawHeader("Accept", "application/vnd.github+json");
-    req.setTransferTimeout(15000);
-    QNetworkReply *reply = m_net->get(req);
-    connect(reply, &QNetworkReply::finished, this, [this, reply, user] {
-        reply->deleteLater();
+    const QUrl url(QStringLiteral("https://api.github.com/users/%1/repos?per_page=100&sort=updated").arg(user));
+    httpGet(url, QStringLiteral("Dockly/%1").arg(m_core->version()), this, [this, user](const HttpResult &r) {
         m_busy = false;
         emit busyChanged();
-        const int code = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (code == 404) {
+        if (r.status == 404) {
             emit githubReady({}, QStringLiteral("No GitHub user called \"%1\".").arg(user));
             return;
         }
-        if (reply->error() != QNetworkReply::NoError) {
-            emit githubReady({}, code == 403 ? QStringLiteral("GitHub rate limit reached - try again later.")
-                                             : QStringLiteral("Couldn't reach GitHub."));
+        if (!r.ok() || r.truncated) {
+            emit githubReady({}, r.status == 403 ? QStringLiteral("GitHub rate limit reached - try again later.")
+                                                 : QStringLiteral("Couldn't reach GitHub."));
             return;
         }
         QVariantList out;
-        for (const QJsonValue &v : QJsonDocument::fromJson(reply->readAll()).array()) {
-            const QJsonObject r = v.toObject();
-            const QString url = r.value("html_url").toString();
+        for (const QJsonValue &v : QJsonDocument::fromJson(r.body).array()) {
+            const QJsonObject repo = v.toObject();
+            const QString url = repo.value("html_url").toString();
             if (!isHttpUrl(url))
                 continue;
-            const QString desc = r.value("description").toString();
-            out.append(entry(r.value("name").toString(), url, desc.isEmpty() ? user + " / " + r.value("name").toString() : desc));
+            const QString desc = repo.value("description").toString();
+            out.append(entry(repo.value("name").toString(), url, desc.isEmpty() ? user + " / " + repo.value("name").toString() : desc));
         }
         emit githubReady(out, out.isEmpty() ? QStringLiteral("\"%1\" has no public repositories.").arg(user) : QString());
-    });
+    }, "application/vnd.github+json");
 }
 
 int Connectors::addEntries(const QVariantList &entries)
