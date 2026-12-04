@@ -21,6 +21,17 @@ Status as of 2026-11-19 (initial analysis). Nothing here was fixed; these are ob
 - Not verified: hot-plug by hand, deploy with `-Native` into the real `dist\`, serial/HID/BLE data
   transfer (not implemented), a machine without MSYS2.
 
+## Site icons and the TLS stall (2026-12-04)
+
+- On the user's PC the first TLS handshake of a process takes 42 s with Qt 6.12.1's Schannel backend
+  (the only real backend deployed); later ones take under 0.5 s. Root cause inside the stall unknown.
+- The old 8 s timeout and "ask once per start" left web cards on letter tiles. Now
+  `appcore.cpp` waits 60 s and makes up to 3 lookups, 15 s apart (`retryFavicon`).
+- Software icons were not affected (shell icons rendered in the picker).
+- Still letter tiles: sites that refuse the request (Udemy), `http`-only sites and custom ports
+  (lookup is always `https://host`).
+- Do not read a Qt network timeout here as "offline": check against the stall first.
+
 ## Limits stated by the project
 
 - "Check for Updates" only reports the version; no update server.
