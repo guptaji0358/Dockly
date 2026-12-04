@@ -1,5 +1,6 @@
 #include "appcore.h"
 #include "httpfetch.h"
+#include <QBuffer>
 #include <QRandomGenerator>
 #include <QRegularExpression>
 #include <QMessageAuthenticationCode>
@@ -751,6 +752,28 @@ private slots:
         const int first = lookups;
         QTRY_VERIFY_WITH_TIMEOUT(lookups > first, 25000); // the second try
         core->removeItem(id);
+    }
+
+    // An .ico usually lists its smallest size first; the card wants the largest.
+    void iconFileGivesItsLargestSize()
+    {
+        QByteArray header, data;
+        QDataStream out(&header, QIODevice::WriteOnly);
+        out.setByteOrder(QDataStream::LittleEndian);
+        const int sizes[] = {16, 128, 32};
+        out << quint16(0) << quint16(1) << quint16(3);
+        for (int px : sizes) {
+            QImage img(px, px, QImage::Format_ARGB32);
+            img.fill(Qt::red);
+            QByteArray png;
+            QBuffer buffer(&png);
+            QVERIFY(buffer.open(QIODevice::WriteOnly) && img.save(&buffer, "PNG"));
+            out << quint8(px) << quint8(px) << quint8(0) << quint8(0) << quint16(1) << quint16(32)
+                << quint32(png.size()) << quint32(6 + 3 * 16 + data.size());
+            data += png;
+        }
+        QCOMPARE(AppCore::largestImage(header + data).width(), 128);
+        QVERIFY(AppCore::largestImage("<html>no icon</html>").isNull());
     }
 
     // The downloader behind site icons: follows a redirect, reports the status and final address,
