@@ -27,7 +27,15 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
   `Glass`, `HudField`, `AppButton`, `Icon`, `SiteIcon`.
 - Background/effects: `Nebula` (gradient / aurora shader / star field by GPU level),
   `Fx` (singleton deciding which effects run), `shaders/aurora.frag` (compiled to `.qsb`).
-- Settings widgets: `SettingGroup`, `SettingCheck`, `SettingCombo`.
+- Settings widgets: `SettingGroup`, `SettingCheck`, `SettingCombo`, `SettingRow` (label column +
+  wrapping controls; stacks below 440 px), `SettingSpin`, `SettingHint`. Put any new labelled control
+  in a `SettingRow`, and use `AppButton` for actions.
+- `SettingGroup`'s default content slot is the alias `rows`: a card must not declare its own `rows`
+  property, or all its children vanish (this blanked Startup management until 2026-12-04).
+- `SettingsPage` sizes its `StackLayout` to the current section only and caps card width at 820.
+- Button and field tints derive from `th.text` (white alpha was invisible on light themes).
+- `--uiscript` click coordinates are screenshot pixels (logical x display scale), and a real mouse
+  over the test window can disturb a run.
 
 ## Dialogs (`qml/dialogs/`)
 
