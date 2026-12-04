@@ -21,16 +21,18 @@ Status as of 2026-11-19 (initial analysis). Nothing here was fixed; these are ob
 - Not verified: hot-plug by hand, deploy with `-Native` into the real `dist\`, serial/HID/BLE data
   transfer (not implemented), a machine without MSYS2.
 
-## Site icons and the TLS stall (2026-12-04)
+## Site icons: the TLS stall and its fix (2026-12-04)
 
-- On the user's PC the first TLS handshake of a process takes 42 s with Qt 6.12.1's Schannel backend
-  (the only real backend deployed); later ones take under 0.5 s. Root cause inside the stall unknown.
-- The old 8 s timeout and "ask once per start" left web cards on letter tiles. Now
-  `appcore.cpp` waits 60 s and makes up to 3 lookups, 15 s apart (`retryFavicon`).
-- Software icons were not affected (shell icons rendered in the picker).
-- Still letter tiles: sites that refuse the request (Udemy), `http`-only sites and custom ports
-  (lookup is always `https://host`).
-- Do not read a Qt network timeout here as "offline": check against the stall first.
+- Cause (stack trace): Qt 6.12.1's Schannel plugin calls `CertGetCertificateChain` on the shared
+  network thread; Windows' connectivity probe blocked about 42 s. curl and WinHTTP are not affected.
+- Fix: `httpfetch.cpp` (WinHTTP, worker pool) serves site icons and the GitHub import. Do not use
+  `QNetworkAccessManager` for HTTPS in the app.
+- `AppCore::prefetchFavicons` asks for every web card at startup; a stored icon evicts only that
+  host's cards (clearing the whole cache cost 0.4-0.7 s of UI thread per site).
+- `.ico` files: the largest frame is used (`AppCore::largestImage`).
+- Open: `in.pinterest.com` often drops the page request from inside the app (Windows error 12030,
+  logged to `dockly.log`) but not from a standalone probe. Cause unknown; the retries may catch it.
+- Still letter tiles: `http`-only sites and custom ports (lookup is always `https://host`).
 
 ## Limits stated by the project
 
