@@ -22,6 +22,8 @@
 #include <QScopeGuard>
 #include <QSettings>
 #include <QTcpSocket>
+#include <QTcpServer>
+#include <QNetworkProxy>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QSqlDatabase>
@@ -687,6 +689,67 @@ private slots:
         core->clearItemIcon(id);
         QCOMPARE(core->pixmapFor(id, 64).toImage(), original.toImage());
         QVERIFY(core->imageFilter().contains("*.png"));
+    }
+
+    // A site's downloaded icon wins over the letter tile in every theme; the tile is only for a
+    // site whose icon is missing or unreadable.
+    void websiteIconBeatsLetterTile()
+    {
+        const QString file = m_dir.path() + "/icons/cached-icon.invalid.png";
+        const auto corner = [this] { // inside the tile, away from its letter; this call is never cached
+            return core->pixmapForNew(LH::Web, "https://cached-icon.invalid", "Cached", 64).toImage().pixelColor(32, 8);
+        };
+        const QColor tile = corner(); // no icon yet
+        QVERIFY(tile.alpha() > 0);
+        QVERIFY(tile != QColor(Qt::red));
+
+        QImage red(128, 128, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        QVERIFY(red.save(file, "PNG"));
+        for (const char *theme : {"light", "dark"}) {
+            for (const char *palette : {"ocean", "forest"}) {
+                core->settings()->set("theme", theme);
+                core->settings()->set("palette", palette);
+                QCOMPARE(corner(), QColor(Qt::red));
+            }
+        }
+
+        QFile broken(file);
+        QVERIFY(broken.open(QIODevice::WriteOnly | QIODevice::Truncate));
+        broken.write("<html>not an image</html>");
+        broken.close();
+        QCOMPARE(corner(), tile);
+        QVERIFY(QFile::remove(file));
+    }
+
+    // A lookup that ends without any icon (here: every request fails) is made again later, not
+    // forgotten until the next start. A local stand-in proxy keeps the test off the network.
+    void failedIconLookupIsRetried()
+    {
+        QTcpServer proxy;
+        QVERIFY(proxy.listen(QHostAddress::LocalHost));
+        int lookups = 0;
+        connect(&proxy, &QTcpServer::newConnection, &proxy, [&] {
+            while (QTcpSocket *c = proxy.nextPendingConnection()) {
+                connect(c, &QTcpSocket::readyRead, c, [c, &lookups] {
+                    if (c->readAll().startsWith("CONNECT retry-icon.invalid:"))
+                        ++lookups;
+                    c->write("HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
+                    c->disconnectFromHost();
+                });
+            }
+        });
+        const QNetworkProxy before = QNetworkProxy::applicationProxy();
+        QNetworkProxy::setApplicationProxy(QNetworkProxy(QNetworkProxy::HttpProxy, "127.0.0.1", proxy.serverPort()));
+        const auto restore = qScopeGuard([before] { QNetworkProxy::setApplicationProxy(before); });
+
+        const QString id = core->addItem(LH::Web, "Retry", "https://retry-icon.invalid");
+        QVERIFY(!core->pixmapOriginal(id, 64).isNull()); // starts the first lookup
+        QTRY_VERIFY_WITH_TIMEOUT(lookups > 0, 5000);
+        QTest::qWait(1000); // let the first lookup finish
+        const int first = lookups;
+        QTRY_VERIFY_WITH_TIMEOUT(lookups > first, 25000); // the second try
+        core->removeItem(id);
     }
 
     void backupRestoreRoundTrip()
