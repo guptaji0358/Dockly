@@ -8,8 +8,10 @@ AppDialog {
     property var labels: []
     property int dangerIndex: -1
     property var callback: null
+    property var icons: []   // optional icon name per button
 
-    function ask(title, text, labels, callback, dangerIndex) {
+    function ask(title, text, labels, callback, dangerIndex, icons) {
+        dlg.icons = icons || []
         dlg.title = title
         dlg.text = text
         dlg.labels = labels
@@ -37,6 +39,7 @@ AppDialog {
                 required property int index
                 required property var modelData
                 text: modelData
+                iconName: dlg.icons[index] ?? ""
                 primary: index === 0 && dlg.dangerIndex !== 0 && dlg.labels.length > 1
                 danger: index === dlg.dangerIndex
                 onClicked: {
