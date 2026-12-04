@@ -22,6 +22,7 @@ add_library(lhcore STATIC
     ${LH_INCLUDE}/hotkey.h ${LH_SRC}/hotkey.cpp
     ${LH_INCLUDE}/dockguard.h ${LH_SRC}/dockguard.cpp
     ${LH_INCLUDE}/connectors.h ${LH_SRC}/connectors.cpp
+    ${LH_INCLUDE}/pyhelper.h ${LH_SRC}/pyhelper.cpp
     ${LH_INCLUDE}/sites.h ${LH_SRC}/sites.cpp
     ${LH_INCLUDE}/runningapps.h ${LH_SRC}/runningapps.cpp
     ${LH_INCLUDE}/procinspect.h ${LH_SRC}/procinspect.cpp ${LH_SRC}/procinspect_attr.cpp ${LH_SRC}/procinspect_win.cpp

@@ -19,6 +19,7 @@
 #include <vector>
 #include "itemmodel.h"
 #include "browserdiscovery.h"
+#include "pyhelper.h"
 #include <QDir>
 
 #include <QApplication>
@@ -1825,6 +1826,94 @@ private slots:
         QCOMPARE(list[0].toMap()["target"].toString(), QString("https://qt.io"));
         QCOMPARE(list[1].toMap()["sub"].toString(), QString("Bookmarks bar / Dev"));
         QCOMPARE(core->connectors()->addEntries(list), 2);
+    }
+
+    void helperRepliesAreValidated()
+    {
+        const PyHelper::Result ok = PyHelper::parse(
+            "{\"v\":1,\"ok\":true,\"entries\":[{\"name\":\"Qt\",\"target\":\"https://qt.io\",\"sub\":\"Dev\"},"
+            "{\"name\":\"Again\",\"target\":\"https://qt.io\"},{\"name\":\"Js\",\"target\":\"javascript:alert(1)\"},"
+            "{\"name\":\"File\",\"target\":\"file:///c:/secret\"},{\"name\":\"No host\",\"target\":\"https://\"},7,{}]}");
+        QVERIFY(ok.error.isEmpty());
+        QCOMPARE(ok.entries.size(), 1);
+        QCOMPARE(ok.entries[0].toMap()["sub"].toString(), QString("Dev"));
+
+        const QByteArray longName = "{\"v\":1,\"ok\":true,\"entries\":[{\"name\":\"" + QByteArray(1000, 'a')
+                                    + "\",\"target\":\"https://qt.io\"}]}";
+        QCOMPARE(PyHelper::parse(longName).entries[0].toMap()["name"].toString().size(), 300);
+
+        for (const char *bad : {"", "not json", "[]", "{\"v\":2,\"ok\":true,\"entries\":[]}", "{\"v\":1,\"ok\":true}",
+                                "{\"v\":1,\"ok\":false}"}) {
+            QVERIFY2(!PyHelper::parse(bad).error.isEmpty(), bad);
+            QVERIFY(PyHelper::parse(bad).entries.isEmpty());
+        }
+        QCOMPARE(PyHelper::parse("{\"v\":1,\"ok\":false,\"error\":\"Nope\"}").error, QString("Nope"));
+    }
+
+    void firefoxBookmarksComeThroughThePythonHelper()
+    {
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine");
+        QVERIFY(!PyHelper::script().isEmpty());
+
+        QTemporaryDir appData;
+        const QString root = appData.path() + "/Mozilla/Firefox";
+        QVERIFY(QDir().mkpath(root + "/Profiles/test.default"));
+        const QByteArray before = qgetenv("APPDATA");
+        const auto restore = qScopeGuard([before] { qputenv("APPDATA", before); });
+        qputenv("APPDATA", appData.path().toLocal8Bit());
+
+        Connectors *cn = core->connectors();
+        QSignalSpy spy(cn, &Connectors::firefoxReady);
+        const auto import = [&] {
+            spy.clear();
+            cn->fetchFirefox();
+            return !spy.isEmpty() || spy.wait(30000);
+        };
+
+        QVERIFY(!cn->firefoxInstalled());
+        QVERIFY(import());
+        QCOMPARE(spy.first().at(1).toString(), QString("No Firefox profile with bookmarks was found."));
+
+        QFile ini(root + "/profiles.ini");
+        QVERIFY(ini.open(QIODevice::WriteOnly));
+        ini.write("[Profile0]\nName=default\nIsRelative=1\nPath=Profiles/test.default\n");
+        ini.close();
+        QVERIFY(cn->firefoxInstalled());
+
+        // Firefox's layout, in WAL mode and left open so the rows are still in places.sqlite-wal
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "ff_fixture");
+            db.setDatabaseName(root + "/Profiles/test.default/places.sqlite");
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            for (const char *sql : {
+                     "PRAGMA journal_mode=WAL",
+                     "CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT)",
+                     "CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER, parent INTEGER,"
+                     " position INTEGER, title TEXT, guid TEXT)",
+                     "INSERT INTO moz_places VALUES (1,'https://qt.io/'),(2,'https://doc.qt.io/'),"
+                     "(3,'javascript:alert(1)'),(4,'https://tagged.example/')",
+                     "INSERT INTO moz_bookmarks VALUES"
+                     " (1,2,NULL,0,0,'','root________'),(2,2,NULL,1,0,'toolbar','toolbar_____'),"
+                     " (3,2,NULL,1,1,'tags','tags________'),(4,2,NULL,2,1,'Dev','aaaaaaaaaaaa'),"
+                     " (5,1,1,2,0,'Qt \xc3\xa9','bbbbbbbbbbbb'),(6,1,2,4,0,'Docs','cccccccccccc'),"
+                     " (7,1,3,2,2,'Bad','dddddddddddd'),(8,2,NULL,3,0,'a tag','eeeeeeeeeeee'),"
+                     " (9,1,4,8,0,'Tagged','ffffffffffff')"})
+                QVERIFY2(q.exec(QString::fromUtf8(sql)), sql);
+
+            QVERIFY(import());
+        }
+        QSqlDatabase::removeDatabase("ff_fixture");
+
+        QCOMPARE(spy.first().at(1).toString(), QString());
+        const QVariantList list = spy.first().at(0).toList();
+        QCOMPARE(list.size(), 2); // the javascript: bookmark and the tag copy are left out
+        QCOMPARE(list[0].toMap()["name"].toString(), QString::fromUtf8("Qt \xc3\xa9"));
+        QCOMPARE(list[0].toMap()["sub"].toString(), QString("Bookmarks toolbar"));
+        QCOMPARE(list[1].toMap()["target"].toString(), QString("https://doc.qt.io/"));
+        QCOMPARE(list[1].toMap()["sub"].toString(), QString("Bookmarks toolbar / Dev"));
+        QVERIFY(!cn->firefoxBusy());
     }
 
     static int siteIndex(Sites *s, const QString &id)

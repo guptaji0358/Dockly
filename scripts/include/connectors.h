@@ -23,6 +23,7 @@ class Connectors : public QObject
     Q_PROPERTY(QString pairingCode READ pairingCode NOTIFY bridgeChanged)
     Q_PROPERTY(int received READ received NOTIFY receivedChanged)
     Q_PROPERTY(bool busy READ busy NOTIFY busyChanged)
+    Q_PROPERTY(bool firefoxBusy READ firefoxBusy NOTIFY firefoxBusyChanged)
 
 public:
     explicit Connectors(AppCore *core);
@@ -36,6 +37,7 @@ public:
     QString pairingCode() const;
     int received() const { return m_received; }
     bool busy() const { return m_busy; }
+    bool firefoxBusy() const { return m_firefoxBusy; }
 
     Q_INVOKABLE void regenerateToken();
     Q_INVOKABLE void copyPairingCode();
@@ -46,6 +48,8 @@ public:
     Q_INVOKABLE QVariantList browserBookmarks(const QString &browser) const;
     Q_INVOKABLE QVariantList bookmarksFromFile(const QString &path) const; // Chrome-format Bookmarks file
     Q_INVOKABLE QVariantList vscodeRecent() const;
+    Q_INVOKABLE bool firefoxInstalled() const;
+    Q_INVOKABLE void fetchFirefox();                                   // async -> firefoxReady (Python helper)
     Q_INVOKABLE void fetchGithub(const QString &user);                 // async -> githubReady
     Q_INVOKABLE int addEntries(const QVariantList &entries);           // [{name, target}] as web shortcuts
     Q_INVOKABLE int addEntriesToNewCollection(const QVariantList &entries, const QString &name); // same, grouped in a new collection
@@ -55,6 +59,8 @@ signals:
     void receivedChanged();
     void busyChanged();
     void githubReady(const QVariantList &entries, const QString &error);
+    void firefoxBusyChanged();
+    void firefoxReady(const QVariantList &entries, const QString &error);
 
 private:
     QString tokenPath() const;
@@ -74,4 +80,5 @@ private:
     QString m_token;
     int m_received = 0;
     bool m_busy = false;
+    bool m_firefoxBusy = false;
 };
