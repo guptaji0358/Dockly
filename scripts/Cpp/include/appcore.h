@@ -29,7 +29,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 
-class QNetworkAccessManager;
 
 // Owns settings, the SQLite databases, launching and validation.
 // The QML interface talks to this class and ItemModel. Only a small row cache lives in
@@ -53,6 +52,7 @@ class AppCore : public QObject
 public:
     static AppCore *instance();
     static QIcon appIcon();
+    static QImage largestImage(QByteArray data); // the biggest picture in an image file (.ico holds several)
 
     // Loads settings, opens the databases (creating them on first run), starts background checks.
     void init();
@@ -226,12 +226,15 @@ private:
     void migrateLegacyJson();
     void applyStartWithWindows();
     void requestFavicon(const QString &host);
+    void requestFaviconFor(const Item &it); // only when the card's site icon is missing or small
+    void prefetchFavicons();                // every web card, so a page is ready before it is opened
     QString faviconPath(const QString &host) const;
     QPixmap originalPixmap(const Item &it, int size);
     QPixmap letterTile(const QString &seed, const QString &label, int size) const;
     void fetchFavicon(const QString &host, const QUrl &pageUrl);
     void tryIcon(const QString &host, const QList<QUrl> &candidates, const QImage &best = {});
     void storeIcon(const QString &host, const QImage &img);
+    bool retryFavicon(const QString &host); // false once the host has had all its tries
 
     AppSettings *m_settings;
     Theme *m_theme;
@@ -270,8 +273,8 @@ private:
     QMultiHash<QString, QString> m_pixIndex; // owner (item id / file path) -> cache keys
     QTimer m_trimTimer;
     qint64 m_lastInput = 0;
-    QNetworkAccessManager *m_net = nullptr;
     QSet<QString> m_faviconRequested;
+    QHash<QString, int> m_faviconFailures; // host -> lookups that ended without any icon
 
     QFutureWatcher<ScanReport> m_scanWatcher;
     ScanReport m_lastScan;
@@ -299,7 +302,6 @@ private:
     QString newCollection(const QString &name, bool own);
     QJsonObject iconsOf(const QJsonObject &data) const;
     void unpackIcons(const QJsonObject &icons, QJsonObject *data) const;
-    static void capReply(class QNetworkReply *reply);
     void shutdownGuard();
     QVector<std::array<QString, 3>> softwareCardsRaw() const;
     std::atomic_bool m_guardCancel{false};

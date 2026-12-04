@@ -21,6 +21,19 @@ Status as of 2026-11-19 (initial analysis). Nothing here was fixed; these are ob
 - Not verified: hot-plug by hand, deploy with `-Native` into the real `dist\`, serial/HID/BLE data
   transfer (not implemented), a machine without MSYS2.
 
+## Site icons: the TLS stall and its fix (2026-12-04)
+
+- Cause (stack trace): Qt 6.12.1's Schannel plugin calls `CertGetCertificateChain` on the shared
+  network thread; Windows' connectivity probe blocked about 42 s. curl and WinHTTP are not affected.
+- Fix: `httpfetch.cpp` (WinHTTP, worker pool) serves site icons and the GitHub import. Do not use
+  `QNetworkAccessManager` for HTTPS in the app.
+- `AppCore::prefetchFavicons` asks for every web card at startup; a stored icon evicts only that
+  host's cards (clearing the whole cache cost 0.4-0.7 s of UI thread per site).
+- `.ico` files: the largest frame is used (`AppCore::largestImage`).
+- Open: `in.pinterest.com` often drops the page request from inside the app (Windows error 12030,
+  logged to `dockly.log`) but not from a standalone probe. Cause unknown; the retries may catch it.
+- Still letter tiles: `http`-only sites and custom ports (lookup is always `https://host`).
+
 ## Limits stated by the project
 
 - "Check for Updates" only reports the version; no update server.

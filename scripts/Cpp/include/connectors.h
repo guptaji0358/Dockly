@@ -6,7 +6,6 @@
 #include <QVariantList>
 
 class AppCore;
-class QNetworkAccessManager;
 class QTcpSocket;
 
 // Connectors link Dockly with other applications:
@@ -76,7 +75,6 @@ private:
     AppCore *m_core;
     QTcpServer m_server;
     QHash<QTcpSocket *, QByteArray> m_buffers;
-    QNetworkAccessManager *m_net = nullptr;
     QString m_token;
     int m_received = 0;
     bool m_busy = false;
