@@ -1405,6 +1405,14 @@ QString AppCore::faviconPath(const QString &host) const
     return m_dataDir + "/icons/" + safe + ".png";
 }
 
+namespace {
+// Qt's first HTTPS handshake in a process can block for most of a minute (42 s measured with the
+// Schannel backend), so a lookup has to outlast that, and one that still ends empty is tried again.
+constexpr int kFaviconTimeoutMs = 60000;
+constexpr int kFaviconRetryMs = 15000;
+constexpr int kFaviconTries = 3;
+} // namespace
+
 // Looks up a site's real icon: the page's own <link rel="icon"> / apple-touch-icon first,
 // then /favicon.ico. The result is cached on disk; until then (or if the site has none) the
 // card shows a coloured letter tile.
@@ -1433,11 +1441,15 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
     QNetworkRequest req(pageUrl);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
     req.setHeader(QNetworkRequest::UserAgentHeader, QStringLiteral("Dockly/%1").arg(version()));
-    req.setTransferTimeout(8000);
+    req.setTransferTimeout(kFaviconTimeoutMs);
     QNetworkReply *reply = m_net->get(req);
     capReply(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, host, pageUrl] {
         reply->deleteLater();
+        // No answer at all (stalled handshake, network down): ask for the page again rather than
+        // settle for the small /favicon.ico. After the last try the usual addresses are still tried.
+        if (!reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).isValid() && retryFavicon(host))
+            return;
         QList<QUrl> candidates;
         // a page cut off by the size cap still has its <head>
         if (reply->error() == QNetworkReply::NoError || reply->error() == QNetworkReply::OperationCanceledError) {
@@ -1474,6 +1486,19 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
     });
 }
 
+// Looks the site up again a little later, up to kFaviconTries lookups in all. The host stays in
+// m_faviconRequested until then, so repaints do not start a second one.
+bool AppCore::retryFavicon(const QString &host)
+{
+    if (++m_faviconFailures[host] >= kFaviconTries)
+        return false;
+    QTimer::singleShot(kFaviconRetryMs, this, [this, host] {
+        m_faviconRequested.remove(host);
+        requestFavicon(host);
+    });
+    return true;
+}
+
 // Tries the candidates in order and keeps the first one that is at least 64px, since a 16px or
 // 32px favicon turns soft when it is scaled up to a card. If none is that large, the biggest one
 // seen is kept.
@@ -1482,11 +1507,13 @@ void AppCore::tryIcon(const QString &host, const QList<QUrl> &candidates, const 
     if (candidates.isEmpty()) {
         if (!best.isNull())
             storeIcon(host, best);
-        return; // otherwise keep the letter tile
+        else
+            retryFavicon(host);
+        return; // without an icon the card keeps the letter tile
     }
     QNetworkRequest req(candidates.first());
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::NoLessSafeRedirectPolicy);
-    req.setTransferTimeout(8000);
+    req.setTransferTimeout(kFaviconTimeoutMs);
     QNetworkReply *reply = m_net->get(req);
     capReply(reply);
     connect(reply, &QNetworkReply::finished, this, [this, reply, host, candidates, best] {
@@ -2000,6 +2027,7 @@ void AppCore::clearCache()
     clearPixCache();
     m_cache.clear();
     m_faviconRequested.clear();
+    m_faviconFailures.clear();
     ++m_iconVersion;
     emit iconsChanged();
     emit message(QStringLiteral("Cache cleared (%1 file(s)).").arg(files.size()));

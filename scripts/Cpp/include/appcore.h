@@ -232,6 +232,7 @@ private:
     void fetchFavicon(const QString &host, const QUrl &pageUrl);
     void tryIcon(const QString &host, const QList<QUrl> &candidates, const QImage &best = {});
     void storeIcon(const QString &host, const QImage &img);
+    bool retryFavicon(const QString &host); // false once the host has had all its tries
 
     AppSettings *m_settings;
     Theme *m_theme;
@@ -272,6 +273,7 @@ private:
     qint64 m_lastInput = 0;
     QNetworkAccessManager *m_net = nullptr;
     QSet<QString> m_faviconRequested;
+    QHash<QString, int> m_faviconFailures; // host -> lookups that ended without any icon
 
     QFutureWatcher<ScanReport> m_scanWatcher;
     ScanReport m_lastScan;
