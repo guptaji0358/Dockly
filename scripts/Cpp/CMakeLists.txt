@@ -1,11 +1,11 @@
 # Core library, test executable and launcher stub. Layout:
 #   include/  headers          src/  implementation (.cpp)          main/  entry points (app DLL, launcher)
-# Tests are in ../tests.
+# Tests are in ../Tests.
 
 set(LH_INCLUDE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 set(LH_SRC     ${CMAKE_CURRENT_SOURCE_DIR}/src)
 set(LH_MAIN    ${CMAKE_CURRENT_SOURCE_DIR}/main)
-set(LH_TESTS   ${CMAKE_SOURCE_DIR}/tests)
+set(LH_TESTS   ${CMAKE_SOURCE_DIR}/scripts/Tests)
 set(LH_INCLUDE ${LH_INCLUDE} PARENT_SCOPE)
 set(LH_SRC     ${LH_SRC}     PARENT_SCOPE)
 set(LH_MAIN    ${LH_MAIN}    PARENT_SCOPE)
@@ -45,7 +45,7 @@ target_link_libraries(lhcore PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network
 
 # core_test.exe
 find_package(Qt6 REQUIRED COMPONENTS Test)
-include(${CMAKE_SOURCE_DIR}/cmake/native.cmake)
+include(${CMAKE_SOURCE_DIR}/scripts/CMake/native.cmake)
 qt_add_executable(core_test ${LH_TESTS}/core_test.cpp)
 if(WIN32)
     target_link_libraries(lhcore PUBLIC psapi dwmapi pdh version ole32 shell32 uuid gdi32 crypt32)

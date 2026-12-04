@@ -19,7 +19,7 @@ is best and brings improvements.
 
 ## State (2026-12-03)
 
-- `scripts\build.ps1` build and all 4 ctest suites passed. The Connectors page was checked by
+- `scripts\PowerShell\build.ps1` build and all 4 ctest suites passed. The Connectors page was checked by
   screenshot from a scratch copy; the Firefox button was not clicked in the running app.
 - Not tried against a real Firefox (none installed on this machine).
 - 2026-12-04 later: `dist\` was redeployed (18:29, has the helper and Python) and running. The three

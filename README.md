@@ -4,14 +4,16 @@ A launcher / hub / shortcut plate for Windows, built with C++17 and Qt 6 (Qt Qui
 One core library, one frontend (`Dockly.exe`):
 
 ```
-cpp/      C++ code: include/ (headers), src/ (.cpp), main/ (app and launcher entry points)
-          core logic (SQLite, settings, launching, tray, theme ...) builds into the static lib lhcore
-qml/      Qt Quick frontend (DocklyApp.dll): honeycomb / orbit / grid layouts, radial ring, GLSL aurora shader
-native/   Rust layer (dockly_native.dll)
-tests/    QtTest suites and the test-only DLL
-scripts/  build.ps1, get-python.ps1
-cmake/    CMake helpers and templates
-connectors/  browser extension and the Python import helper
+scripts/  all application source and build scripts
+  Cpp/          include/ (headers), src/ (.cpp), main/ (app and launcher entry points);
+                core logic (SQLite, settings, launching, tray, theme ...) builds into the static lib lhcore
+  Qml/          Qt Quick frontend (DocklyApp.dll): honeycomb / orbit / grid layouts, radial ring, GLSL aurora shader
+  Rust/         Rust layer (dockly_native.dll)
+  Tests/        QtTest suites and the test-only DLL
+  Connectors/   browser extension and the Python import helper
+  CMake/        CMake helpers and templates
+  PowerShell/   build.ps1, get-python.ps1
+website/  the website (its own project)
 docs/     design documents
 build.bat build, deploy, commit and launch
 out/dist/     generated, git-ignored: the runnable app (Dockly.exe, resources/) and build/ (compiler output, tests)
@@ -35,8 +37,8 @@ The **Connectors** tab links Dockly with other apps:
 
 | Connector | What it does |
 |---|---|
-| Chrome / Edge / Brave | Browser extension (`connectors/browser`): add the current page, a link or all tabs as web shortcuts. Dockly listens on `127.0.0.1` only, requires a pairing code (secret token), accepts only `http(s)` links and answers cross-origin requests only for browser extensions. Load it via `chrome://extensions` > Developer mode > Load unpacked. The popup shows the site a page will be filed under (and "Already in Dockly"), lets you pick the group, make a new site from the current host, choose individual tabs, and browse your sites; the toolbar badge shows a check for saved pages and `+` for pages one of your sites covers. Shortcuts: `Alt+Shift+D` adds the page, `Alt+Shift+T` adds all tabs. |
-| Browser bookmarks | Pick bookmarks from Chrome, Edge, Brave or Firefox and pin them. The Firefox import runs on Dockly's own Python; nothing needs to be installed. When building from source, run `scripts\get-python.ps1` once first. |
+| Chrome / Edge / Brave | Browser extension (`scripts/Connectors/browser`): add the current page, a link or all tabs as web shortcuts. Dockly listens on `127.0.0.1` only, requires a pairing code (secret token), accepts only `http(s)` links and answers cross-origin requests only for browser extensions. Load it via `chrome://extensions` > Developer mode > Load unpacked. The popup shows the site a page will be filed under (and "Already in Dockly"), lets you pick the group, make a new site from the current host, choose individual tabs, and browse your sites; the toolbar badge shows a check for saved pages and `+` for pages one of your sites covers. Shortcuts: `Alt+Shift+D` adds the page, `Alt+Shift+T` adds all tabs. |
+| Browser bookmarks | Pick bookmarks from Chrome, Edge, Brave or Firefox and pin them. The Firefox import runs on Dockly's own Python; nothing needs to be installed. When building from source, run `scripts\PowerShell\get-python.ps1` once first. |
 | GitHub | Pin any user's public repositories (no sign-in). |
 | Visual Studio Code | Pin recent folders / workspaces; they open in VS Code (`vscode://`). |
 
@@ -57,11 +59,11 @@ The **Sites** tab keeps links to the websites you use most (GitHub, ChatGPT, Cla
 ## Build
 
 ```powershell
-.\scripts\build.ps1            # build into .\out\dist\build
-.\scripts\build.ps1 -Deploy    # also copy Qt runtime into .\out\dist (to run on any PC, copy it without out\dist\build)
+.\scripts\PowerShell\build.ps1            # build into .\out\dist\build
+.\scripts\PowerShell\build.ps1 -Deploy    # also copy Qt runtime into .\out\dist (to run on any PC, copy it without out\dist\build)
 ```
 
-Needs Qt 6.12 (MinGW 64) + CMake + Ninja and Rust (`cargo` on PATH); adjust `$qtRoot` in `scripts/build.ps1` if Qt lives elsewhere.
+Needs Qt 6.12 (MinGW 64) + CMake + Ninja and Rust (`cargo` on PATH); adjust `$qtRoot` in `scripts/PowerShell/build.ps1` if Qt lives elsewhere.
 Open the top-level `CMakeLists.txt` in Qt Creator to work on it there.
 
 ## Data: two SQLite files, read on demand
@@ -106,7 +108,7 @@ catalog instead of becoming cards; the old file is renamed `data.json.migrated`)
 * **View toolbar** next to the search box on every page: Grid / List / Compact switch and a
   card-size slider (these moved out of Settings).
 * **Custom SVG icons**: the whole icon set (navigation, toolbar, card buttons, warnings, the
-  rocket logo / app icon) is drawn from SVG markup embedded in `cpp/src/iconpack.cpp`; any colour
+  rocket logo / app icon) is drawn from SVG markup embedded in `scripts/Cpp/src/iconpack.cpp`; any colour
   is applied at render time, so icons follow the skin.
 * **Web shortcuts show the site's real icon**: the page's `<link rel="icon">` / apple-touch-icon,
   then `/favicon.ico`, cached on disk. Until it arrives (or if a site has none) the card shows a

@@ -1,8 +1,8 @@
 # Puts Dockly's own Python in .\out\third_party\python (git-ignored). Nothing is installed on the PC:
-# no PATH or registry changes. Run once after cloning:  .\scripts\get-python.ps1
+# no PATH or registry changes. Run once after cloning:  .\scripts\PowerShell\get-python.ps1
 # To update, change $version and $sha256 and delete .\out\third_party\python.
 $ErrorActionPreference = 'Stop'
-Set-Location (Split-Path $PSScriptRoot -Parent)
+Set-Location (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) # the repository root
 
 $version = '3.13.15'
 $sha256 = 'D1F04D990AEE1253D8569E8E5104E30FA9F5FA830899F14843448872D936A2CF'

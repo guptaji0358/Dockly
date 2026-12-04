@@ -1,7 +1,7 @@
-# QML frontend (`qml/`)
+# QML frontend (`scripts/Qml/`)
 
 One QML module `DocklyUI` (version 1.0, `NO_PLUGIN`) inside `DocklyApp.dll`; every file must be
-listed in `qml/CMakeLists.txt` `QML_FILES` or it will not be compiled in. `components/Fx.qml` is a
+listed in `scripts/Qml/CMakeLists.txt` `QML_FILES` or it will not be compiled in. `components/Fx.qml` is a
 singleton (`QT_QML_SINGLETON_TYPE`). QML imports `LH` for enums and `ItemModel`.
 
 ## Root windows (loaded in this order by `app_main.cpp`)
@@ -14,12 +14,12 @@ singleton (`QT_QML_SINGLETON_TYPE`). QML imports `LH` for enums and `ItemModel`.
 
 If fewer than three root objects load, startup fails with a message pointing to `dockly.log`.
 
-## Pages (`qml/pages/`)
+## Pages (`scripts/Qml/pages/`)
 
 `HomePage` (favorites, recents, global search), `CategoryPage` (Software/Documents/Entertainment/
 Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage`, `SettingsPage`.
 
-## Components (`qml/components/`)
+## Components (`scripts/Qml/components/`)
 
 - Cards/layout: `Card`, `Tile` (floating glass hexagon, tilts toward pointer), `ItemGrid`,
   `ItemSpace` (honeycomb/orbit pan-zoom map), `DetailPanel`, `ViewToolbar`.
@@ -37,7 +37,7 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
 - `--uiscript` click coordinates are screenshot pixels (logical x display scale), and a real mouse
   over the test window can disturb a run.
 
-## Dialogs (`qml/dialogs/`)
+## Dialogs (`scripts/Qml/dialogs/`)
 
 `ItemDialog`, `AppDialog`, `PickDialog`, `PickSoftwareDialog` (searchable catalog picker),
 `ChoiceDialog`, `ArgsDialog` (run with arguments), `SiteDialog`, `SiteIconPromptDialog`,

@@ -15,7 +15,7 @@ Do **not** edit `.claude/CLAUDE.md` or anything under `.claude/`. Those remain C
 | File | Use it for | Note |
 |---|---|---|
 | [README.md](README.md) | Product overview, features, build, data layout | Primary human-facing doc |
-| [docs/native-integration-proposal.md](docs/native-integration-proposal.md) | Optional Rust native layer design | Verify against `native/` and CMake |
+| [docs/native-integration-proposal.md](docs/native-integration-proposal.md) | Optional Rust native layer design | Verify against `scripts/Rust/` and CMake |
 | [website/README.md](website/README.md) | Website notes | Only if working on the site |
 | [.claude/CLAUDE.md](.claude/CLAUDE.md) | Claude-only workflow (build/commit, evaluation policy) | Read-only; never edited from here |
 | [.claude/memory/index.md](.claude/memory/index.md) | Claude-only memory map | Read-only inspiration; source wins |
@@ -37,12 +37,12 @@ If a linked file is missing or stale, say so and rely on source. Do not recreate
 
 Dockly: Windows launcher/hub, C++17 + Qt 6 (Qt Quick, GPU rendered). One `Dockly.exe` stub loads `DocklyApp.dll`.
 
-- `cpp/` (`include/`, `src/`, `main/`) → static lib `lhcore`; `tests/` → QtTest suites; `scripts/` → build scripts
-- `qml/` → `DocklyApp.dll`, QML module `DocklyUI`
+- All source is under `scripts/`: `Cpp/` (`include/`, `src/`, `main/`) → static lib `lhcore`; `Tests/` → QtTest suites; `PowerShell/` → build scripts; `CMake/` → helpers
+- `scripts/Qml/` → `DocklyApp.dll`, QML module `DocklyUI`
 - Data: `%APPDATA%\Robin Gupta Studios\Dockly\` (`LH_DATA_DIR` overrides)
-- `connectors/browser/` → Chrome/Edge MV3 extension
-- `native/` → optional Rust layer, CMake `DOCKLY_NATIVE` default OFF
-- Build/test details: `README.md` and `scripts/build.ps1`; run `ctest` in `out/dist/build` with Qt DLLs on PATH
+- `scripts/Connectors/browser/` → Chrome/Edge MV3 extension
+- `scripts/Rust/` → optional Rust layer, CMake `DOCKLY_NATIVE` default OFF
+- Build/test details: `README.md` and `scripts/PowerShell/build.ps1`; run `ctest` in `out/dist/build` with Qt DLLs on PATH
 
 ## Autonomous capability discovery & orchestration
 
@@ -60,7 +60,7 @@ Operate autonomously so the user only needs to state **what** they want:
 |---|---|---|
 | App-to-Website Replicator | [.claude/Skills/app-to-website-replicator/SKILL.md](.claude/Skills/app-to-website-replicator/SKILL.md) | Building or updating a faithful web companion/preview from the app |
 | Code-Lens Dev Workflow | [.claude/Skills/codelens-real-world-development/SKILL.md](.claude/Skills/codelens-real-world-development/SKILL.md) | Substantive coding tasks when Code-Lens MCP tools are available |
-| Native Build & Tests | [scripts/build.ps1](scripts/build.ps1) | C++/Qt build and `ctest` verification (`build.bat`/commit only if asked) |
+| Native Build & Tests | [scripts/PowerShell/build.ps1](scripts/PowerShell/build.ps1) | C++/Qt build and `ctest` verification (`build.bat`/commit only if asked) |
 | Website Build & Preview | [website/scripts/build.mjs](website/scripts/build.mjs), [website/scripts/serve.mjs](website/scripts/serve.mjs) | Building, link-checking, and serving `website/` |
 
 ### Platform hierarchy (no duplication)
@@ -100,12 +100,13 @@ Steps:
 5. If this file would exceed 200 lines, condense it or point to an existing linked doc. Do not create a new memory file without asking.
 6. Updating this file never implies permission to commit, push, build, or edit `.claude/`.
 
-Last auto-update: 2026-11-30 — Enhanced `website/src/connectors.html` with a 12-card codebase-verified integration grid, live demos, filters, and downloadable samples.
+Last auto-update: 2026-12-04 — Moved all application source under `scripts/` (website/ stays at the root).
 
 ## Change log (newest first)
 
 | Date | Change | Verified / next |
 |---|---|---|
+| 2026-12-04 | Source reorganisation: `cpp`, `qml`, `native`, `tests`, `connectors`, `cmake` and the build scripts now live in `scripts/` subfolders; build paths and docs updated. | Build and ctest passed (default and `-Native`). Not verified: `build.bat`, a real `-Deploy`. Not committed. |
 | 2026-11-30 | Enhanced `website/src/connectors.html` (with styles in `website/src/assets/css/styles.css`, JS in `website/src/assets/js/main.js`, and samples in `website/src/assets/samples/`): added interactive integration topology hero, 12 codebase-verified connector cards in `.feature-grid`, category/type/sort/search controls, live demos, expandable setup details, and downloadable API/manifest/bookmark/sites/backup samples. | `node website/scripts/build.mjs` passed (4 pages, 23 assets, link/anchor check). Browser verification was canceled by user prior to completion; committed as `15`. |
 | 2026-11-30 | Restored `.feature-grid` in `website/src/features.html` and expanded it to 15 codebase-audited capabilities (adding Edge Dock & DockGuard, Running Apps & focus cycling, Auto-Relocate, Hidden Software Catalog, ProcInspect & Startup Manager, PerfMonitor Auto-Lite, and XInput Gamepad) with category filters, keyword search, embedded live demos, and real downloadable samples in `website/src/assets/samples/`. | `node scripts/build.mjs` passed (4 pages, 20 assets); browser verification passed on desktop (1440×900) and mobile (390×844) across all 15 cards, filters, demos, 4 sample downloads (HTTP 200), and `index.html` with 0 console errors. |
 | 2026-11-30 | Redesigned `website/src/features.html` (with supporting CSS in `website/src/assets/css/styles.css` and JS in `website/src/assets/js/main.js`): added interactive Hero Spatial & Radial Ring stage, 4-Act Feature Theater (layouts/size, playable `Alt+Space` quick launcher, sequential workspace launcher & smart drop router, Sites & self-healing target check), SQLite Data Inspector, and live Skin/Accent/GPU Studio. | `node scripts/build.mjs` passed (4 pages, 16 assets, link/anchor check); browser verification passed on desktop (1440×900) and mobile (390×844) across `features.html` and `index.html` with 0 console errors. |

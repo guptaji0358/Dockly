@@ -1,10 +1,10 @@
 ﻿# Configure + build Dockly with the Qt 6.12.1 MinGW kit, then (optionally) deploy.
-#   .\scripts\build.ps1            incremental build into .\out\dist\build (Ninja recompiles only what changed)
-#   .\scripts\build.ps1 -Deploy    build + copy Qt DLLs/plugins into .\out\dist so Dockly.exe runs anywhere
-#   .\scripts\build.ps1 -Native    also add the hardware bridge; combines with -Deploy
-# The Rust code in .\native is part of every build, so cargo must be on PATH.
+#   .\scripts\PowerShell\build.ps1            incremental build into .\out\dist\build (Ninja recompiles only what changed)
+#   .\scripts\PowerShell\build.ps1 -Deploy    build + copy Qt DLLs/plugins into .\out\dist so Dockly.exe runs anywhere
+#   .\scripts\PowerShell\build.ps1 -Native    also add the hardware bridge; combines with -Deploy
+# The Rust code in .\scripts\Rust is part of every build, so cargo must be on PATH.
 param([switch]$Deploy, [switch]$Native)
-Set-Location (Split-Path $PSScriptRoot -Parent)
+Set-Location (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) # the repository root
 
 $qtRoot = 'C:\Qt'
 # Use the newest installed Qt 6 MinGW kit and the newest MinGW compiler under Tools, so the script
@@ -56,7 +56,7 @@ if ($Deploy) {
         # Deploy in place (never wipe out\dist: a running Dockly.exe may lock files, and a half-wiped out\dist is broken).
         New-Item -ItemType Directory -Force out\dist\resources\DLLs | Out-Null
         Copy-Item $bin\DocklyApp.dll, $bin\dockly_native.dll out\dist\resources\DLLs\ -Force -ErrorAction Stop
-        windeployqt --release --compiler-runtime --no-translations --qmldir qml --dir out\dist\resources\DLLs $bin\DocklyApp.dll
+        windeployqt --release --compiler-runtime --no-translations --qmldir scripts\Qml--dir out\dist\resources\DLLs $bin\DocklyApp.dll
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         # plugin folders (platforms, qml, styles ...) go up into resources; only loose DLLs stay in resources\DLLs
         foreach ($d in Get-ChildItem out\dist\resources\DLLs -Directory) {
@@ -83,6 +83,6 @@ if ($Deploy) {
         New-Item -ItemType Directory -Force out\dist\resources\python | Out-Null
         Get-ChildItem out\third_party\python -File | ForEach-Object { Sync-IfChanged $_.FullName "out\dist\resources\python\$($_.Name)" }
     } else {
-        Write-Host "WARNING: out\third_party\python is missing, so the Firefox import will not work. Run .\scripts\get-python.ps1"
+        Write-Host "WARNING: out\third_party\python is missing, so the Firefox import will not work. Run .\scripts\PowerShell\get-python.ps1"
     }
 }

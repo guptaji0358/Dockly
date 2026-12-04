@@ -23,9 +23,9 @@ if defined CLEAN (
 )
 
 if defined NODEPLOY (
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\PowerShell\build.ps1
 ) else (
-    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\build.ps1 -Deploy
+    powershell -NoProfile -ExecutionPolicy Bypass -File scripts\PowerShell\build.ps1 -Deploy
 )
 if errorlevel 1 (
     echo.

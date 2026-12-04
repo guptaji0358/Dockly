@@ -3,17 +3,21 @@
 ## Directory map
 
 ```
-CMakeLists.txt        root: C/C++/RC project, Qt6 components, adds cpp/ then qml/
-cmake/version.rc.in   Windows version resource template (lh_add_version_info function)
-cpp/                  C++: include/ headers, src/ implementation, main/ app + launcher entry points
-  CMakeLists.txt      lhcore static lib, test targets (sources in tests/), Dockly launcher stub
-tests/                QtTest suites and native_badabi.c
-scripts/              build.ps1 (configure + build + optional deploy), get-python.ps1
-qml/                  Qt Quick frontend, built into DocklyApp.dll as QML module URI `DocklyUI`
-  components/ dialogs/ pages/ shaders/aurora.frag
-connectors/browser/   Chrome/Edge MV3 extension (copied next to the build output)
-build.bat             wrapper around scripts/build.ps1 + commit/push + launch
-out/dist/                 git-ignored: deployed app; out/dist/build/ holds build output; out/third_party/python is the fetched Python; out/cargo is hand-run cargo output (.cargo/config.toml); any build-*/ ignored too
+CMakeLists.txt        root: C/C++/RC project, Qt6 components, adds scripts/Cpp then scripts/Qml
+                      (binary dirs stay `cpp` and `qml` in the build tree)
+build.bat             wrapper around scripts/PowerShell/build.ps1 + commit/push + launch
+scripts/              all application source (reorganised 2026-12-04; website/ stays at the root)
+  Cpp/                C++: include/ headers, src/ implementation, main/ app + launcher entry points
+    CMakeLists.txt    lhcore static lib, test targets (sources in ../Tests), Dockly launcher stub
+  Qml/                Qt Quick frontend, built into DocklyApp.dll as QML module URI `DocklyUI`
+    components/ dialogs/ pages/ shaders/aurora.frag
+  Rust/               native crate; .cargo/config.toml here only affects cargo run from this folder
+  Tests/              QtTest suites and native_badabi.c
+  Connectors/         browser/ Chrome/Edge MV3 extension, python/ import helper
+                      (copied next to the build output as `connectors/`)
+  CMake/              native.cmake, version.rc.in
+  PowerShell/         build.ps1 (configure + build + optional deploy), get-python.ps1
+out/dist/                 git-ignored: deployed app; out/dist/build/ holds build output; out/third_party/python is the fetched Python; out/cargo is hand-run cargo output (scripts/Rust/.cargo/config.toml); any build-*/ ignored too
 ```
 
 ## CMake targets
@@ -21,21 +25,21 @@ out/dist/                 git-ignored: deployed app; out/dist/build/ holds build
 | Target | Kind | Notes |
 |---|---|---|
 | `lhcore` | static lib | All logic: AppCore, Database, Sites, Connectors, DockGuard, scanner, etc. Links Qt Core/Gui/Widgets/Network/Concurrent/Sql/Svg plus Win32 libs (psapi dwmapi pdh version ole32 shell32 uuid gdi32). Defines `LH_VERSION`. |
-| `core_test` | exe | QtTest, `tests/core_test.cpp`; registered with `add_test` |
+| `core_test` | exe | QtTest, `scripts/Tests/core_test.cpp`; registered with `add_test` |
 | `Dockly` | WIN32 exe | C stub `launcher_main.c`, statically linked, no Qt |
-| `DocklyApp` | shared lib (DLL) | `app_main.cpp` + image providers + QML module; exports `dockly_main`; post-build copies `connectors/` beside it |
+| `DocklyApp` | shared lib (DLL) | `app_main.cpp` + image providers + QML module; exports `dockly_main`; post-build copies `scripts/Connectors/` beside it as `connectors/` |
 
-Rust crate `native/` builds `dockly_native.dll`; the contract is `native/include/dockly_native.h`
+Rust crate `scripts/Rust/` builds `dockly_native.dll`; the contract is `scripts/Rust/include/dockly_native.h`
 (ABI 11). Always built. Replacing C++ with Rust is in progress, module by module: `guard.rs`, `guard_exec.rs`,
 `attribute.rs` hold the guard and attribution decisions ([rust-migration.md](rust-migration.md)); `search.rs`, `sites.rs`, `dock.rs`, `naming.rs` hold search, site, dock and scanner decisions, `scan.rs` + `scan_text.rs` (exports `scan_ffi.rs`) the scanner and browser rules; `bridge.rs` the bridge request checks; `flow.rs`, `flow_exec.rs`, `flow_startup.rs` the executor and startup order; `item.rs` holds
 card keys and tags, linked from `item.cpp` (path cleaning stays `QDir::cleanPath`). The hardware part
 (system info, process memory, device lists/counts) is optional (CMake `DOCKLY_NATIVE`, default
 OFF): only `nativebridge.h/.cpp` calls it, loading the DLL at run time. Used by one startup log line and `--native-report <file>`; no UI. Sources:
-`native/src/` `lib.rs` (exports), `ffi.rs` (boundary), `sysinfo.rs`, `memory.rs`, `devices.rs` +
+`scripts/Rust/src/` `lib.rs` (exports), `ffi.rs` (boundary), `sysinfo.rs`, `memory.rs`, `devices.rs` +
 `devices/os.rs`, `watch.rs`. A layout change touches the header, the Rust asserts, the C++ asserts
-and the ABI number. Wiring: `cmake/native.cmake`. Design: `docs/native-integration-proposal.md`.
+and the ABI number. Wiring: `scripts/CMake/native.cmake`. Design: `docs/native-integration-proposal.md`.
 
-Qt policies QTP0001 / QTP0004 are set to NEW in `qml/CMakeLists.txt`. Shaders compile to `.qsb`
+Qt policies QTP0001 / QTP0004 are set to NEW in `scripts/Qml/CMakeLists.txt`. Shaders compile to `.qsb`
 via `qt_add_shaders` (prefix `/qt/qml/DocklyUI`).
 
 ## Packaging (verified in `launcher_main.c`, `build.ps1`)
@@ -45,7 +49,7 @@ resources`, `QML2_IMPORT_PATH = resources\qml`, loads `resources\DLLs\DocklyApp.
 `dockly_main(argc, argv)`. All Qt DLLs live in `resources\DLLs`; plugin folders and QML modules are
 moved up into `resources\` by `build.ps1` after `windeployqt`.
 
-## Startup sequence (`dockly_main`, `cpp/main/app_main.cpp`)
+## Startup sequence (`dockly_main`, `scripts/Cpp/main/app_main.cpp`)
 
 1. Read `graphicsApi` straight from `settings.json` before any window (software / d3d11 / opengl;
    OpenGL adds 4x MSAA). `LH_NO_GL=1` skips this.

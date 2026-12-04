@@ -1,4 +1,4 @@
-# The Rust native layer (native/), included from cpp/CMakeLists.txt.
+# The Rust native layer (scripts/Rust), included from scripts/Cpp/CMakeLists.txt.
 # Builds dockly_native.dll with cargo, puts it beside the other binaries and adds its tests.
 # lhcore links against it; DOCKLY_NATIVE only adds the run-time loaded hardware bridge.
 
@@ -12,7 +12,7 @@ if(EXISTS ${DN_CARGO_BIN}/gcc.exe)
     list(APPEND DN_ENV "CARGO_TARGET_X86_64_PC_WINDOWS_GNU_LINKER=${DN_CARGO_BIN}/gcc.exe")
 endif()
 
-set(DN_DIR    ${CMAKE_SOURCE_DIR}/native)
+set(DN_DIR    ${CMAKE_SOURCE_DIR}/scripts/Rust)
 set(DN_TARGET ${CMAKE_BINARY_DIR}/native-target)
 set(DN_DLL    ${CMAKE_BINARY_DIR}/dockly_native.dll)
 set(DN_IMPLIB ${DN_TARGET}/release/libdockly_native.dll.a)

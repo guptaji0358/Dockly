@@ -67,4 +67,4 @@ target_link_libraries(DocklyApp PRIVATE lhcore Qt6::Qml Qt6::Quick Qt6::QuickCon
 
 # Browser extension (Chrome / Edge) ships next to the executable.
 add_custom_command(TARGET DocklyApp POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/connectors $<TARGET_FILE_DIR:DocklyApp>/connectors)
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/scripts/Connectors $<TARGET_FILE_DIR:DocklyApp>/connectors)

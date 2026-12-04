@@ -2,7 +2,7 @@
 
 Inventory of 2026-12-03 (after ABI 8; tasks 1 and 2 done in ABI 9, 3 to 5 in ABI 10; 7, 15, 16 in ABI 11), from function lists and spot checks, not a line-by-line read.
 Nothing here is scheduled: ask the user before starting one. Method:
-[rust-migration.md](rust-migration.md). Files are in `cpp/src/`.
+[rust-migration.md](rust-migration.md). Files are in `scripts/Cpp/src/`.
 
 ## Is it worth porting? (assessment 2026-12-03, a judgement, nothing profiled)
 
@@ -49,7 +49,7 @@ No task is a known speed hotspot: measure before porting anything for speed.
 
 | # | Task | Why |
 |---|---|---|
-| 23 | Storage: `database.cpp`, `guardstore.cpp` (SQLite, DPAPI) | needs a SQLite crate; `native/` has no third-party crates |
+| 23 | Storage: `database.cpp`, `guardstore.cpp` (SQLite, DPAPI) | needs a SQLite crate; `scripts/Rust/` has no third-party crates |
 | 24 | JSON files and backup/restore (`sites.json`, settings, export/import) | needs a JSON crate or staying in Qt |
 | 25 | Favicon fetching and the update check | needs an HTTP stack |
 
@@ -61,7 +61,7 @@ providers, `theme.cpp`, `tray.cpp`, `iconpack.cpp`, `app_main.cpp`, `launcher_ma
 
 ## Cleanup inside the Rust layer and follow-ups
 
-- Split the exports in `native/src/lib.rs` (over 600 lines) into one FFI file per module.
+- Split the exports in `scripts/Rust/src/lib.rs` (over 600 lines) into one FFI file per module.
 - The `*_reference.h` headers and their comparison tests were removed 2026-12-04 (user's choice);
   git history has them.
 - Try the dock hover by hand.

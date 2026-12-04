@@ -1,6 +1,6 @@
 # Build, test, commit workflow
 
-## Toolchain (from `scripts/build.ps1`)
+## Toolchain (from `scripts/PowerShell/build.ps1`)
 
 Qt **6.12.1 MinGW 64** at `C:\Qt\6.12.1\mingw_64`, MinGW 15.1 (`C:\Qt\Tools\mingw1510_64`), Ninja,
 CMake under `C:\Qt\Tools` (changed 2026-11-28 after Qt 6.12.0 was replaced). `build.ps1` holds the
@@ -12,8 +12,8 @@ ShaderTools GuiPrivate (+ Test for `core_test`).
 ## Commands
 
 ```powershell
-.\scripts\build.ps1            # incremental build into .\out\dist\build
-.\scripts\build.ps1 -Deploy    # also deploy Qt runtime into .\out\dist
+.\scripts\PowerShell\build.ps1            # incremental build into .\out\dist\build
+.\scripts\PowerShell\build.ps1 -Deploy    # also deploy Qt runtime into .\out\dist
 build.bat                      # build + deploy, then commit/push if commit.txt exists, then launch out\dist\Dockly.exe
 build.bat nodeploy             # build only, launches out\dist\build\Dockly.exe
 build.bat clean                # wipe out\dist (incl. out\dist\build) first (also: clean nodeploy)
@@ -34,7 +34,7 @@ Migration status: [rust-migration.md](rust-migration.md).
 Runs with `LH_DATA_DIR` set (tests included) leave the `HKCU\...\Run\Dockly` autostart entry
 alone since 2026-11-28; builds older than that rewrite it.
 
-`guard_test` (16) and `guard3_test` (28) are separate executables; `core_test` (QtTest, `tests/core_test.cpp`, ~1390 lines, 66 results at the 2026-11-28 audit) is built with the
+`guard_test` (16) and `guard3_test` (28) are separate executables; `core_test` (QtTest, `scripts/Tests/core_test.cpp`, ~1390 lines, 66 results at the 2026-11-28 audit) is built with the
 project and registered via `add_test`. Run `out\dist\build\core_test.exe` (needs the Qt DLLs on PATH) or
 `ctest` in `out\dist\build`. Groups: items/dedupe/status/collections, scanner and naming (synthetic and
 real-machine), catalog, backup/restore, drag-drop routing, quick search ranking and `#` filters,

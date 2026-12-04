@@ -3,7 +3,7 @@
 ## Build and commit
 
 - Build with `build.bat` in the repo root (`build.bat nodeploy` skips the deploy step).
-  It does a clean rebuild through `scripts\build.ps1`, then launches the app.
+  It does a clean rebuild through `scripts\PowerShell\build.ps1`, then launches the app.
 - Commit messages live in `commit.txt` in the repo root. This file is git-ignored,
   so it is never tracked itself.
 - Before running `build.bat`, write the commit message to `commit.txt`.

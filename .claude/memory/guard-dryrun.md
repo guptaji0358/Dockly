@@ -2,7 +2,7 @@
 
 Files: `include/guardengine.h`, `src/guardengine.cpp` (pure `dryRun`, `diffSnapshots`), `guardengine_win.cpp`
 (`collectFacts`: session id + a PROCESS_TERMINATE open-and-close probe), `guardledger.h/.cpp` (schema, restore
-conflict logic, startup plan). Tests: `tests/guard_test.cpp` -> `out\dist\build\guard_test.exe` (16 cases, separate
+conflict logic, startup plan). Tests: `scripts/Tests/guard_test.cpp` -> `out\dist\build\guard_test.exe` (16 cases, separate
 from `core_test.cpp`). No AppCore/UI wiring; the app never creates a ledger.
 
 Gate, poll-diff and restore decisions run in Rust since 2026-12-03 ([rust-migration.md](rust-migration.md)).
