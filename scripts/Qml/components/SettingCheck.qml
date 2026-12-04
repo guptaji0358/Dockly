@@ -5,6 +5,7 @@ import QtQuick.Layouts
 CheckBox {
     id: box
     property string key
+    property string iconName: ""
     readonly property var th: core.theme
 
     checked: core.settings.values[key] === true
@@ -24,7 +25,15 @@ CheckBox {
         color: box.th.text
         wrapMode: Text.Wrap
         verticalAlignment: Text.AlignVCenter
-        leftPadding: box.indicator.width + box.spacing
+        leftPadding: box.indicator.width + box.spacing + (box.iconName !== "" ? 16 + box.spacing : 0)
+        Icon {
+            visible: box.iconName !== ""
+            x: box.indicator.width + box.spacing
+            anchors.verticalCenter: parent.verticalCenter
+            name: box.iconName
+            color: core.theme.subtext
+            size: 16
+        }
     }
     indicator: Rectangle {
         implicitWidth: 18
