@@ -2,6 +2,7 @@
 
 #include "appcore.h"
 #include "dockly_native.h"
+#include "pyhelper.h"
 
 #include <QClipboard>
 #include <QCoreApplication>
@@ -465,6 +466,26 @@ QVariantList Connectors::vscodeRecent() const
         out.append(entry(name, "vscode://file/" + path, QDir::toNativeSeparators(path)));
     }
     return out;
+}
+
+bool Connectors::firefoxInstalled() const
+{
+    const QString appData = qEnvironmentVariable("APPDATA");
+    return !appData.isEmpty() && QFile::exists(appData + "/Mozilla/Firefox/profiles.ini");
+}
+
+void Connectors::fetchFirefox()
+{
+    if (m_firefoxBusy)
+        return;
+    m_firefoxBusy = true;
+    emit firefoxBusyChanged();
+    PyHelper::run(this, QStringLiteral("firefox"), [this](const PyHelper::Result &result) {
+        m_firefoxBusy = false;
+        emit firefoxBusyChanged();
+        const bool none = result.error.isEmpty() && result.entries.isEmpty();
+        emit firefoxReady(result.entries, none ? QStringLiteral("No Firefox bookmarks were found.") : result.error);
+    });
 }
 
 void Connectors::fetchGithub(const QString &userIn)

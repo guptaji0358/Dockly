@@ -11,9 +11,16 @@ Item {
     readonly property var cn: core.connectors
     property string githubError: ""
     property string vscodeNote: ""
+    property string firefoxError: ""
+    readonly property int browserCount: page.cn.installedBrowsers().length + (page.cn.firefoxInstalled() ? 1 : 0)
 
     Connections {
         target: page.cn
+        function onFirefoxReady(entries, error) {
+            page.firefoxError = error
+            if (error === "")
+                picker.openWith("Firefox bookmarks", entries, "")
+        }
         function onGithubReady(entries, error) {
             page.githubError = error
             if (error === "")
@@ -182,10 +189,10 @@ Item {
                 // ---- bookmarks ---------------------------------------------------------
                 ConnectorCard {
                     title: "Browser bookmarks"
-                    blurb: "Pick bookmarks from Chrome, Edge or Brave and pin them as web shortcuts."
+                    blurb: "Pick bookmarks from Chrome, Edge, Brave or Firefox and pin them as web shortcuts."
                     iconName: "star"
-                    lamp: page.cn.installedBrowsers().length > 0 ? "on" : "off"
-                    stateText: page.cn.installedBrowsers().length > 0 ? page.cn.installedBrowsers().length + " browser(s) found" : "No browser found"
+                    lamp: page.browserCount > 0 ? "on" : "off"
+                    stateText: page.browserCount > 0 ? page.browserCount + " browser(s) found" : "No browser found"
 
                     Flow {
                         Layout.fillWidth: true
@@ -199,7 +206,14 @@ Item {
                                                            page.cn.browserBookmarks(modelData), "")
                             }
                         }
+                        AppButton {
+                            visible: page.cn.firefoxInstalled()
+                            enabled: !page.cn.firefoxBusy
+                            text: page.cn.firefoxBusy ? "Reading Firefox…" : "Import from Firefox"
+                            onClicked: { page.firefoxError = ""; page.cn.fetchFirefox() }
+                        }
                     }
+                    Text { textFormat: Text.PlainText; visible: page.firefoxError !== ""; text: page.firefoxError; color: page.th.missing; font.pixelSize: 12 }
                 }
 
                 // ---- GitHub --------------------------------------------------------------

@@ -1,30 +1,33 @@
-# Python and C inside Dockly: plan (saved 2026-12-03 for a new session)
+# Python and C inside Dockly: plan and progress
 
 User: integrate Python and C into the app itself (not developer tooling), replacing C++ where that
-is best and brings improvements. Nothing is implemented yet. The user has not approved a first
-step: confirm it before coding. The points below are judgements from the code layout, not
-measurements.
+is best and brings improvements.
 
-## Proposal
+## Plan (order changed by the user 2026-12-03: Firefox import first)
 
-| Order | Part | Replaces | Improvement |
-|---|---|---|---|
-| 1 | Importers: bookmarks, VS Code recent, GitHub | importer code in `connectors.cpp` (task 6) | new source without a C++ rebuild |
-| 2 | New importers, e.g. Firefox bookmarks | new feature | only Chrome, Edge, Brave are read now |
-| 3 | User plugins on the same interface | new feature | users add sources |
+| Part | State |
+|---|---|
+| Helper process (JSON both ways) with Firefox bookmarks | done 2026-12-04 |
+| Ship Dockly's own Python | done 2026-12-04. User: independent and project-level, never a global install |
+| Move bookmarks, VS Code and GitHub importers from `connectors.cpp` to Python | open, ask first |
+| User plugins on the same interface (full user rights: explicit opt-in, last) | open |
 
-- Python as a separate helper process, JSON both ways, started only when importing.
-- Dockly ships its own Python (estimate 15-25 MB extra; `dist\` is 146 MB).
-- C++ validates everything returned and adds the cards.
-- Plugins run with the user's full rights: explicit opt-in, so they come last.
 - C: nothing worth replacing. Keep it for the launcher and the test stub.
 - Keep: QML UI; C++ app core, Qt wiring, Windows adapters, storage; Rust decisions, bridge checks,
   guard order ([rust-migration.md](rust-migration.md)).
+- How the helper works: [connectors-and-sites.md](connectors-and-sites.md).
 
-## State at handover
+## State (2026-12-03)
 
-- Branch `website-dev`, not pushed.
-- Committed: the Clippy fixes in `native/src/` (a681231), the one-line fix in `scripts/build.ps1`
-  (6e4934a) and the memory notes. Nothing needs committing before Python work.
-- No LIAS commit automation here: ask before using plain git.
-- `dist\` is not redeployed and the app was not launched on ABI 11.
+- `scripts\build.ps1` build and all 4 ctest suites passed. The Connectors page was checked by
+  screenshot from a scratch copy; the Firefox button was not clicked in the running app.
+- Not tried against a real Firefox (none installed on this machine).
+- 2026-12-04 later: `dist\` was redeployed (18:29, has the helper and Python) and running. The three
+  Firefox/Python commits were not yet on `origin/website-dev`.
+- The download path of `get-python.ps1` has not been run; `third_party\python` was filled by hand
+  with the same file.
+- The importer move has no measurable speed gain ([performance-audit.md](performance-audit.md)).
+- Seen, not changed: only each Chromium browser's `Default` profile is read; GitHub import stops at
+  100 repos (no paging).
+- No LIAS commit automation here: ask before using plain git. `build.bat` commits and pushes if
+  `commit.txt` exists.
