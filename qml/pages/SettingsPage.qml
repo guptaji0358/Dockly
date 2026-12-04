@@ -300,10 +300,10 @@ Item {
                 SettingGroup {
                     title: "Startup management (optional)"
                     id: startupGroup
-                    property var rows: []
+                    property var entries: []   // not "rows": that is SettingGroup's slot for its children
                     property var ledger: []
                     property string note: ""
-                    function reload() { rows = core.startupRows(); ledger = core.startupLedger() }
+                    function reload() { entries = core.startupRows(); ledger = core.startupLedger() }
                     Component.onCompleted: if (core.settings.values.startupManagement) reload()
                     Text {
                         textFormat: Text.PlainText
@@ -318,7 +318,7 @@ Item {
                     Connections { target: core.settings; function onValuesChanged() { if (core.settings.values.startupManagement) startupGroup.reload() } }
                     Text { textFormat: Text.PlainText; visible: startupGroup.note !== ""; Layout.fillWidth: true; wrapMode: Text.Wrap; color: "#58a6ff"; text: startupGroup.note }
                     Repeater {
-                        model: core.settings.values.startupManagement ? startupGroup.rows : []
+                        model: core.settings.values.startupManagement ? startupGroup.entries : []
                         delegate: RowLayout {
                             required property var modelData
                             Layout.fillWidth: true; spacing: 10
