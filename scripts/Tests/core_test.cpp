@@ -1034,13 +1034,14 @@ private slots:
                             texts << a->text();
             return texts;
         };
-        const QStringList plain = {"Quick launcher", "Show dock", "Manage Dockly...", "Quit"};
+        const QStringList plain = {"Quick launcher\tAlt+Q", "Show dock\tAlt+D", "Manage Dockly...\tAlt+O", "Quit\tAlt+X"};
         core->setActiveShortcuts({}, {});
         TrayController tray(core);
         QCOMPARE(trayTexts(), plain);
         core->setActiveShortcuts("Alt+Space", "Ctrl+Alt+D");
-        QCOMPARE(trayTexts(), QStringList({"Quick launcher\tAlt+Space", "Show dock\tCtrl+Alt+D",
-                                           "Manage Dockly...", "Quit"}));
+        QCOMPARE(trayTexts(), QStringList({QString::fromUtf8("Quick launcher\tAlt+Space  \xc2\xb7  Alt+Q"),
+                                           QString::fromUtf8("Show dock\tCtrl+Alt+D  \xc2\xb7  Alt+D"),
+                                           "Manage Dockly...\tAlt+O", "Quit\tAlt+X"}));
         core->setActiveShortcuts({}, {});
         QCOMPARE(trayTexts(), plain);
     }
