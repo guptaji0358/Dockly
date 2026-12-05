@@ -56,6 +56,7 @@ qt_add_qml_module(DocklyApp
         components/SettingHint.qml
         components/SettingCheck.qml
         components/SettingCombo.qml
+        components/StatusMark.qml
 )
 
 # GPU effects: compiled to .qsb for every graphics API at build time.
