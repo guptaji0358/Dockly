@@ -16,6 +16,10 @@ public:
     // understood or another program already owns the combination.
     bool setSequence(const QString &text);
 
+    // The registered shortcut as menus show it; empty while nothing is registered, so no menu
+    // ever advertises a key that does not work.
+    QString label() const;
+
     bool nativeEventFilter(const QByteArray &eventType, void *message, qintptr *result) override;
 
 signals:
@@ -25,4 +29,5 @@ private:
     void unregisterKey();
     int m_id;
     bool m_registered = false;
+    QString m_text;
 };

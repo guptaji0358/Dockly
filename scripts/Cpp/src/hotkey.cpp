@@ -32,6 +32,7 @@ void GlobalHotkey::unregisterKey()
 bool GlobalHotkey::setSequence(const QString &text)
 {
     unregisterKey();
+    m_text = text;
 #ifdef Q_OS_WIN
     if (text.trimmed().isEmpty())
         return true;
@@ -62,6 +63,15 @@ bool GlobalHotkey::setSequence(const QString &text)
     Q_UNUSED(text)
     return false;
 #endif
+}
+
+QString GlobalHotkey::label() const
+{
+    if (!m_registered)
+        return {};
+    QString s = QKeySequence::fromString(m_text, QKeySequence::PortableText).toString(QKeySequence::PortableText);
+    s.replace(QLatin1String("Meta+"), QLatin1String("Win+")); // Windows' name for the key
+    return s;
 }
 
 bool GlobalHotkey::nativeEventFilter(const QByteArray &eventType, void *message, qintptr *)

@@ -48,6 +48,7 @@ class AppCore : public QObject
     Q_PROPERTY(RunningApps *running READ running CONSTANT)
     Q_PROPERTY(Gamepad *gamepad READ gamepad CONSTANT)
     Q_PROPERTY(PerfMonitor *perf READ perf CONSTANT)
+    Q_PROPERTY(QString launcherShortcut READ launcherShortcut NOTIFY shortcutsChanged)
 
 public:
     static AppCore *instance();
@@ -73,6 +74,18 @@ public:
     bool scanning() const { return m_scanning; }
     QString version() const;
     QString selectedId() const { return m_selectedId; }
+    // The system-wide shortcuts that are really registered, for menu labels (empty = none).
+    // app_main, which owns the hotkeys, reports them after every (re)registration.
+    QString launcherShortcut() const { return m_launcherShortcut; }
+    QString dockShortcut() const { return m_dockShortcut; }
+    void setActiveShortcuts(const QString &launcher, const QString &dock)
+    {
+        if (launcher == m_launcherShortcut && dock == m_dockShortcut)
+            return;
+        m_launcherShortcut = launcher;
+        m_dockShortcut = dock;
+        emit shortcutsChanged();
+    }
     int catalogCount() const { return m_closed ? 0 : m_db.catalogCount(); }
 
     // Row access (cached). Returns an Item with an empty id when it does not exist.
@@ -206,6 +219,7 @@ signals:
     void catalogChanged();
     void selectionChanged();
     void launcherRequested();
+    void shortcutsChanged();
     void message(const QString &text);
     void memoryTrimmed(); // QML: unload pages and images nobody is looking at
 
@@ -252,6 +266,8 @@ private:
     Database m_db;
     mutable QHash<QString, Item> m_cache;
     QString m_selectedId;
+    QString m_launcherShortcut;
+    QString m_dockShortcut;
     QString m_dataDir;
     QTimer m_saveTimer;
     QTimer m_checkTimer;
