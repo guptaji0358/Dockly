@@ -221,6 +221,9 @@ signals:
     void launcherRequested();
     void shortcutsChanged();
     void message(const QString &text, int kind = LH::InfoMessage); // kind: LH::MessageKind
+    // one card was started (or was not): result is LH::LaunchResult; inWorkspace = part of a collection run
+    void launchResult(const QString &id, int result, bool inWorkspace);
+    void favorited(const QString &id); // the user pinned an item
     void memoryTrimmed(); // QML: unload pages and images nobody is looking at
 
 protected:
@@ -262,6 +265,9 @@ private:
     QTimer m_runningSync;
     void syncRunning();                                       // tells RunningApps which programs to look for
     int launchImpl(const QString &id, bool focusIfRunning);
+    int openItem(const QString &id, bool focusIfRunning);
+    int openWorkspace(const QString &collectionId, bool quiet); // quiet: the one run at startup
+    bool m_inWorkspace = false;
     bool m_autoFile = true;
     Database m_db;
     mutable QHash<QString, Item> m_cache;

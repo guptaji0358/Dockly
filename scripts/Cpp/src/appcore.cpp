@@ -24,6 +24,7 @@
 #include <QProcess>
 #include <QRegularExpression>
 #include <QSaveFile>
+#include <QScopedValueRollback>
 #include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
@@ -401,7 +402,7 @@ void AppCore::init()
     if (!startup.isEmpty() && exists(startup))
         QTimer::singleShot(4000, this, [this, startup] {
             if (!m_closed)
-                launchAll(startup);
+                openWorkspace(startup, true);
         });
 }
 
@@ -812,8 +813,11 @@ void AppCore::setFavorite(const QString &id, bool favorite)
 {
     if (!exists(id))
         return;
+    const bool pinned = favorite && !item(id).favorite;
     m_db.setFavorite(id, favorite);
     changed();
+    if (pinned)
+        emit favorited(id);
 }
 
 void AppCore::setItemTags(const QString &id, const QString &tagsText)
@@ -950,6 +954,15 @@ int AppCore::launchNew(const QString &id) { return launchImpl(id, false); }
 
 int AppCore::launchImpl(const QString &id, bool focusIfRunning)
 {
+    const int result = openItem(id, focusIfRunning);
+    const Item it = item(id);
+    if (!it.id.isEmpty() && it.category != LH::Collection) // a collection reports its members one by one
+        emit launchResult(id, result, m_inWorkspace);
+    return result;
+}
+
+int AppCore::openItem(const QString &id, bool focusIfRunning)
+{
     Item it = item(id);
     qInfo() << "launch" << it.name << it.target;
     if (it.id.isEmpty())
@@ -1015,7 +1028,9 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
 // A collection works as a workspace: everything in it opens in order, spaced by the "workspaceDelay"
 // setting so a dozen programs don't fight for the disk and the foreground at once.
 // Returns how many items were queued (the first one opens right away).
-int AppCore::launchAll(const QString &collectionId)
+int AppCore::launchAll(const QString &collectionId) { return openWorkspace(collectionId, false); }
+
+int AppCore::openWorkspace(const QString &collectionId, bool quiet)
 {
     const Item c = item(collectionId);
     if (c.category != LH::Collection || c.id.isEmpty())
@@ -1034,20 +1049,24 @@ int AppCore::launchAll(const QString &collectionId)
     for (int i = 0; i < queue.size(); ++i) {
         const QString id = queue.at(i);
         if (i == 0 || delay == 0) {
+            const QScopedValueRollback<bool> workspace(m_inWorkspace, true);
             if (launch(id) == LH::Launched)
                 ++ok;
             else
                 ++skipped;
         } else {
             QTimer::singleShot(i * delay, this, [this, id] {
-                if (!m_closed)
-                    launch(id);
+                if (m_closed)
+                    return;
+                const QScopedValueRollback<bool> workspace(m_inWorkspace, true);
+                launch(id);
             });
             ++ok;
         }
     }
     emit message(skipped ? QStringLiteral("Opening \"%1\": %2 item(s), %3 couldn't be opened.").arg(c.name).arg(ok).arg(skipped)
-                         : QStringLiteral("Opening \"%1\": %2 item(s).").arg(c.name).arg(ok));
+                         : QStringLiteral("Opening \"%1\": %2 item(s).").arg(c.name).arg(ok),
+                 skipped && !quiet ? LH::AttentionMessage : LH::InfoMessage);
     return ok;
 }
 
@@ -1074,6 +1093,7 @@ bool AppCore::launchAsAdmin(const QString &id)
     }
     m_db.setLastOpened(id);
     changed();
+    emit launchResult(id, LH::Launched, false);
     return true;
 #else
     return false;
@@ -1088,10 +1108,12 @@ bool AppCore::launchWithArgs(const QString &id, const QString &args)
     const bool ok = launchProgram(it.target, args);
     if (!ok) {
         emit message(QStringLiteral("Couldn't start \"%1\" with those arguments.").arg(it.name), LH::FailureMessage);
+        emit launchResult(id, LH::LaunchFailed, false);
         return false;
     }
     m_db.setLastOpened(id);
     changed();
+    emit launchResult(id, LH::Launched, false);
     return true;
 }
 
