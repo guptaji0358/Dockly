@@ -67,6 +67,7 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
   Dock menus take the keyboard while open (`DockGuard::takeKeyboard`/`releaseKeyboard`); an action that opens
   a window must set `dock.menuKeepsFocus`. Record the previous owner (`rememberKeyboardOwner`) before
   `menu.open()`: a Popup.Window activates itself, so asking in `onOpened` returns the menu. Tray keys: `TrayController::eventFilter`, letter in `QAction::data`.
+- Alt+G is owned system-wide by another program on the dev PC, so Process Guard uses Alt+B.
 - Submenu rows come from the menu's `delegate`; without it they get the unstyled default.
 - `--uiscript` only drives the main window; dock menus must be checked on screen (a test copy with
   its own `LH_DATA_DIR`, placed on an edge the running dock does not use).
