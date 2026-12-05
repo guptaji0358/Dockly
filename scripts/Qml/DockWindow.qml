@@ -859,6 +859,7 @@ Window {
         menuAnchor = anchor
         menuSide = side
         placeMenu(menu)
+        dockGuard.rememberKeyboardOwner() // before open(): the popup activates itself
         menu.open()
         placeMenu(menu) // again with the real size, known once the rows exist
     }
@@ -944,6 +945,14 @@ Window {
         contentItem: Rectangle { implicitHeight: 1; color: dock.th.border }
     }
 
+    property bool menuKeepsFocus: false // the chosen action opens something that takes the foreground
+    function endMenuKeyboard() {
+        if (menuOpen)
+            return // another dock menu replaced this one
+        dockGuard.releaseKeyboard(!menuKeepsFocus)
+        menuKeepsFocus = false
+    }
+
     component DockMenu: Menu {
         id: dm
         property string key // on a submenu: the key of the row that opens it
@@ -957,7 +966,10 @@ Window {
             border.color: dock.th.border
             radius: dock.th.radius === 0 ? 0 : 8
         }
+        // the dock window never takes focus, so without this the menu's Alt+keys would go to the other program
+        onOpened: dockGuard.takeKeyboard(contentItem.Window.window)
         onVisibleChanged: if (!visible) {
+            Qt.callLater(dock.endMenuKeyboard)
             hideTimer.interval = dock.collapseDelay
             hideTimer.restart()
             flyTimer.restart() // otherwise a flyout opened before the menu stays on screen
@@ -968,7 +980,7 @@ Window {
         id: tileMenu
         property string itemId
         property bool pinned
-        onOpened: dock.placeMenu(tileMenu)
+        onOpened: { dock.placeMenu(tileMenu); dockGuard.takeKeyboard(contentItem.Window.window) }
         // the menu sits away from the icon, so it names what it acts on
         Entry {
             enabled: false
@@ -1000,8 +1012,8 @@ Window {
 
     DockMenu {
         id: dockMenu
-        onOpened: dock.placeMenu(dockMenu)
-        implicitWidth: Math.max(260, launcherEntry.fitWidth) + leftPadding + rightPadding
+        onOpened: { dock.placeMenu(dockMenu); dockGuard.takeKeyboard(contentItem.Window.window) }
+        implicitWidth: Math.max(300, launcherEntry.fitWidth) + leftPadding + rightPadding
         Entry {
             id: launcherEntry
             text: "Quick launcher (search)"
