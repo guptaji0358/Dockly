@@ -220,7 +220,7 @@ signals:
     void selectionChanged();
     void launcherRequested();
     void shortcutsChanged();
-    void message(const QString &text);
+    void message(const QString &text, int kind = LH::InfoMessage); // kind: LH::MessageKind
     void memoryTrimmed(); // QML: unload pages and images nobody is looking at
 
 protected:
