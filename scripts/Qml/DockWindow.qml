@@ -941,9 +941,12 @@ Window {
     }
 
     component DockMenu: Menu {
+        id: dm
+        property string key // on a submenu: the key of the row that opens it
+        contentItem: MenuList { menu: dm }
         popupType: Popup.Window
         padding: 6
-        implicitWidth: 260 + leftPadding + rightPadding
+        implicitWidth: 300 + leftPadding + rightPadding
         delegate: Entry {} // the row that opens a submenu
         background: Rectangle {
             color: dock.th.surface
