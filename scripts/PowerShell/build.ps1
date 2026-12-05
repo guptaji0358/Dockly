@@ -56,7 +56,7 @@ if ($Deploy) {
         # Deploy in place (never wipe out\dist: a running Dockly.exe may lock files, and a half-wiped out\dist is broken).
         New-Item -ItemType Directory -Force out\dist\resources\DLLs | Out-Null
         Copy-Item $bin\DocklyApp.dll, $bin\dockly_native.dll out\dist\resources\DLLs\ -Force -ErrorAction Stop
-        windeployqt --release --compiler-runtime --no-translations --qmldir scripts\Qml--dir out\dist\resources\DLLs $bin\DocklyApp.dll
+        windeployqt --release --compiler-runtime --no-translations --qmldir scripts\Qml --dir out\dist\resources\DLLs $bin\DocklyApp.dll
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         # plugin folders (platforms, qml, styles ...) go up into resources; only loose DLLs stay in resources\DLLs
         foreach ($d in Get-ChildItem out\dist\resources\DLLs -Directory) {
