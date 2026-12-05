@@ -861,6 +861,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category === LH.Software
             text: "Inspect Processes..."
+            key: "I"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: inspectDialog.openFor(win.ctx.id, win.ctx.name)
@@ -868,6 +869,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category === LH.Software
             text: "Run with Arguments..."
+            key: "R"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: argsDialog.openFor(win.ctx.id, win.ctx.name)
@@ -875,6 +877,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category !== LH.Collection
             text: win.ctx.category === LH.Web ? "Copy Link" : "Copy Path"
+            key: "C"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.copyPath(win.ctx.id)
