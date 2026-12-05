@@ -437,3 +437,39 @@ void DockGuard::liftOf(QWindow *w) const
     Q_UNUSED(w)
 #endif
 }
+
+void DockGuard::rememberKeyboardOwner()
+{
+#ifdef Q_OS_WIN
+    if (!m_keyboardOwner) // a menu replacing another one keeps the first owner
+        m_keyboardOwner = quintptr(GetForegroundWindow());
+#endif
+}
+
+void DockGuard::takeKeyboard(QWindow *menu)
+{
+    if (!menu)
+        return;
+#ifdef Q_OS_WIN
+    // allowed without tricks: the menu is opened by a click on one of our own windows
+    SetForegroundWindow(reinterpret_cast<HWND>(menu->winId()));
+#endif
+    menu->requestActivate();
+}
+
+void DockGuard::releaseKeyboard(bool restore)
+{
+    const quintptr owner = m_keyboardOwner;
+    m_keyboardOwner = 0;
+#ifdef Q_OS_WIN
+    if (!restore || !owner || !IsWindow(reinterpret_cast<HWND>(owner)))
+        return;
+    DWORD pid = 0;
+    GetWindowThreadProcessId(GetForegroundWindow(), &pid);
+    if (pid == GetCurrentProcessId()) // the user may have moved on to another program: leave that alone
+        SetForegroundWindow(reinterpret_cast<HWND>(owner));
+#else
+    Q_UNUSED(restore)
+    Q_UNUSED(owner)
+#endif
+}
