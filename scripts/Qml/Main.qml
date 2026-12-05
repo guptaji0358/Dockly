@@ -753,7 +753,7 @@ ApplicationWindow {
     // menu rows drawn by hand so the text is always readable in every skin (the stock rows follow the OS palette)
     component Entry: MenuItem {
         id: e
-        implicitWidth: 310
+        implicitWidth: 420 // wide enough for the longest row (the Process Guard state)
         implicitHeight: 36
         leftPadding: 16
         rightPadding: 16
@@ -780,7 +780,8 @@ ApplicationWindow {
     component Styled: Menu {
         padding: 6
         // explicit width: the width derived from the custom rows collapsed to just the padding, hiding every entry
-        implicitWidth: 310 + leftPadding + rightPadding
+        implicitWidth: 420 + leftPadding + rightPadding
+        delegate: Entry { arrow: Text { x: parent.width - width - 14; y: (parent.height - height) / 2; text: "\u203a"; color: win.th.subtext; font.pixelSize: 18 } }
         background: Rectangle {
             color: win.th.surface
             border.color: win.th.border
