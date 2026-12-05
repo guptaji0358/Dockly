@@ -28,6 +28,7 @@ out/dist/     generated, git-ignored: the runnable app (Dockly.exe, resources/) 
 - **Quick launcher** - `Alt+Space` (system-wide, changeable in Settings > General) opens a type-to-launch box over whatever you are doing. Best matches first, favourites win ties; empty box shows recents and favourites. `Enter` opens, `Ctrl+Enter` shows in folder, `Esc` closes.
 - **Workspaces** - a collection opens everything in it, one item after another (spacing in Settings > Items). Right-click a collection > *Open at startup* to launch it when Dockly starts.
 - **Quick actions** - right-click a program: *Run as Administrator*, *Run with Arguments...*; any item: *Copy Path / Link*.
+- **Menu shortcuts** - while a right-click or tray menu is open, `Alt` + the letter shown beside a row runs it; the keys do nothing otherwise. The same action keeps the same key: `Alt+O` open, `Alt+E` edit, `Alt+C` copy, `Alt+F` favourite, `Alt+A` administrator, `Alt+X` quit. `Alt+1..9` pick a collection in *Add to Collection*.
 - **Drag and drop** - drop files, folders or links on the window to add them; on a collection card to add them into it; on the dock to pin them. Drag a card from the window onto the dock to pin it.
 - **Colour themes** - Settings > Appearance: Ocean, Forest, Sunset, Rose, Violet, Graphite re-tint the active skin; a custom accent still wins.
 
