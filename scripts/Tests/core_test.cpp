@@ -1046,6 +1046,42 @@ private slots:
         QCOMPARE(trayTexts(), plain);
     }
 
+    void trayMenuShortcutsWorkOnlyWhileItIsOpen()
+    {
+        TrayController tray(core);
+        QMenu *menu = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if (auto *m = qobject_cast<QMenu *>(w))
+                menu = m;
+        QVERIFY(menu);
+        QSignalSpy dock(&tray, &TrayController::dockRequested);
+        QSignalSpy show(&tray, &TrayController::showRequested);
+        QSignalSpy quit(&tray, &TrayController::quitRequested);
+
+        menu->popup(QPoint(100, 100));
+        QTest::keyClick(menu, Qt::Key_Alt);
+        QVERIFY(menu->isVisible()); // Alt alone leaves it open
+        QTest::keyClick(menu, Qt::Key_D);                       // without Alt: nothing
+        QTest::keyClick(menu, Qt::Key_D, Qt::ControlModifier);  // other modifier: nothing
+        QCOMPARE(dock.count(), 0);
+        QTest::keyClick(menu, Qt::Key_D, Qt::AltModifier);
+        QCOMPARE(dock.count(), 1);
+        QVERIFY(!menu->isVisible());
+
+        menu->popup(QPoint(100, 100));
+        QTest::keyClick(menu, Qt::Key_O, Qt::AltModifier);
+        QCOMPARE(show.count(), 1);
+        menu->popup(QPoint(100, 100));
+        QTest::keyClick(menu, Qt::Key_X, Qt::AltModifier);
+        QCOMPARE(quit.count(), 1);
+
+        // closed menu: its keys mean nothing anywhere else
+        QWidget other;
+        other.show();
+        QTest::keyClick(&other, Qt::Key_D, Qt::AltModifier);
+        QCOMPARE(dock.count(), 1);
+    }
+
     void backgroundGuardSwitchDefaultsOnAndSurvivesBackup()
     {
         const QString id = core->addItem(LH::Software, "guard test", m_realFile.fileName());
