@@ -987,24 +987,24 @@ Window {
             text: tileMenu.itemId === "" ? "" : core.itemInfo(tileMenu.itemId).name ?? ""
         }
         Sep {}
-        Entry { text: "Open"; onTriggered: core.launch(tileMenu.itemId) }
+        Entry { key: "O"; text: "Open"; onTriggered: { dock.menuKeepsFocus = true; core.launch(tileMenu.itemId) } }
         Entry {
             readonly property bool applies: core.itemInfo(tileMenu.itemId).category === LH.Software
-            text: "Run as Administrator"
+            key: "A"; text: "Run as Administrator"
             visible: applies
             height: applies ? implicitHeight : 0
-            onTriggered: core.launchAsAdmin(tileMenu.itemId)
+            onTriggered: { dock.menuKeepsFocus = true; core.launchAsAdmin(tileMenu.itemId) }
         }
         Entry {
             readonly property bool applies: core.itemInfo(tileMenu.itemId).category !== LH.Collection
-            text: "Copy path"
+            key: "C"; text: "Copy path"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.copyPath(tileMenu.itemId)
         }
-        Entry { text: "Edit..."; onTriggered: tray.editInMain(tileMenu.itemId) }
+        Entry { key: "E"; text: "Edit..."; onTriggered: { dock.menuKeepsFocus = true; tray.editInMain(tileMenu.itemId) } }
         Entry {
-            text: "Remove from dock"
+            key: "F"; text: "Remove from dock"
             enabled: tileMenu.pinned
             onTriggered: core.setFavorite(tileMenu.itemId, false)
         }
