@@ -55,6 +55,16 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
 - Effects run only while the window is active unless `pauseWhenInactive` is false.
 - Note the default `graphicsApi` is `software`, so by default the aurora shader is disabled.
 
+## Context menus
+
+- Dock (`DockWindow.qml`): `tileMenu`/`dockMenu` are `Popup.Window` menus. Open them only through
+  `openTileMenu` / `openDockMenu`: `menuSpot` places them beside the dock leg or flyout (never at the
+  pointer), clamped to the work area. A `Slot` without `ownMenu: true` opens the dock menu.
+- Main window (`Main.qml`): one `ctxMenu` drawn inside the window (`Entry`/`Sep`/`Styled`).
+- Submenu rows come from the menu's `delegate`; without it they get the unstyled default.
+- `--uiscript` only drives the main window; dock menus must be checked on screen (a test copy with
+  its own `LH_DATA_DIR`, placed on an edge the running dock does not use).
+
 ## Patterns
 
 - Theme tokens: `readonly property var th: core.theme`, then `th.bg`, `th.accent`, etc.
