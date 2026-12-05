@@ -919,11 +919,14 @@ ApplicationWindow {
         Styled {
             id: colMenu
             title: "Add to Collection"
+            key: "T"
             enabled: win.ctx.category !== LH.Collection
             Instantiator {
                 model: win.ctxCollections
                 delegate: Entry {
                     required property var modelData
+                    required property int index
+                    key: index < 9 ? String(index + 1) : "" // the first nine collections
                     text: modelData.name
                     onTriggered: core.addToCollection(modelData.id, [win.ctx.id])
                 }
@@ -932,6 +935,7 @@ ApplicationWindow {
             }
             Entry {
                 text: "New Collection..."
+                key: "N"
                 onTriggered: {
                     win.pendingAddItem = win.ctx.id
                     win.addCollection()
