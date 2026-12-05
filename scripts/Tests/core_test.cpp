@@ -16,6 +16,9 @@
 #include "itemmodel.h"
 #include "browserdiscovery.h"
 #include "pyhelper.h"
+#include "hotkey.h"
+#include "tray.h"
+#include <QMenu>
 #include <QDir>
 
 #include <QApplication>
@@ -1002,6 +1005,44 @@ private slots:
         QVERIFY(!core->launchWithArgs(web, "--x"));
         core->copyPath(web);
         QCOMPARE(QGuiApplication::clipboard()->text(), QString("https://qa.example"));
+    }
+
+    void hotkeyLabelOnlyForARegisteredShortcut()
+    {
+        // F23 combinations are on no keyboard, so nothing else should own them
+        const QString seq = "Ctrl+Alt+Shift+F23";
+        GlobalHotkey first(0x7001), second(0x7002);
+        QCOMPARE(first.label(), QString());
+        QVERIFY(first.setSequence(seq));
+        QCOMPARE(first.label(), seq);
+        QVERIFY(!second.setSequence(seq)); // taken: must not be advertised
+        QCOMPARE(second.label(), QString());
+        QVERIFY(second.setSequence("Meta+Ctrl+Shift+F23"));
+        QCOMPARE(second.label(), QString("Win+Ctrl+Shift+F23"));
+        QVERIFY(first.setSequence(QString())); // "None" in Settings
+        QCOMPARE(first.label(), QString());
+    }
+
+    void trayMenuShowsTheActiveShortcuts()
+    {
+        const auto trayTexts = [] {
+            QStringList texts;
+            for (QWidget *w : QApplication::topLevelWidgets())
+                if (auto *m = qobject_cast<QMenu *>(w))
+                    for (QAction *a : m->actions())
+                        if (!a->isSeparator())
+                            texts << a->text();
+            return texts;
+        };
+        const QStringList plain = {"Quick launcher", "Show dock", "Manage Dockly...", "Quit"};
+        core->setActiveShortcuts({}, {});
+        TrayController tray(core);
+        QCOMPARE(trayTexts(), plain);
+        core->setActiveShortcuts("Alt+Space", "Ctrl+Alt+D");
+        QCOMPARE(trayTexts(), QStringList({"Quick launcher\tAlt+Space", "Show dock\tCtrl+Alt+D",
+                                           "Manage Dockly...", "Quit"}));
+        core->setActiveShortcuts({}, {});
+        QCOMPARE(trayTexts(), plain);
     }
 
     void backgroundGuardSwitchDefaultsOnAndSurvivesBackup()
