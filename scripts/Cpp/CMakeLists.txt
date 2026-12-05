@@ -38,6 +38,7 @@ add_library(lhcore STATIC
     ${LH_INCLUDE}/gamepad.h ${LH_SRC}/gamepad.cpp
     ${LH_INCLUDE}/perfmonitor.h ${LH_SRC}/perfmonitor.cpp
     ${LH_INCLUDE}/browserdiscovery.h ${LH_SRC}/browserdiscovery.cpp
+    ${LH_INCLUDE}/soundmanager.h ${LH_SRC}/soundmanager.cpp
 )
 
 target_include_directories(lhcore PUBLIC ${LH_INCLUDE})
