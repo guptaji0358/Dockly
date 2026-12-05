@@ -27,6 +27,8 @@ bool isPackagedTarget(const QString &target);
 QString packagedAppId(const QString &target);      // the AUMID, or an empty string for any other target
 bool packagedAppExists(const QString &target);     // still registered (not uninstalled)?
 bool launchPackagedApp(const QString &target);
+// The .exe behind a desktop program's Apps-folder entry ("shell:AppsFolder\Chrome"); empty for Store apps.
+QString packagedAppExe(const QString &target);
 QImage packagedAppIcon(const QString &target, int size); // null image when the shell has none
 
 // One candidate produced by a discovery provider, before merging.

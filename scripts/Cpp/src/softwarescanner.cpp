@@ -897,6 +897,24 @@ bool launchPackagedApp(const QString &target)
     return r > 32;
 }
 
+QString packagedAppExe(const QString &target)
+{
+    if (!isPackagedTarget(target))
+        return {};
+    ComScope com;
+    const std::wstring path = QDir::toNativeSeparators(target.trimmed()).toStdWString();
+    IShellItem2 *item = nullptr;
+    if (FAILED(SHCreateItemFromParsingName(path.c_str(), nullptr, IID_PPV_ARGS(&item))) || !item)
+        return {};
+    // PKEY_Link_TargetParsingPath
+    const PROPERTYKEY key = {{0xb9b4b3fc, 0x2b51, 0x4a42, {0xb5, 0xd8, 0x32, 0x41, 0x46, 0xaf, 0xcf, 0x25}}, 2};
+    PWSTR value = nullptr;
+    const bool ok = SUCCEEDED(item->GetString(key, &value));
+    item->Release();
+    const QString exe = ok ? takeString(value) : QString();
+    return exe.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) && QFileInfo::exists(exe) ? exe : QString();
+}
+
 QImage packagedAppIcon(const QString &target, int size)
 {
     if (!isPackagedTarget(target) || size <= 0)
@@ -936,6 +954,7 @@ void collectAppsFolder(QVector<RawRecord> &, QVector<Rejection> &, int &) {}
 }
 bool packagedAppExists(const QString &) { return false; }
 bool launchPackagedApp(const QString &) { return false; }
+QString packagedAppExe(const QString &) { return {}; }
 QImage packagedAppIcon(const QString &, int) { return {}; }
 #endif
 

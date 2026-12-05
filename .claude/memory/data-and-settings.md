@@ -25,6 +25,10 @@ Evidence: `database.cpp` lines ~44-80, `appcore.cpp::init`, `app_main.cpp`.
 
 Only keys present in `defaults()` can be set; a new setting needs an entry there first.
 
+`defaultBrowser` holds a browser card's target: an exe path or `shell:AppsFolder\<id>`. `openWeb`
+(`appcore.cpp`) turns the latter into its exe with `packagedAppExe` (`softwarescanner.cpp`). Store
+browsers have no exe: the system default opens the link and a message says so (fixed 2026-12-05).
+
 - **General**: `startWithWindows`, `minimizeToTray`, `defaultTab` (home|software|custom),
   `language` (English only), `defaultBrowser` (empty = system), `confirmDelete`,
   `checkMissingOnStartup`, `recentEnabled`, `maxRecent` (12).

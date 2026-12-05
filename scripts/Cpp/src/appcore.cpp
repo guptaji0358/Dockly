@@ -920,12 +920,14 @@ QString AppCore::subtitleFor(const Item &it) const
 // ---------------------------------------------------------------------------
 
 namespace {
-// Opens a URL in the chosen browser (an exe path), falling back to the system default.
-bool openWeb(const QString &url, const QString &browserExe)
+// Opens a URL in the chosen browser (a browser card's target: an exe path or an Apps-folder entry),
+// falling back to the system default. `fellBack` says the chosen browser could not be used.
+bool openWeb(const QString &url, const QString &browser, bool *fellBack)
 {
-    if (!browserExe.isEmpty() && QFileInfo::exists(browserExe)
-        && QProcess::startDetached(browserExe, {url}))
+    const QString exe = isPackagedTarget(browser) ? packagedAppExe(browser) : browser;
+    if (!exe.isEmpty() && QFileInfo::exists(exe) && QProcess::startDetached(exe, {url}))
         return true;
+    *fellBack = !browser.isEmpty();
     return QDesktopServices::openUrl(QUrl(url));
 }
 } // namespace
@@ -970,9 +972,13 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
     const OwnDllDirectoryHidden hidden;
     bool ok = false;
     switch (it.category) {
-    case LH::Web:
-        ok = openWeb(it.target, m_settings->text("defaultBrowser"));
+    case LH::Web: {
+        bool fellBack = false;
+        ok = openWeb(it.target, m_settings->text("defaultBrowser"), &fellBack);
+        if (ok && fellBack)
+            emit message(QStringLiteral("Couldn't use your chosen browser, so the Windows default opened the link."));
         break;
+    }
     case LH::Software:
         if (focusIfRunning && m_settings->boolean("focusRunning") && m_running->focus(id)) {
             ok = true; // already open: its window came forward

@@ -259,6 +259,11 @@ private slots:
         QCOMPARE(packagedAppId("shell:AppsFolder\\Foo_123!App"), QString("Foo_123!App"));
         QVERIFY(packagedAppId("C:\\Apps\\a.exe").isEmpty());
         QVERIFY(!packagedAppExists("shell:AppsFolder\\Not.A.Real.Package_0000000000000!App"));
+        QVERIFY(packagedAppExe("shell:AppsFolder\\Not.A.Real.Package_0000000000000!App").isEmpty());
+        QVERIFY(packagedAppExe("C:\\Apps\\a.exe").isEmpty());
+        // a desktop browser listed in the Apps folder resolves to its program, so links can be handed to it
+        if (packagedAppExists("shell:AppsFolder\\Chrome"))
+            QVERIFY(packagedAppExe("shell:AppsFolder\\Chrome").endsWith("chrome.exe", Qt::CaseInsensitive));
 
         QVector<RawRecord> in;
         in.append({AppSource::Packaged, "Calculator", "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", {}});
