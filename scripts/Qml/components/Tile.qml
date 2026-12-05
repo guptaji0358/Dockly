@@ -129,6 +129,12 @@ Item {
         }
     }
 
+    LaunchPulse {
+        anchors.fill: parent
+        itemId: root.itemId
+        hex: true
+    }
+
     // icon and label are centred together on the hexagon's middle, where it is widest
     readonly property real labelGap: 8
 
