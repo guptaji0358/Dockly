@@ -57,6 +57,7 @@ qt_add_qml_module(DocklyApp
         components/SettingCheck.qml
         components/SettingCombo.qml
         components/StatusMark.qml
+        components/EdgeSweep.qml
 )
 
 # GPU effects: compiled to .qsb for every graphics API at build time.
