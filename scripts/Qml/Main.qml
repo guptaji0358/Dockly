@@ -945,6 +945,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctxCollection !== ""
             text: "Remove from this Collection"
+            key: "M"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.removeFromCollection(win.ctxCollection, win.ctx.id)
@@ -952,6 +953,7 @@ ApplicationWindow {
         Sep {}
         Entry {
             text: "Delete"
+            key: "D"
             onTriggered: win.remove(win.ctx.id)
         }
     }
