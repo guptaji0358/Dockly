@@ -778,6 +778,9 @@ ApplicationWindow {
     }
 
     component Styled: Menu {
+        id: styled
+        property string key // on a submenu: the key of the row that opens it
+        contentItem: MenuList { menu: styled }
         padding: 6
         // explicit width: the width derived from the custom rows collapsed to just the padding, hiding every entry
         implicitWidth: 420 + leftPadding + rightPadding
