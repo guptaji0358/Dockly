@@ -880,11 +880,14 @@ Window {
 
     component Entry: MenuItem {
         id: e
-        property string shortcutText // key shown at the right edge; empty = none
+        property string key: subMenu ? subMenu.key : "" // Alt+key while its menu is open; empty = none
+        property string globalKey // system-wide shortcut that does the same; empty = none
+        // what the right edge shows
+        readonly property string shortcutText: [globalKey, key ? "Alt+" + key : ""].filter(t => t).join("  ·  ")
         // row width at which neither the label nor the key gets cut off
         readonly property real fitWidth: leftPadding + rightPadding + label.implicitWidth
-                                         + (shortcutText ? key.implicitWidth + 16 : 0)
-        implicitWidth: 260
+                                         + (shortcutText ? keyText.implicitWidth + 16 : 0)
+        implicitWidth: 300
         implicitHeight: 34
         leftPadding: checkable ? 34 : 14
         rightPadding: subMenu ? 30 : 14
@@ -892,7 +895,7 @@ Window {
             Text {
                 id: label
                 anchors.fill: parent
-                anchors.rightMargin: e.shortcutText ? key.implicitWidth + 16 : 0
+                anchors.rightMargin: e.shortcutText ? keyText.implicitWidth + 16 + (e.subMenu ? 16 : 0) : 0
                 textFormat: Text.PlainText
                 text: e.text
                 color: e.enabled ? dock.th.text : dock.th.subtext
@@ -903,8 +906,9 @@ Window {
                 elide: Text.ElideRight
             }
             Text {
-                id: key
+                id: keyText
                 anchors.right: parent.right
+                anchors.rightMargin: e.subMenu ? 16 : 0 // left of the submenu arrow
                 anchors.verticalCenter: parent.verticalCenter
                 visible: e.shortcutText !== ""
                 textFormat: Text.PlainText
@@ -1001,8 +1005,9 @@ Window {
         Entry {
             id: launcherEntry
             text: "Quick launcher (search)"
-            shortcutText: core.launcherShortcut
-            onTriggered: core.showLauncher()
+            key: "Q"
+            globalKey: core.launcherShortcut
+            onTriggered: { dock.menuKeepsFocus = true; core.showLauncher() }
         }
         Sep {}
         DockMenu {
