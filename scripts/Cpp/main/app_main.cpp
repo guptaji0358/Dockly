@@ -360,7 +360,8 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     auto applyLauncherHotkey = [&launcherHotkey, publishShortcuts, core] {
         const QString seq = core->settings()->boolean("launcherEnabled") ? core->settings()->text("launcherHotkey") : QString();
         if (!launcherHotkey.setSequence(seq))
-            core->message(QStringLiteral("The quick launcher shortcut %1 is taken by another program. Change it in Settings.").arg(seq));
+            core->message(QStringLiteral("The quick launcher shortcut %1 is taken by another program. Change it in Settings.").arg(seq),
+                          LH::AttentionMessage);
         publishShortcuts();
     };
     QObject::connect(&launcherHotkey, &GlobalHotkey::triggered, launcherWin, showLauncher);
