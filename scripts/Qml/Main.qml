@@ -753,17 +753,34 @@ ApplicationWindow {
     // menu rows drawn by hand so the text is always readable in every skin (the stock rows follow the OS palette)
     component Entry: MenuItem {
         id: e
-        implicitWidth: 310
+        property string key: subMenu ? subMenu.key : "" // Alt+key while its menu is open; empty = none
+        implicitWidth: 480 // wide enough for the longest row (the Process Guard state)
         implicitHeight: 36
         leftPadding: 16
         rightPadding: 16
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: e.text
-            color: e.enabled ? win.th.text : win.th.subtext
-            font.pixelSize: 14
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+        contentItem: Item {
+            Text {
+                anchors.fill: parent
+                anchors.rightMargin: keyText.visible ? keyText.implicitWidth + 16 + (e.subMenu ? 18 : 0) : 0
+                textFormat: Text.PlainText
+                text: e.text
+                color: e.enabled ? win.th.text : win.th.subtext
+                font.pixelSize: 14
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            Text {
+                id: keyText
+                anchors.right: parent.right
+                anchors.rightMargin: e.subMenu ? 18 : 0 // left of the submenu arrow
+                anchors.verticalCenter: parent.verticalCenter
+                visible: e.key !== ""
+                textFormat: Text.PlainText
+                text: "Alt+" + e.key
+                color: win.th.subtext
+                opacity: e.enabled ? 1 : 0.6
+                font.pixelSize: 12
+            }
         }
         background: Rectangle {
             color: e.highlighted ? win.th.cardHover : "transparent"
@@ -778,9 +795,13 @@ ApplicationWindow {
     }
 
     component Styled: Menu {
+        id: styled
+        property string key // on a submenu: the key of the row that opens it
+        contentItem: MenuList { menu: styled }
         padding: 6
         // explicit width: the width derived from the custom rows collapsed to just the padding, hiding every entry
-        implicitWidth: 310 + leftPadding + rightPadding
+        implicitWidth: 480 + leftPadding + rightPadding
+        delegate: Entry { arrow: Text { x: parent.width - width - 14; y: (parent.height - height) / 2; text: "\u203a"; color: win.th.subtext; font.pixelSize: 18 } }
         background: Rectangle {
             color: win.th.surface
             border.color: win.th.border
@@ -792,10 +813,12 @@ ApplicationWindow {
         id: ctxMenu
         Entry {
             text: win.ctx.category === LH.Collection ? "Launch All" : "Open"
+            key: "O"
             onTriggered: win.launch(win.ctx.id)
         }
         Entry {
             text: win.ctx.favorite ? "Remove from Favorites" : "Add to Favorites"
+            key: "F"
             onTriggered: core.setFavorite(win.ctx.id, !win.ctx.favorite)
         }
         Entry {
@@ -803,6 +826,7 @@ ApplicationWindow {
             readonly property bool on: core.settings.values.startupWorkspace === win.ctx.id
             // not checkable: a checkable item stops following the setting after its first click
             text: on ? "✓  Open at startup" : "Open at startup"
+            key: "U"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.settings.set("startupWorkspace", on ? "" : win.ctx.id)
@@ -811,6 +835,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category === LH.Software && win.ctx.running === true
             text: "Open New Window"
+            key: "W"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.launchNew(win.ctx.id)
@@ -818,6 +843,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category === LH.Software
             text: "Run as Administrator"
+            key: "A"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.launchAsAdmin(win.ctx.id)
@@ -827,6 +853,7 @@ ApplicationWindow {
             readonly property bool on: win.ctx.guard !== false
             // not checkable (see "Open at startup"); the state text never claims continuous protection: actions run only on request
             text: on ? "✓  Background Process Guard: ON (runs only when you ask)" : "Background Process Guard: OFF"
+            key: "B"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.setGuard(win.ctx.id, !on)
@@ -834,6 +861,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category === LH.Software
             text: "Inspect Processes..."
+            key: "I"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: inspectDialog.openFor(win.ctx.id, win.ctx.name)
@@ -841,6 +869,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category === LH.Software
             text: "Run with Arguments..."
+            key: "R"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: argsDialog.openFor(win.ctx.id, win.ctx.name)
@@ -848,6 +877,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category !== LH.Collection
             text: win.ctx.category === LH.Web ? "Copy Link" : "Copy Path"
+            key: "C"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.copyPath(win.ctx.id)
@@ -855,16 +885,19 @@ ApplicationWindow {
         Sep {}
         Entry {
             text: win.ctx.category === LH.Collection ? "Rename..." : "Edit..."
+            key: "E"
             onTriggered: win.edit(win.ctx.id)
         }
         Entry {
             text: "Change Icon..."
+            key: "H"
             onTriggered: win.edit(win.ctx.id)
         }
         Entry {
             readonly property bool applies: win.ctx.status !== 0 && win.ctx.category !== LH.Web
                                             && win.ctx.category !== LH.Collection
             text: "Locate Again..."
+            key: "L"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: {
@@ -878,6 +911,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category !== LH.Web && win.ctx.category !== LH.Collection
             text: "Show in Folder"
+            key: "S"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.showInFolder(win.ctx.id)
@@ -885,11 +919,14 @@ ApplicationWindow {
         Styled {
             id: colMenu
             title: "Add to Collection"
+            key: "T"
             enabled: win.ctx.category !== LH.Collection
             Instantiator {
                 model: win.ctxCollections
                 delegate: Entry {
                     required property var modelData
+                    required property int index
+                    key: index < 9 ? String(index + 1) : "" // the first nine collections
                     text: modelData.name
                     onTriggered: core.addToCollection(modelData.id, [win.ctx.id])
                 }
@@ -898,6 +935,7 @@ ApplicationWindow {
             }
             Entry {
                 text: "New Collection..."
+                key: "N"
                 onTriggered: {
                     win.pendingAddItem = win.ctx.id
                     win.addCollection()
@@ -907,6 +945,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctxCollection !== ""
             text: "Remove from this Collection"
+            key: "M"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.removeFromCollection(win.ctxCollection, win.ctx.id)
@@ -914,6 +953,7 @@ ApplicationWindow {
         Sep {}
         Entry {
             text: "Delete"
+            key: "D"
             onTriggered: win.remove(win.ctx.id)
         }
     }

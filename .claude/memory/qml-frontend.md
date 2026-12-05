@@ -55,6 +55,23 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
 - Effects run only while the window is active unless `pauseWhenInactive` is false.
 - Note the default `graphicsApi` is `software`, so by default the aurora shader is disabled.
 
+## Context menus
+
+- Dock (`DockWindow.qml`): `tileMenu`/`dockMenu` are `Popup.Window` menus. Open them only through
+  `openTileMenu` / `openDockMenu`: `menuSpot` places them beside the dock leg or flyout (never at the
+  pointer), clamped to the work area. A `Slot` without `ownMenu: true` opens the dock menu.
+- Main window (`Main.qml`): one `ctxMenu` drawn inside the window (`Entry`/`Sep`/`Styled`).
+- Alt+key shortcuts (2026-12-05): a row takes part with `key: "X"`; `components/MenuList.qml` (the menus'
+  `contentItem`) handles it only while that menu is open and focused. Same action = same key everywhere:
+  O open, E edit, C copy, A admin, F favorite/unpin, D delete (tray: Show dock), X quit, Q launcher.
+  Dock menus take the keyboard while open (`DockGuard::takeKeyboard`/`releaseKeyboard`); an action that opens
+  a window must set `dock.menuKeepsFocus`. Record the previous owner (`rememberKeyboardOwner`) before
+  `menu.open()`: a Popup.Window activates itself, so asking in `onOpened` returns the menu. Tray keys: `TrayController::eventFilter`, letter in `QAction::data`.
+- Alt+G is owned system-wide by another program on the dev PC, so Process Guard uses Alt+B.
+- Submenu rows come from the menu's `delegate`; without it they get the unstyled default.
+- `--uiscript` only drives the main window; dock menus must be checked on screen (a test copy with
+  its own `LH_DATA_DIR`, placed on an edge the running dock does not use).
+
 ## Patterns
 
 - Theme tokens: `readonly property var th: core.theme`, then `th.bg`, `th.accent`, etc.

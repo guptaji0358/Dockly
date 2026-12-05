@@ -41,6 +41,14 @@ class DockGuard : public QObject
 public:
     explicit DockGuard(QObject *parent = nullptr);
 
+    // The dock never takes the keyboard, except while one of its menus is open (for the menu's Alt+keys):
+    // note who has it before a menu
+    // opens (Qt activates a popup as it appears, so asking later is too late), and give it back afterwards.
+    Q_INVOKABLE void rememberKeyboardOwner();
+    Q_INVOKABLE void takeKeyboard(QWindow *menu);
+    // restore = false after an action that opens something, which must keep the foreground
+    Q_INVOKABLE void releaseKeyboard(bool restore);
+
     bool enabled() const { return m_enabled; }
     void setEnabled(bool on);
     QWindow *window() const { return m_window; }
@@ -117,6 +125,7 @@ private:
     double m_score = 0;        // accumulated evidence that the pointer wants the dock open
     QElapsedTimer m_away;      // how long the pointer has been off the open dock
     quintptr m_lastForeground = 0;
+    quintptr m_keyboardOwner = 0; // who had the keyboard before a dock menu took it; 0 = not taken
     int m_idleAfter = 0;
     bool m_idle = false;
     double m_proximity = 0;

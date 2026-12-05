@@ -330,8 +330,14 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
         });
     });
     GlobalHotkey hotkey;
-    auto applyHotkey = [&hotkey, core] {
+    GlobalHotkey launcherHotkey(0x514C); // "QL"
+    // menus label their rows with what is really registered
+    auto publishShortcuts = [&hotkey, &launcherHotkey, core] {
+        core->setActiveShortcuts(launcherHotkey.label(), hotkey.label());
+    };
+    auto applyHotkey = [&hotkey, publishShortcuts, core] {
         hotkey.setSequence(core->settings()->boolean("dockEnabled") ? core->settings()->text("dockHotkey") : QString());
+        publishShortcuts();
     };
     QObject::connect(&hotkey, &GlobalHotkey::triggered, dockWin, [dockWin] { QMetaObject::invokeMethod(dockWin, "toggle"); });
     QObject::connect(core->settings(), &AppSettings::changed, &app, [applyHotkey, revealDock, core](const QString &k) {
@@ -351,11 +357,11 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
         if (launcherWin->isVisible())
             grabForeground(launcherWin);
     };
-    GlobalHotkey launcherHotkey(0x514C); // "QL"
-    auto applyLauncherHotkey = [&launcherHotkey, core] {
+    auto applyLauncherHotkey = [&launcherHotkey, publishShortcuts, core] {
         const QString seq = core->settings()->boolean("launcherEnabled") ? core->settings()->text("launcherHotkey") : QString();
         if (!launcherHotkey.setSequence(seq))
             core->message(QStringLiteral("The quick launcher shortcut %1 is taken by another program. Change it in Settings.").arg(seq));
+        publishShortcuts();
     };
     QObject::connect(&launcherHotkey, &GlobalHotkey::triggered, launcherWin, showLauncher);
     QObject::connect(core, &AppCore::launcherRequested, launcherWin, showLauncher);

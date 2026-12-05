@@ -23,6 +23,7 @@ qt_add_qml_module(DocklyApp
         components/Fx.qml
         components/Nebula.qml
         components/Tile.qml
+        components/MenuList.qml
         components/ItemSpace.qml
         components/Ring.qml
         components/Glass.qml

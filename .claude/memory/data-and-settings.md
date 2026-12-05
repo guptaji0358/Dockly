@@ -25,6 +25,10 @@ Evidence: `database.cpp` lines ~44-80, `appcore.cpp::init`, `app_main.cpp`.
 
 Only keys present in `defaults()` can be set; a new setting needs an entry there first.
 
+`defaultBrowser` holds a browser card's target: an exe path or `shell:AppsFolder\<id>`. `openWeb`
+(`appcore.cpp`) turns the latter into its exe with `packagedAppExe` (`softwarescanner.cpp`). Store
+browsers have no exe: the system default opens the link and a message says so (fixed 2026-12-05).
+
 - **General**: `startWithWindows`, `minimizeToTray`, `defaultTab` (home|software|custom),
   `language` (English only), `defaultBrowser` (empty = system), `confirmDelete`,
   `checkMissingOnStartup`, `recentEnabled`, `maxRecent` (12).
@@ -45,6 +49,12 @@ Only keys present in `defaults()` can be set; a new setting needs an entry there
 
 QML reads `core.settings.values.<key>`; changes emit `AppSettings::changed(key)` which app_main
 uses to re-register hotkeys (`dockHotkey`, `dockEnabled`, `launcherHotkey`, `launcherEnabled`).
+
+Menu shortcut labels (2026-12-05): `GlobalHotkey::label()` is empty unless registration succeeded;
+app_main publishes both through `AppCore::setActiveShortcuts` (`launcherShortcut`, `dockShortcut`,
+signal `shortcutsChanged`). Shown on the dock menu's "Quick launcher (search)" row (`Entry.shortcutText`
+in `DockWindow.qml`) and the tray's "Quick launcher" / "Show dock". Card and tile menu actions have
+no key bindings. Never hardcode a key in a menu.
 
 ## Background Process Guard (Stage 1 only: stores the switch, enforces nothing)
 

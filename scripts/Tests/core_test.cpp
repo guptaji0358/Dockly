@@ -16,6 +16,9 @@
 #include "itemmodel.h"
 #include "browserdiscovery.h"
 #include "pyhelper.h"
+#include "hotkey.h"
+#include "tray.h"
+#include <QMenu>
 #include <QDir>
 
 #include <QApplication>
@@ -259,6 +262,11 @@ private slots:
         QCOMPARE(packagedAppId("shell:AppsFolder\\Foo_123!App"), QString("Foo_123!App"));
         QVERIFY(packagedAppId("C:\\Apps\\a.exe").isEmpty());
         QVERIFY(!packagedAppExists("shell:AppsFolder\\Not.A.Real.Package_0000000000000!App"));
+        QVERIFY(packagedAppExe("shell:AppsFolder\\Not.A.Real.Package_0000000000000!App").isEmpty());
+        QVERIFY(packagedAppExe("C:\\Apps\\a.exe").isEmpty());
+        // a desktop browser listed in the Apps folder resolves to its program, so links can be handed to it
+        if (packagedAppExists("shell:AppsFolder\\Chrome"))
+            QVERIFY(packagedAppExe("shell:AppsFolder\\Chrome").endsWith("chrome.exe", Qt::CaseInsensitive));
 
         QVector<RawRecord> in;
         in.append({AppSource::Packaged, "Calculator", "shell:AppsFolder\\Microsoft.WindowsCalculator_8wekyb3d8bbwe!App", {}});
@@ -997,6 +1005,81 @@ private slots:
         QVERIFY(!core->launchWithArgs(web, "--x"));
         core->copyPath(web);
         QCOMPARE(QGuiApplication::clipboard()->text(), QString("https://qa.example"));
+    }
+
+    void hotkeyLabelOnlyForARegisteredShortcut()
+    {
+        // F23 combinations are on no keyboard, so nothing else should own them
+        const QString seq = "Ctrl+Alt+Shift+F23";
+        GlobalHotkey first(0x7001), second(0x7002);
+        QCOMPARE(first.label(), QString());
+        QVERIFY(first.setSequence(seq));
+        QCOMPARE(first.label(), seq);
+        QVERIFY(!second.setSequence(seq)); // taken: must not be advertised
+        QCOMPARE(second.label(), QString());
+        QVERIFY(second.setSequence("Meta+Ctrl+Shift+F23"));
+        QCOMPARE(second.label(), QString("Win+Ctrl+Shift+F23"));
+        QVERIFY(first.setSequence(QString())); // "None" in Settings
+        QCOMPARE(first.label(), QString());
+    }
+
+    void trayMenuShowsTheActiveShortcuts()
+    {
+        const auto trayTexts = [] {
+            QStringList texts;
+            for (QWidget *w : QApplication::topLevelWidgets())
+                if (auto *m = qobject_cast<QMenu *>(w))
+                    for (QAction *a : m->actions())
+                        if (!a->isSeparator())
+                            texts << a->text();
+            return texts;
+        };
+        const QStringList plain = {"Quick launcher\tAlt+Q", "Show dock\tAlt+D", "Manage Dockly...\tAlt+O", "Quit\tAlt+X"};
+        core->setActiveShortcuts({}, {});
+        TrayController tray(core);
+        QCOMPARE(trayTexts(), plain);
+        core->setActiveShortcuts("Alt+Space", "Ctrl+Alt+D");
+        QCOMPARE(trayTexts(), QStringList({QString::fromUtf8("Quick launcher\tAlt+Space  \xc2\xb7  Alt+Q"),
+                                           QString::fromUtf8("Show dock\tCtrl+Alt+D  \xc2\xb7  Alt+D"),
+                                           "Manage Dockly...\tAlt+O", "Quit\tAlt+X"}));
+        core->setActiveShortcuts({}, {});
+        QCOMPARE(trayTexts(), plain);
+    }
+
+    void trayMenuShortcutsWorkOnlyWhileItIsOpen()
+    {
+        TrayController tray(core);
+        QMenu *menu = nullptr;
+        for (QWidget *w : QApplication::topLevelWidgets())
+            if (auto *m = qobject_cast<QMenu *>(w))
+                menu = m;
+        QVERIFY(menu);
+        QSignalSpy dock(&tray, &TrayController::dockRequested);
+        QSignalSpy show(&tray, &TrayController::showRequested);
+        QSignalSpy quit(&tray, &TrayController::quitRequested);
+
+        menu->popup(QPoint(100, 100));
+        QTest::keyClick(menu, Qt::Key_Alt);
+        QVERIFY(menu->isVisible()); // Alt alone leaves it open
+        QTest::keyClick(menu, Qt::Key_D);                       // without Alt: nothing
+        QTest::keyClick(menu, Qt::Key_D, Qt::ControlModifier);  // other modifier: nothing
+        QCOMPARE(dock.count(), 0);
+        QTest::keyClick(menu, Qt::Key_D, Qt::AltModifier);
+        QCOMPARE(dock.count(), 1);
+        QVERIFY(!menu->isVisible());
+
+        menu->popup(QPoint(100, 100));
+        QTest::keyClick(menu, Qt::Key_O, Qt::AltModifier);
+        QCOMPARE(show.count(), 1);
+        menu->popup(QPoint(100, 100));
+        QTest::keyClick(menu, Qt::Key_X, Qt::AltModifier);
+        QCOMPARE(quit.count(), 1);
+
+        // closed menu: its keys mean nothing anywhere else
+        QWidget other;
+        other.show();
+        QTest::keyClick(&other, Qt::Key_D, Qt::AltModifier);
+        QCOMPARE(dock.count(), 1);
     }
 
     void backgroundGuardSwitchDefaultsOnAndSurvivesBackup()
