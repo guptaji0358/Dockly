@@ -216,7 +216,7 @@ AppCore::AppCore(QObject *parent)
             log.commit();
         }
         emit catalogChanged();
-        emit message(QStringLiteral("Found %1 installed program(s). Pick the ones you want from \"Add Software\".").arg(n));
+        emit message(QStringLiteral("Found %1 installed program(s). Pick the ones you want from \"Add Software\".").arg(n), LH::DoneMessage);
     });
     connect(&m_inspectWatcher, &QFutureWatcher<ProcInspect::Inspection>::finished, this, [this] {
         if (m_closed)
@@ -369,7 +369,7 @@ void AppCore::init()
         m_settings->save(settingsPath());
 
     if (!m_db.open(m_dataDir)) {
-        emit message(QStringLiteral("Couldn't open the databases in %1").arg(m_dataDir));
+        emit message(QStringLiteral("Couldn't open the databases in %1").arg(m_dataDir), LH::FailureMessage);
         return;
     }
     if (m_db.libraryIsNew() && QFile::exists(m_dataDir + "/data.json"))
@@ -650,7 +650,8 @@ int AppCore::addSoftware(const QVariantList &entries, int category)
     }
     if (added)
         emit message(cat == LH::Browser ? QStringLiteral("Added %1 browser(s).").arg(added)
-                                        : QStringLiteral("Added %1 program(s).").arg(added));
+                                        : QStringLiteral("Added %1 program(s).").arg(added),
+                     LH::SuccessMessage);
     return added;
 }
 
@@ -976,7 +977,8 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
         bool fellBack = false;
         ok = openWeb(it.target, m_settings->text("defaultBrowser"), &fellBack);
         if (ok && fellBack)
-            emit message(QStringLiteral("Couldn't use your chosen browser, so the Windows default opened the link."));
+            emit message(QStringLiteral("Couldn't use your chosen browser, so the Windows default opened the link."),
+                         LH::AttentionMessage);
         break;
     }
     case LH::Software:
@@ -998,7 +1000,7 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
         break;
     }
     if (!ok) {
-        emit message(QStringLiteral("Couldn't open \"%1\".").arg(it.name));
+        emit message(QStringLiteral("Couldn't open \"%1\".").arg(it.name), LH::FailureMessage);
         return LH::LaunchFailed;
     }
     m_db.setLastOpened(id);
@@ -1067,7 +1069,7 @@ bool AppCore::launchAsAdmin(const QString &id)
                                                             it.args.isEmpty() ? nullptr : reinterpret_cast<LPCWSTR>(it.args.utf16()),
                                                             reinterpret_cast<LPCWSTR>(dir.utf16()), SW_SHOWNORMAL));
     if (r <= 32) {
-        emit message(QStringLiteral("\"%1\" wasn't started as administrator.").arg(it.name));
+        emit message(QStringLiteral("\"%1\" wasn't started as administrator.").arg(it.name), LH::AttentionMessage);
         return false;
     }
     m_db.setLastOpened(id);
@@ -1085,7 +1087,7 @@ bool AppCore::launchWithArgs(const QString &id, const QString &args)
         return false;
     const bool ok = launchProgram(it.target, args);
     if (!ok) {
-        emit message(QStringLiteral("Couldn't start \"%1\" with those arguments.").arg(it.name));
+        emit message(QStringLiteral("Couldn't start \"%1\" with those arguments.").arg(it.name), LH::FailureMessage);
         return false;
     }
     m_db.setLastOpened(id);
@@ -1284,7 +1286,8 @@ int AppCore::addDropped(const QStringList &dropped, int hintCategory, bool favor
             setFavorite(id, true); // dropped on the dock: it should show up there
     }
     emit message(added ? QStringLiteral("Added %1 item(s) from drop.").arg(added)
-                       : QStringLiteral("Nothing new to add from that drop."));
+                       : QStringLiteral("Nothing new to add from that drop."),
+                 added ? LH::SuccessMessage : LH::InfoMessage);
     return added;
 }
 
@@ -1301,7 +1304,8 @@ int AppCore::addDroppedTo(const QString &collectionId, const QStringList &droppe
     }
     addToCollection(collectionId, ids);
     emit message(ids.isEmpty() ? QStringLiteral("Nothing usable in that drop.")
-                               : QStringLiteral("Put %1 item(s) into \"%2\".").arg(ids.size()).arg(item(collectionId).name));
+                               : QStringLiteral("Put %1 item(s) into \"%2\".").arg(ids.size()).arg(item(collectionId).name),
+                 ids.isEmpty() ? LH::AttentionMessage : LH::SuccessMessage);
     return ids.size();
 }
 
@@ -1870,7 +1874,7 @@ QString AppCore::defaultBackupPath() const
 bool AppCore::backupTo(const QString &path)
 {
     if (!m_db.isOpen()) { // otherwise an empty "backup" would be written and reported as saved
-        emit message(QStringLiteral("No backup written: the library database could not be opened."));
+        emit message(QStringLiteral("No backup written: the library database could not be opened."), LH::FailureMessage);
         return false;
     }
     QJsonObject o;
@@ -1881,15 +1885,15 @@ bool AppCore::backupTo(const QString &path)
     o["icons"] = iconsOf(o["data"].toObject());
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly)) {
-        emit message(QStringLiteral("Couldn't write the backup file."));
+        emit message(QStringLiteral("Couldn't write the backup file."), LH::FailureMessage);
         return false;
     }
     f.write(QJsonDocument(o).toJson(QJsonDocument::Indented));
     if (!f.commit()) {
-        emit message(QStringLiteral("Couldn't write the backup file."));
+        emit message(QStringLiteral("Couldn't write the backup file."), LH::FailureMessage);
         return false;
     }
-    emit message(QStringLiteral("Backup saved to %1").arg(QDir::toNativeSeparators(path)));
+    emit message(QStringLiteral("Backup saved to %1").arg(QDir::toNativeSeparators(path)), LH::SuccessMessage);
     return true;
 }
 
@@ -1897,7 +1901,7 @@ bool AppCore::restoreFrom(const QString &path)
 {
     QFile f(path);
     if (!f.open(QIODevice::ReadOnly)) {
-        emit message(QStringLiteral("Couldn't open the backup file."));
+        emit message(QStringLiteral("Couldn't open the backup file."), LH::FailureMessage);
         return false;
     }
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
@@ -1905,11 +1909,11 @@ bool AppCore::restoreFrom(const QString &path)
     // Backups made before the rename carry the old "LauncherHub" tag.
     if ((appTag != QLatin1String("Dockly") && appTag != QLatin1String("LauncherHub"))
         || !o["data"].toObject()["items"].isArray()) { // without an item list there is nothing to restore from
-        emit message(QStringLiteral("That file isn't a Dockly backup."));
+        emit message(QStringLiteral("That file isn't a Dockly backup."), LH::FailureMessage);
         return false;
     }
     if (o["version"].toInt() > kBackupFormatVersion) {
-        emit message(QStringLiteral("That backup was made by a newer Dockly and can't be restored here."));
+        emit message(QStringLiteral("That backup was made by a newer Dockly and can't be restored here."), LH::FailureMessage);
         return false;
     }
     // Older (v1) backups flagged detected programs as autoDetected: keep those out of the cards.
@@ -1930,12 +1934,12 @@ bool AppCore::restoreFrom(const QString &path)
     QJsonObject whole = current;
     whole["icons"] = iconsOf(current["data"].toObject());
     if (!safety.open(QIODevice::WriteOnly) || safety.write(QJsonDocument(whole).toJson()) < 0 || !safety.commit()) {
-        emit message(QStringLiteral("Restore stopped: the current data could not be saved first."));
+        emit message(QStringLiteral("Restore stopped: the current data could not be saved first."), LH::FailureMessage);
         return false;
     }
     unpackIcons(o["icons"].toObject(), &data);
     if (!m_db.importAll(data)) {
-        emit message(QStringLiteral("Restore failed; your data was left unchanged."));
+        emit message(QStringLiteral("Restore failed; your data was left unchanged."), LH::FailureMessage);
         return false;
     }
     // A backup file may come from someone else: settings that decide what runs or what may reach this
@@ -1954,7 +1958,7 @@ bool AppCore::restoreFrom(const QString &path)
     changed();
     saveNow();
     checkItems();
-    emit message(QStringLiteral("Data restored from backup. Startup, browser and connector settings were left as they were."));
+    emit message(QStringLiteral("Data restored from backup. Startup, browser and connector settings were left as they were."), LH::SuccessMessage);
     return true;
 }
 

@@ -14,7 +14,7 @@ bool AppCore::ensureGuardStore()
         return true;
     QString err;
     if (!m_gstore.open(QDir(m_dataDir).filePath(QStringLiteral("guard.db")), dpapiProtector(), &err)) {
-        emit message(QStringLiteral("Guard data could not be opened: %1").arg(err));
+        emit message(QStringLiteral("Guard data could not be opened: %1").arg(err), LH::FailureMessage);
         return false;
     }
     if (!m_sbe)
