@@ -487,7 +487,7 @@ Window {
 
             TapHandler {
                 acceptedButtons: Qt.RightButton
-                onTapped: dockMenu.popup()
+                onTapped: dock.openDockMenu(face, strip.mapToGlobal(point.position.x, point.position.y))
             }
 
             // Two grips per leg. Dots (the corner end): press and drag along the borders to move the dock, into a corner to bend it;
@@ -542,11 +542,9 @@ Window {
                         else if (dock.autoHide)
                             dock.shown = false
                     }
-                    onRightClicked: {
-                        tileMenu.itemId = itemId
-                        tileMenu.pinned = dock.view === 0 && favs.count > 0
-                        tileMenu.popup()
-                    }
+                    ownMenu: true
+                    marked: tileMenu.visible && tileMenu.itemId === itemId
+                    onRightClicked: dock.openTileMenu(itemId, dock.view === 0 && favs.count > 0, slot)
                     Image {
                         anchors.centerIn: parent
                         width: dock.iconSize
@@ -743,6 +741,8 @@ Window {
         property string tipText
         property alias hovered: m.containsMouse
         property alias pressed: m.pressed
+        property bool ownMenu: false // false: a right click opens the dock's menu
+        property bool marked: false  // stays highlighted while its menu is open
         signal activated()
         signal rightClicked()
         default property alias content: holder.data
@@ -753,7 +753,7 @@ Window {
             anchors.fill: parent
             radius: 12
             color: dock.th.cardHover
-            opacity: m.containsMouse ? 1 : 0
+            opacity: m.containsMouse || s.marked ? 1 : 0
             Behavior on opacity { NumberAnimation { duration: 90 } }
         }
         Item { id: holder; anchors.fill: parent }
@@ -767,10 +767,12 @@ Window {
             onExited: if (tip.label === s.tipText) tip.label = ""
             onClicked: mouse => {
                 tip.label = ""
-                if (mouse.button === Qt.RightButton)
+                if (mouse.button !== Qt.RightButton)
+                    s.activated()
+                else if (s.ownMenu)
                     s.rightClicked()
                 else
-                    s.activated()
+                    dock.openDockMenu(s, s.mapToGlobal(mouse.x, mouse.y))
             }
         }
     }
@@ -824,38 +826,145 @@ Window {
         }
     }
 
+    // ---- context menus ----------------------------------------------------
+    // Menus are windows of their own, placed beside whatever was right-clicked (never at the pointer), so they
+    // cover neither the dock's icons nor the open category grid, and they stay inside the work area.
+    readonly property int menuGap: 6
+    property rect menuBlock      // global area the open menu must not cover: the dock leg or the flyout
+    property point menuAnchor    // global point the menu lines up with
+    property string menuSide: "right"
+    function windowRect(w) { return Qt.rect(w.x, w.y, w.width, w.height) }
+    function menuSpot(w, h) {
+        const b = menuBlock, a = menuAnchor, g = menuGap
+        const right = area.x + area.width, bottom = area.y + area.height
+        let x = menuSide === "right" ? b.x - w - g : menuSide === "left" ? b.x + b.width + g : a.x - w / 2
+        let y = menuSide === "top" ? b.y + b.height + g : menuSide === "bottom" ? b.y - h - g : a.y - 20
+        // a tall flyout leaves no room below (or above) it: go beside it instead
+        if (horiz(menuSide) && (y + h > bottom || y < area.y)) {
+            x = b.x + b.width + g + w <= right ? b.x + b.width + g : b.x - w - g
+            y = a.y - 20
+        }
+        return Qt.point(Math.round(Math.max(area.x, Math.min(x, right - w))),
+                        Math.round(Math.max(area.y, Math.min(y, bottom - h))))
+    }
+    function placeMenu(menu) {
+        const p = menuSpot(menu.width || menu.implicitWidth, menu.height || menu.implicitHeight)
+        // the menus belong to the dock window, so their coordinates are relative to it
+        menu.x = p.x - dock.x
+        menu.y = p.y - dock.y
+    }
+    function showMenu(menu, block, anchor, side) {
+        tip.label = ""
+        menuBlock = block
+        menuAnchor = anchor
+        menuSide = side
+        placeMenu(menu)
+        menu.open()
+        placeMenu(menu) // again with the real size, known once the rows exist
+    }
+    function edgeOf(win) { return win === dock2 ? edge2 : edge }
+    // a dock icon: the menu opens next to that leg of the dock
+    function openTileMenu(id, pinned, item) {
+        const win = item.Window.window
+        const inFly = win === fly
+        tileMenu.itemId = id
+        tileMenu.pinned = pinned
+        showMenu(tileMenu, windowRect(win), item.mapToGlobal(item.width / 2, inFly ? 20 : item.height / 2),
+                 inFly ? flyEdge : edgeOf(win))
+    }
+    function openDockMenu(item, at) {
+        const win = item.Window.window
+        flyCat = -1 // the flyout would only compete with the menu
+        showMenu(dockMenu, windowRect(win), at, edgeOf(win))
+    }
+
+    component Entry: MenuItem {
+        id: e
+        implicitWidth: 260
+        implicitHeight: 34
+        leftPadding: checkable ? 34 : 14
+        rightPadding: subMenu ? 30 : 14
+        contentItem: Text {
+            textFormat: Text.PlainText
+            text: e.text
+            color: e.enabled ? dock.th.text : dock.th.subtext
+            opacity: e.enabled ? 1 : 0.6
+            font.family: "Segoe UI"
+            font.pixelSize: 13
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        indicator: Text {
+            x: 12
+            y: (e.height - height) / 2
+            visible: e.checked
+            text: "\u2713"
+            color: dock.th.accent
+            font.pixelSize: 14
+        }
+        arrow: Text {
+            x: e.width - width - 12
+            y: (e.height - height) / 2
+            visible: e.subMenu !== null
+            text: "\u203a"
+            color: dock.th.subtext
+            font.pixelSize: 18
+        }
+        background: Rectangle {
+            radius: dock.th.radius === 0 ? 0 : 6
+            color: e.highlighted && e.enabled ? dock.th.cardHover : "transparent"
+        }
+    }
+
+    component Sep: MenuSeparator {
+        contentItem: Rectangle { implicitHeight: 1; color: dock.th.border }
+    }
+
     component DockMenu: Menu {
         popupType: Popup.Window
-        palette.window: dock.th.surface
-        palette.windowText: dock.th.text
-        palette.text: dock.th.text
-        palette.highlight: dock.th.cardHover
-        palette.highlightedText: dock.th.text
-        palette.mid: dock.th.border
-        onVisibleChanged: if (!visible) { hideTimer.interval = dock.collapseDelay; hideTimer.restart() }
+        padding: 6
+        implicitWidth: 260 + leftPadding + rightPadding
+        delegate: Entry {} // the row that opens a submenu
+        background: Rectangle {
+            color: dock.th.surface
+            border.color: dock.th.border
+            radius: dock.th.radius === 0 ? 0 : 8
+        }
+        onVisibleChanged: if (!visible) {
+            hideTimer.interval = dock.collapseDelay
+            hideTimer.restart()
+            flyTimer.restart() // otherwise a flyout opened before the menu stays on screen
+        }
     }
 
     DockMenu {
         id: tileMenu
         property string itemId
         property bool pinned
-        MenuItem { text: "Open"; onTriggered: core.launch(tileMenu.itemId) }
-        MenuItem {
+        onOpened: dock.placeMenu(tileMenu)
+        // the menu sits away from the icon, so it names what it acts on
+        Entry {
+            enabled: false
+            text: tileMenu.itemId === "" ? "" : core.itemInfo(tileMenu.itemId).name ?? ""
+        }
+        Sep {}
+        Entry { text: "Open"; onTriggered: core.launch(tileMenu.itemId) }
+        Entry {
             readonly property bool applies: core.itemInfo(tileMenu.itemId).category === LH.Software
             text: "Run as Administrator"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.launchAsAdmin(tileMenu.itemId)
         }
-        MenuItem {
+        Entry {
             readonly property bool applies: core.itemInfo(tileMenu.itemId).category !== LH.Collection
             text: "Copy path"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.copyPath(tileMenu.itemId)
         }
-        MenuItem { text: "Edit..."; onTriggered: tray.editInMain(tileMenu.itemId) }
-        MenuItem {
+        Entry { text: "Edit..."; onTriggered: tray.editInMain(tileMenu.itemId) }
+        Entry {
             text: "Remove from dock"
             enabled: tileMenu.pinned
             onTriggered: core.setFavorite(tileMenu.itemId, false)
@@ -864,13 +973,14 @@ Window {
 
     DockMenu {
         id: dockMenu
-        MenuItem { text: "Quick launcher (search)"; onTriggered: core.showLauncher() }
-        MenuSeparator {}
-        Menu {
+        onOpened: dock.placeMenu(dockMenu)
+        Entry { text: "Quick launcher (search)"; onTriggered: core.showLauncher() }
+        Sep {}
+        DockMenu {
             title: "Position"
             Repeater {
                 model: [{t: "Right", v: "right"}, {t: "Left", v: "left"}, {t: "Top", v: "top"}]
-                MenuItem {
+                Entry {
                     required property var modelData
                     text: modelData.t
                     checkable: true
@@ -882,28 +992,30 @@ Window {
                 }
             }
         }
-        MenuItem {
+        Entry {
             text: "Split across left and right"
             enabled: dock.total >= 2 && !dock.sides
             onTriggered: dock.splitSides()
         }
-        MenuItem {
+        Entry {
             text: "Straighten (undo split / L-shape)"
             enabled: dock.bent
             onTriggered: dock.straighten()
         }
-        MenuItem {
+        Entry {
             text: "Auto-hide"
             checkable: true
             checked: core.settings.values.dockAutoHide
             onTriggered: core.settings.set("dockAutoHide", checked)
         }
-        MenuSeparator {}
-        MenuItem { text: "Open Dockly..."; onTriggered: tray.openMain() }
-        MenuItem { text: "Quit Dockly"; onTriggered: Qt.quit() }
+        Sep {}
+        Entry { text: "Open Dockly..."; onTriggered: tray.openMain() }
+        Entry { text: "Quit Dockly"; onTriggered: Qt.quit() }
     }
 
     function openFly(cat, item) {
+        if (menuOpen)
+            return
         tip.label = ""
         flyAnchor = item.mapToGlobal(item.width / 2, item.height / 2)
         flyWin = item.Window.window
@@ -1016,7 +1128,7 @@ Window {
                         anchors.margins: 2
                         radius: 12
                         color: dock.th.cardHover
-                        opacity: cellMouse.containsMouse ? 1 : 0
+                        opacity: cellMouse.containsMouse || tileMenu.visible && tileMenu.itemId === cell.itemId ? 1 : 0
                         Behavior on opacity { NumberAnimation { duration: 90 } }
                     }
                     Image {
@@ -1056,9 +1168,7 @@ Window {
                         cursorShape: Qt.PointingHandCursor
                         onClicked: mouse => {
                             if (mouse.button === Qt.RightButton) {
-                                tileMenu.itemId = cell.itemId
-                                tileMenu.pinned = false
-                                tileMenu.popup()
+                                dock.openTileMenu(cell.itemId, false, cell)
                                 return
                             }
                             if (core.launch(cell.itemId) === LH.TargetMissing)
