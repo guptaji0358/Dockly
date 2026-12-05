@@ -52,11 +52,12 @@ if ($Deploy) {
     # Incremental: the slow Qt deployment (windeployqt) only runs when it has never completed for this Qt
     # (delete .\out\dist or run "build.bat clean" to force it). Our own files are refreshed only when they changed.
     $stamp = 'out\dist\.qt-deployed'
-    if (-not (Test-Path $stamp) -or (Get-Content $stamp -TotalCount 1) -ne $qt) {
+    # A Qt module added since the last deployment needs it again, so its DLL is checked too.
+    if (-not (Test-Path $stamp) -or (Get-Content $stamp -TotalCount 1) -ne $qt -or -not (Test-Path out\dist\resources\DLLs\Qt6Multimedia.dll)) {
         # Deploy in place (never wipe out\dist: a running Dockly.exe may lock files, and a half-wiped out\dist is broken).
         New-Item -ItemType Directory -Force out\dist\resources\DLLs | Out-Null
         Copy-Item $bin\DocklyApp.dll, $bin\dockly_native.dll out\dist\resources\DLLs\ -Force -ErrorAction Stop
-        windeployqt --release --compiler-runtime --no-translations --qmldir scripts\Qml --dir out\dist\resources\DLLs $bin\DocklyApp.dll
+        windeployqt --release --compiler-runtime --no-translations --qmldir scripts\Qml --no-ffmpeg --skip-plugin-types multimedia --dir out\dist\resources\DLLs $bin\DocklyApp.dll
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         # plugin folders (platforms, qml, styles ...) go up into resources; only loose DLLs stay in resources\DLLs
         foreach ($d in Get-ChildItem out\dist\resources\DLLs -Directory) {
