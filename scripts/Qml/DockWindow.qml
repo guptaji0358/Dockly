@@ -883,19 +883,29 @@ Window {
         id: e
         property string key: subMenu ? subMenu.key : "" // Alt+key while its menu is open; empty = none
         property string globalKey // system-wide shortcut that does the same; empty = none
+        property string iconName: subMenu ? subMenu.iconName : "" // from the icon pack; empty = none
+        readonly property int iconRoom: iconName ? 26 : 0
         // what the right edge shows
         readonly property string shortcutText: [globalKey, key ? "Alt+" + key : ""].filter(t => t).join("  ·  ")
         // row width at which neither the label nor the key gets cut off
-        readonly property real fitWidth: leftPadding + rightPadding + label.implicitWidth
+        readonly property real fitWidth: leftPadding + rightPadding + iconRoom + label.implicitWidth
                                          + (shortcutText ? keyText.implicitWidth + 16 : 0)
         implicitWidth: 300
         implicitHeight: 34
         leftPadding: checkable ? 34 : 14
         rightPadding: subMenu ? 30 : 14
         contentItem: Item {
+            Icon {
+                anchors.verticalCenter: parent.verticalCenter
+                name: e.iconName
+                size: 16
+                color: label.color
+                opacity: label.opacity
+            }
             Text {
                 id: label
                 anchors.fill: parent
+                anchors.leftMargin: e.iconRoom
                 anchors.rightMargin: e.shortcutText ? keyText.implicitWidth + 16 + (e.subMenu ? 16 : 0) : 0
                 textFormat: Text.PlainText
                 text: e.text
@@ -956,6 +966,7 @@ Window {
     component DockMenu: Menu {
         id: dm
         property string key // on a submenu: the key of the row that opens it
+        property string iconName // on a submenu: the icon of the row that opens it
         contentItem: MenuList { menu: dm }
         popupType: Popup.Window
         padding: 6
@@ -987,24 +998,24 @@ Window {
             text: tileMenu.itemId === "" ? "" : core.itemInfo(tileMenu.itemId).name ?? ""
         }
         Sep {}
-        Entry { key: "O"; text: "Open"; onTriggered: { dock.menuKeepsFocus = true; core.launch(tileMenu.itemId) } }
+        Entry { key: "O"; text: "Open"; iconName: "open"; onTriggered: { dock.menuKeepsFocus = true; core.launch(tileMenu.itemId) } }
         Entry {
             readonly property bool applies: core.itemInfo(tileMenu.itemId).category === LH.Software
-            key: "A"; text: "Run as Administrator"
+            key: "A"; text: "Run as Administrator"; iconName: "shield"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: { dock.menuKeepsFocus = true; core.launchAsAdmin(tileMenu.itemId) }
         }
         Entry {
             readonly property bool applies: core.itemInfo(tileMenu.itemId).category !== LH.Collection
-            key: "C"; text: "Copy path"
+            key: "C"; text: "Copy path"; iconName: "window-front"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.copyPath(tileMenu.itemId)
         }
-        Entry { key: "E"; text: "Edit..."; onTriggered: { dock.menuKeepsFocus = true; tray.editInMain(tileMenu.itemId) } }
+        Entry { key: "E"; text: "Edit..."; iconName: "edit"; onTriggered: { dock.menuKeepsFocus = true; tray.editInMain(tileMenu.itemId) } }
         Entry {
-            key: "F"; text: "Remove from dock"
+            key: "F"; text: "Remove from dock"; iconName: "close"
             enabled: tileMenu.pinned
             onTriggered: core.setFavorite(tileMenu.itemId, false)
         }
@@ -1018,17 +1029,19 @@ Window {
             id: launcherEntry
             text: "Quick launcher (search)"
             key: "Q"
+            iconName: "search"
             globalKey: core.launcherShortcut
             onTriggered: { dock.menuKeepsFocus = true; core.showLauncher() }
         }
         Sep {}
         DockMenu {
-            key: "P"; title: "Position"
+            key: "P"; title: "Position"; iconName: "dock"
             Repeater {
                 model: [{t: "Right", v: "right"}, {t: "Left", v: "left"}, {t: "Top", v: "top"}]
                 Entry {
                     required property var modelData
                     text: modelData.t
+                    iconName: "panel-" + modelData.v
                     key: modelData.t.charAt(0) // R, L, T
                     checkable: true
                     checked: dock.edge === modelData.v
@@ -1040,24 +1053,24 @@ Window {
             }
         }
         Entry {
-            key: "S"; text: "Split across left and right"
+            key: "S"; text: "Split across left and right"; iconName: "columns"
             enabled: dock.total >= 2 && !dock.sides
             onTriggered: dock.splitSides()
         }
         Entry {
-            key: "T"; text: "Straighten (undo split / L-shape)"
+            key: "T"; text: "Straighten (undo split / L-shape)"; iconName: "reset"
             enabled: dock.bent
             onTriggered: dock.straighten()
         }
         Entry {
-            key: "H"; text: "Auto-hide"
+            key: "H"; text: "Auto-hide"; iconName: "eye-off"
             checkable: true
             checked: core.settings.values.dockAutoHide
             onTriggered: core.settings.set("dockAutoHide", checked)
         }
         Sep {}
-        Entry { key: "O"; text: "Open Dockly..."; onTriggered: { dock.menuKeepsFocus = true; tray.openMain() } }
-        Entry { key: "X"; text: "Quit Dockly"; onTriggered: Qt.quit() }
+        Entry { key: "O"; text: "Open Dockly..."; iconName: "logo"; onTriggered: { dock.menuKeepsFocus = true; tray.openMain() } }
+        Entry { key: "X"; text: "Quit Dockly"; iconName: "power"; onTriggered: Qt.quit() }
     }
 
     function openFly(cat, item) {
