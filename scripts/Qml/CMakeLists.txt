@@ -66,6 +66,18 @@ qt_add_shaders(DocklyApp "dockly_shaders"
 
 target_link_libraries(DocklyApp PRIVATE lhcore Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::GuiPrivate)
 
+# Sound cues (scripts/Sounds/make_sounds.py), read as qrc:/dockly/sounds/<name>.wav
+qt_add_resources(DocklyApp "dockly_sounds"
+    PREFIX "/dockly/sounds"
+    BASE ${CMAKE_SOURCE_DIR}/scripts/Sounds
+    FILES
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/tick.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/success.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/done.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/attention.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/error.wav
+)
+
 # Browser extension (Chrome / Edge) ships next to the executable.
 add_custom_command(TARGET DocklyApp POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/scripts/Connectors $<TARGET_FILE_DIR:DocklyApp>/connectors)

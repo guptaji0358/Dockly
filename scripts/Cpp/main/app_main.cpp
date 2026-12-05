@@ -7,6 +7,7 @@
 #include "hotkey.h"
 #include "screenimageprovider.h"
 #include "itemmodel.h"
+#include "soundmanager.h"
 #include "tray.h"
 #ifdef DOCKLY_NATIVE
 #include "nativebridge.h"
@@ -267,6 +268,8 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     }
     SettingChangeFilter settingChanges(core);
     app.installNativeEventFilter(&settingChanges);
+    SoundManager sound(core->settings());
+    sound.setMuted(cli.isSet(shot) || cli.isSet(uiScript) || cli.isSet(dockShot) || cli.isSet(launcherShot));
     TrayController tray(core);
     QObject::connect(&tray, &TrayController::quitRequested, &app, &QApplication::quit);
 
@@ -280,6 +283,7 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     engine.addImageProvider("screen", new ScreenImageProvider);
     engine.rootContext()->setContextProperty("core", core);
     engine.rootContext()->setContextProperty("tray", &tray);
+    engine.rootContext()->setContextProperty("sound", &sound);
     engine.rootContext()->setContextProperty("startRing", cli.isSet(ring));
     engine.rootContext()->setContextProperty("startDialog", cli.value(dialog));
     engine.rootContext()->setContextProperty("startPage", cli.isSet(page) ? cli.value(page).toInt() : -1);
@@ -513,5 +517,6 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
             app.quit();
         });
     }
+    sound.attach(core); // only now: what is reported while starting up makes no sound
     return app.exec();
 }
