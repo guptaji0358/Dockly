@@ -885,16 +885,19 @@ ApplicationWindow {
         Sep {}
         Entry {
             text: win.ctx.category === LH.Collection ? "Rename..." : "Edit..."
+            key: "E"
             onTriggered: win.edit(win.ctx.id)
         }
         Entry {
             text: "Change Icon..."
+            key: "H"
             onTriggered: win.edit(win.ctx.id)
         }
         Entry {
             readonly property bool applies: win.ctx.status !== 0 && win.ctx.category !== LH.Web
                                             && win.ctx.category !== LH.Collection
             text: "Locate Again..."
+            key: "L"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: {
@@ -908,6 +911,7 @@ ApplicationWindow {
         Entry {
             readonly property bool applies: win.ctx.category !== LH.Web && win.ctx.category !== LH.Collection
             text: "Show in Folder"
+            key: "S"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.showInFolder(win.ctx.id)
