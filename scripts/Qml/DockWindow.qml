@@ -1023,12 +1023,13 @@ Window {
         }
         Sep {}
         DockMenu {
-            title: "Position"
+            key: "P"; title: "Position"
             Repeater {
                 model: [{t: "Right", v: "right"}, {t: "Left", v: "left"}, {t: "Top", v: "top"}]
                 Entry {
                     required property var modelData
                     text: modelData.t
+                    key: modelData.t.charAt(0) // R, L, T
                     checkable: true
                     checked: dock.edge === modelData.v
                     onTriggered: {
@@ -1039,24 +1040,24 @@ Window {
             }
         }
         Entry {
-            text: "Split across left and right"
+            key: "S"; text: "Split across left and right"
             enabled: dock.total >= 2 && !dock.sides
             onTriggered: dock.splitSides()
         }
         Entry {
-            text: "Straighten (undo split / L-shape)"
+            key: "T"; text: "Straighten (undo split / L-shape)"
             enabled: dock.bent
             onTriggered: dock.straighten()
         }
         Entry {
-            text: "Auto-hide"
+            key: "H"; text: "Auto-hide"
             checkable: true
             checked: core.settings.values.dockAutoHide
             onTriggered: core.settings.set("dockAutoHide", checked)
         }
         Sep {}
-        Entry { text: "Open Dockly..."; onTriggered: tray.openMain() }
-        Entry { text: "Quit Dockly"; onTriggered: Qt.quit() }
+        Entry { key: "O"; text: "Open Dockly..."; onTriggered: { dock.menuKeepsFocus = true; tray.openMain() } }
+        Entry { key: "X"; text: "Quit Dockly"; onTriggered: Qt.quit() }
     }
 
     function openFly(cat, item) {
