@@ -813,10 +813,12 @@ ApplicationWindow {
         id: ctxMenu
         Entry {
             text: win.ctx.category === LH.Collection ? "Launch All" : "Open"
+            key: "O"
             onTriggered: win.launch(win.ctx.id)
         }
         Entry {
             text: win.ctx.favorite ? "Remove from Favorites" : "Add to Favorites"
+            key: "F"
             onTriggered: core.setFavorite(win.ctx.id, !win.ctx.favorite)
         }
         Entry {
@@ -824,6 +826,7 @@ ApplicationWindow {
             readonly property bool on: core.settings.values.startupWorkspace === win.ctx.id
             // not checkable: a checkable item stops following the setting after its first click
             text: on ? "✓  Open at startup" : "Open at startup"
+            key: "U"
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: core.settings.set("startupWorkspace", on ? "" : win.ctx.id)
