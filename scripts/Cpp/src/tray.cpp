@@ -1,6 +1,7 @@
 #include "tray.h"
 #include "appcore.h"
 
+#include <QAction>
 #include <QMenu>
 #include <QSystemTrayIcon>
 
@@ -10,14 +11,26 @@ TrayController::TrayController(AppCore *core, QObject *parent)
     m_icon->setToolTip(QStringLiteral("Dockly"));
 
     auto *menu = new QMenu();
-    menu->addAction(QStringLiteral("Quick launcher"), m_core, &AppCore::showLauncher);
-    menu->addAction(QStringLiteral("Show dock"), this, &TrayController::dockRequested);
+    QAction *launcher = menu->addAction(QStringLiteral("Quick launcher"), m_core, &AppCore::showLauncher);
+    QAction *dock = menu->addAction(QStringLiteral("Show dock"), this, &TrayController::dockRequested);
     menu->addAction(QStringLiteral("Manage Dockly..."), this, &TrayController::showRequested);
     menu->addSeparator();
     menu->addAction(QStringLiteral("Quit"), this, &TrayController::quitRequested);
     m_icon->setContextMenu(menu);
     menu->setParent(nullptr);
     connect(this, &QObject::destroyed, menu, &QObject::deleteLater);
+
+    // Text after a tab goes in the menu's shortcut column. Not setShortcut(): the keys are
+    // system-wide hotkeys already, a second binding on the action would only duplicate them.
+    auto label = [this, launcher, dock] {
+        auto withKey = [](const char *text, const QString &key) {
+            return key.isEmpty() ? QString::fromLatin1(text) : QString::fromLatin1(text) + QLatin1Char('\t') + key;
+        };
+        launcher->setText(withKey("Quick launcher", m_core->launcherShortcut()));
+        dock->setText(withKey("Show dock", m_core->dockShortcut()));
+    };
+    connect(m_core, &AppCore::shortcutsChanged, this, label);
+    label();
 
     connect(m_icon, &QSystemTrayIcon::activated, this, [this](QSystemTrayIcon::ActivationReason r) {
         if (r == QSystemTrayIcon::Trigger || r == QSystemTrayIcon::DoubleClick) {

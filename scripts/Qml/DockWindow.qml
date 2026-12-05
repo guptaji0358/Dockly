@@ -880,19 +880,39 @@ Window {
 
     component Entry: MenuItem {
         id: e
+        property string shortcutText // key shown at the right edge; empty = none
+        // row width at which neither the label nor the key gets cut off
+        readonly property real fitWidth: leftPadding + rightPadding + label.implicitWidth
+                                         + (shortcutText ? key.implicitWidth + 16 : 0)
         implicitWidth: 260
         implicitHeight: 34
         leftPadding: checkable ? 34 : 14
         rightPadding: subMenu ? 30 : 14
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: e.text
-            color: e.enabled ? dock.th.text : dock.th.subtext
-            opacity: e.enabled ? 1 : 0.6
-            font.family: "Segoe UI"
-            font.pixelSize: 13
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+        contentItem: Item {
+            Text {
+                id: label
+                anchors.fill: parent
+                anchors.rightMargin: e.shortcutText ? key.implicitWidth + 16 : 0
+                textFormat: Text.PlainText
+                text: e.text
+                color: e.enabled ? dock.th.text : dock.th.subtext
+                opacity: e.enabled ? 1 : 0.6
+                font.family: "Segoe UI"
+                font.pixelSize: 13
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            Text {
+                id: key
+                anchors.right: parent.right
+                anchors.verticalCenter: parent.verticalCenter
+                visible: e.shortcutText !== ""
+                textFormat: Text.PlainText
+                text: e.shortcutText
+                color: dock.th.subtext
+                opacity: label.opacity
+                font: label.font
+            }
         }
         indicator: Text {
             x: 12
@@ -974,7 +994,13 @@ Window {
     DockMenu {
         id: dockMenu
         onOpened: dock.placeMenu(dockMenu)
-        Entry { text: "Quick launcher (search)"; onTriggered: core.showLauncher() }
+        implicitWidth: Math.max(260, launcherEntry.fitWidth) + leftPadding + rightPadding
+        Entry {
+            id: launcherEntry
+            text: "Quick launcher (search)"
+            shortcutText: core.launcherShortcut
+            onTriggered: core.showLauncher()
+        }
         Sep {}
         DockMenu {
             title: "Position"
