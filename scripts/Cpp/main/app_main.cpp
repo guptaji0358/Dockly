@@ -28,6 +28,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QCommandLineParser>
+#include <QAbstractNativeEventFilter>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -101,6 +102,25 @@ void bringToFront(QQuickWindow *win)
     grabForeground(win);
     qInfo() << "window brought to front, visible =" << win->isVisible();
 }
+// Windows broadcasts a settings change to every top-level window; one of them is the "Animation effects" switch.
+class SettingChangeFilter : public QAbstractNativeEventFilter
+{
+public:
+    explicit SettingChangeFilter(AppCore *core) : m_core(core) {}
+    bool nativeEventFilter(const QByteArray &, void *message, qintptr *) override
+    {
+#ifdef Q_OS_WIN
+        if (static_cast<MSG *>(message)->message == WM_SETTINGCHANGE)
+            m_core->refreshReducedMotion();
+#else
+        Q_UNUSED(message)
+#endif
+        return false;
+    }
+
+private:
+    AppCore *m_core;
+};
 } // namespace
 
 extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
@@ -245,6 +265,8 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
         core->addToCollection(dev, softIds.mid(0, 4));
         core->createCollection("Morning");
     }
+    SettingChangeFilter settingChanges(core);
+    app.installNativeEventFilter(&settingChanges);
     TrayController tray(core);
     QObject::connect(&tray, &TrayController::quitRequested, &app, &QApplication::quit);
 

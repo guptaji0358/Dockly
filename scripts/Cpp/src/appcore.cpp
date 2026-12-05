@@ -364,6 +364,7 @@ void AppCore::init()
     applyIdleTrim();
     clearPixCache();             // start clean: shell icons may have changed since last run
 
+    refreshReducedMotion();
     const bool firstRun = !QFile::exists(settingsPath());
     m_settings->load(settingsPath());
     if (firstRun)
@@ -959,6 +960,20 @@ int AppCore::launchImpl(const QString &id, bool focusIfRunning)
     if (!it.id.isEmpty() && it.category != LH::Collection) // a collection reports its members one by one
         emit launchResult(id, result, m_inWorkspace);
     return result;
+}
+
+void AppCore::refreshReducedMotion()
+{
+    bool reduced = false;
+#ifdef Q_OS_WIN
+    BOOL animate = TRUE;
+    if (SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, &animate, 0))
+        reduced = !animate;
+#endif
+    if (reduced == m_reducedMotion)
+        return;
+    m_reducedMotion = reduced;
+    emit reducedMotionChanged();
 }
 
 int AppCore::openItem(const QString &id, bool focusIfRunning)
