@@ -21,6 +21,7 @@ approximate sizes at time of analysis.
 | `gamepad` | XInput loaded at runtime; stick/d-pad/buttons/chord signals; polled only when enabled |
 | `hotkey` | `GlobalHotkey`: Windows `RegisterHotKey` + native event filter; `setSequence` returns false on parse failure or conflict |
 | `tray` | `TrayController` (`QSystemTrayIcon`); signals to show window, reveal dock, open item, quit |
+| `soundmanager` | The only sound source: turns `message(text, kind)`, `launchResult`, `favorited`, `guardActions` into cues; mute rules, 150 ms gap, releases `QSoundEffect`s 5 s after the last cue. Owned by `app_main`, attached just before `app.exec()` so startup is silent; muted for screenshot / uiscript runs |
 | `iconpack` | SVG icon set embedded as markup (nav, toolbar, card buttons, logo); recoloured at render time |
 | `item/icon/screen imageprovider` | QML `image://item/`, `image://icon/`, `image://screen/` sources |
 

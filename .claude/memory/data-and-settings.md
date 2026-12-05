@@ -36,7 +36,7 @@ browsers have no exe: the system default opens the link and a message says so (f
   `accent`, `palette`, `cardSize`, `viewStyle` (grid|list|compact), `layoutMode`
   (hex|orbit|grid), `animations`, `floatingTiles`.
 - **Performance**: `gpuLevel` (low|balanced|high), `graphicsApi` (default **software**; opengl|d3d11|
-  software, needs restart), `pauseWhenInactive`, `memoryIdleTrim` (30 s), `liteMode`, `liteAuto`,
+  software, needs restart), `pauseWhenInactive`, `memoryIdleTrim` (30 s), `motionGraphics`, `soundEnabled`, `soundVolume` (35), `soundInteractions` (off), `liteMode`, `liteAuto`,
   `liteCpu` 50, `liteGpu` 60, `liteRam` 60.
 - **Launcher / workspaces**: `launcherEnabled`, `launcherHotkey` (Alt+Space), `launcherPos`,
   `workspaceDelay` (400 ms), `startupWorkspace`.
