@@ -753,17 +753,34 @@ ApplicationWindow {
     // menu rows drawn by hand so the text is always readable in every skin (the stock rows follow the OS palette)
     component Entry: MenuItem {
         id: e
-        implicitWidth: 420 // wide enough for the longest row (the Process Guard state)
+        property string key: subMenu ? subMenu.key : "" // Alt+key while its menu is open; empty = none
+        implicitWidth: 480 // wide enough for the longest row (the Process Guard state)
         implicitHeight: 36
         leftPadding: 16
         rightPadding: 16
-        contentItem: Text {
-            textFormat: Text.PlainText
-            text: e.text
-            color: e.enabled ? win.th.text : win.th.subtext
-            font.pixelSize: 14
-            verticalAlignment: Text.AlignVCenter
-            elide: Text.ElideRight
+        contentItem: Item {
+            Text {
+                anchors.fill: parent
+                anchors.rightMargin: keyText.visible ? keyText.implicitWidth + 16 + (e.subMenu ? 18 : 0) : 0
+                textFormat: Text.PlainText
+                text: e.text
+                color: e.enabled ? win.th.text : win.th.subtext
+                font.pixelSize: 14
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            Text {
+                id: keyText
+                anchors.right: parent.right
+                anchors.rightMargin: e.subMenu ? 18 : 0 // left of the submenu arrow
+                anchors.verticalCenter: parent.verticalCenter
+                visible: e.key !== ""
+                textFormat: Text.PlainText
+                text: "Alt+" + e.key
+                color: win.th.subtext
+                opacity: e.enabled ? 1 : 0.6
+                font.pixelSize: 12
+            }
         }
         background: Rectangle {
             color: e.highlighted ? win.th.cardHover : "transparent"
@@ -783,7 +800,7 @@ ApplicationWindow {
         contentItem: MenuList { menu: styled }
         padding: 6
         // explicit width: the width derived from the custom rows collapsed to just the padding, hiding every entry
-        implicitWidth: 420 + leftPadding + rightPadding
+        implicitWidth: 480 + leftPadding + rightPadding
         delegate: Entry { arrow: Text { x: parent.width - width - 14; y: (parent.height - height) / 2; text: "\u203a"; color: win.th.subtext; font.pixelSize: 18 } }
         background: Rectangle {
             color: win.th.surface
