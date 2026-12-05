@@ -18,6 +18,7 @@
 #include "pyhelper.h"
 #include "hotkey.h"
 #include "tray.h"
+#include "soundmanager.h"
 #include <QMenu>
 #include <QDir>
 
@@ -2206,6 +2207,103 @@ private slots:
             QCOMPARE(keys(d.started), started);
             QCOMPARE(keys(d.exited), exited);
             QCOMPARE(d.uncertain, uncertain);
+        }
+    }
+
+    void soundRulesDecideWhatIsHeard()
+    {
+        AppSettings settings; // defaults
+        QCOMPARE(settings.integer("soundVolume"), 35);
+        SoundManager sound(&settings);
+        QList<int> heard;
+        qint64 now = 1000;
+        bool busy = false;
+        sound.setSink([&](SoundManager::Cue c, qreal) { heard << c; });
+        sound.setClock([&] { return now; });
+        sound.setQuietCheck([&] { return busy; });
+
+        sound.play(SoundManager::Tick); // interaction sounds are off by default
+        QVERIFY(heard.isEmpty());
+        sound.play(SoundManager::Success);
+        sound.play(SoundManager::Success); // same moment: once
+        now += 100;
+        sound.play(SoundManager::Failure); // worse news gets through
+        sound.play(SoundManager::Attention); // lighter news does not
+        QCOMPARE(heard, QList<int>({SoundManager::Success, SoundManager::Failure}));
+
+        heard.clear();
+        now += 1000;
+        busy = true; // full-screen app or presentation
+        sound.play(SoundManager::Failure);
+        busy = false;
+        sound.setMuted(true);
+        sound.play(SoundManager::Failure);
+        sound.setMuted(false);
+        settings.set("soundEnabled", false);
+        sound.play(SoundManager::Failure);
+        QVERIFY(heard.isEmpty());
+        sound.test(); // asked for by hand
+        QCOMPARE(heard.size(), 1);
+
+        heard.clear();
+        now += 1000;
+        settings.set("soundEnabled", true);
+        settings.set("soundVolume", 500);
+        QCOMPARE(settings.integer("soundVolume"), 100);
+        settings.set("soundVolume", 0);
+        sound.play(SoundManager::Failure);
+        QVERIFY(heard.isEmpty());
+        settings.set("soundVolume", 35);
+        settings.set("soundInteractions", true);
+        sound.play(SoundManager::Tick);
+        QCOMPARE(heard, QList<int>({SoundManager::Tick}));
+    }
+
+    void reportsReachTheSoundRules()
+    {
+        SoundManager sound(core->settings());
+        QList<int> heard;
+        qint64 now = 0;
+        sound.setSink([&](SoundManager::Cue c, qreal) { heard << c; });
+        sound.setClock([&] { return now += 1000; });
+        sound.setQuietCheck([] { return false; });
+        sound.attach(core);
+
+        core->message("plain");
+        QVERIFY(heard.isEmpty());
+        core->message("ok", LH::SuccessMessage);
+        core->message("long job", LH::DoneMessage);
+        core->message("hm", LH::AttentionMessage);
+        core->message("no", LH::FailureMessage);
+        QCOMPARE(heard, QList<int>({SoundManager::Success, SoundManager::Done, SoundManager::Attention, SoundManager::Failure}));
+
+        // a card whose target is gone: reported, and heard without any message
+        heard.clear();
+        const QString gone = core->addItem(LH::Document, "sound gone", m_dir.path() + "/sound-missing.pdf");
+        QSignalSpy result(core, &AppCore::launchResult);
+        QCOMPARE(core->launch(gone), int(LH::TargetMissing));
+        QCOMPARE(result.size(), 1);
+        QCOMPARE(result.first().at(0).toString(), gone);
+        QCOMPARE(result.first().at(1).toInt(), int(LH::TargetMissing));
+        QCOMPARE(result.first().at(2).toBool(), false);
+        QCOMPARE(heard, QList<int>({SoundManager::Attention}));
+
+        // pinning is reported once, not on every repeat
+        QSignalSpy pinned(core, &AppCore::favorited);
+        core->setFavorite(gone, true);
+        core->setFavorite(gone, true);
+        QCOMPARE(pinned.size(), 1);
+        core->removeItem(gone);
+    }
+
+    void soundFilesAreShortAndQuiet()
+    {
+        for (const char *name : {"tick", "success", "done", "attention", "error"}) {
+            QFile f(QFINDTESTDATA(QStringLiteral("../Sounds/%1.wav").arg(QLatin1String(name))));
+            QVERIFY2(f.open(QIODevice::ReadOnly), name);
+            const QByteArray data = f.readAll();
+            QVERIFY(data.startsWith("RIFF"));
+            QVERIFY(data.size() <= 44 + 48000 * 2 * 3 / 10); // at most 300 ms of 48 kHz mono
         }
     }
 };
