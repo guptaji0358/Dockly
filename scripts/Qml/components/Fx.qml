@@ -17,6 +17,10 @@ QtObject {
     // Lite mode (manual switch, or automatic while CPU / RAM / GPU is high): no animations, glow or shader backdrop
     readonly property bool lite: core.perf.lite
     readonly property bool animated: s.animations && !lite
+    // the outcome effects (EdgeSweep, LaunchPulse, StatusMark): shown at all, and allowed to move.
+    // Not tied to `live`: the dock and launcher never make the main window active.
+    readonly property bool effects: s.motionGraphics
+    readonly property bool motion: effects && animated && !core.reducedMotion
     // effects run only while the window is in front (when the user wants that)
     readonly property bool live: animated && (windowActive || !s.pauseWhenInactive)
 
