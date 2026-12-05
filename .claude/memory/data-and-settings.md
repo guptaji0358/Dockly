@@ -50,6 +50,12 @@ browsers have no exe: the system default opens the link and a message says so (f
 QML reads `core.settings.values.<key>`; changes emit `AppSettings::changed(key)` which app_main
 uses to re-register hotkeys (`dockHotkey`, `dockEnabled`, `launcherHotkey`, `launcherEnabled`).
 
+Menu shortcut labels (2026-12-05): `GlobalHotkey::label()` is empty unless registration succeeded;
+app_main publishes both through `AppCore::setActiveShortcuts` (`launcherShortcut`, `dockShortcut`,
+signal `shortcutsChanged`). Shown on the dock menu's "Quick launcher (search)" row (`Entry.shortcutText`
+in `DockWindow.qml`) and the tray's "Quick launcher" / "Show dock". Card and tile menu actions have
+no key bindings. Never hardcode a key in a menu.
+
 ## Background Process Guard (Stage 1 only: stores the switch, enforces nothing)
 
 - `items.guard INTEGER NOT NULL DEFAULT 1` (added by `ALTER`, so existing cards become 1). `Item::guard`
