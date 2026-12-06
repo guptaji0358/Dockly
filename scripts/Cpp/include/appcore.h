@@ -48,6 +48,7 @@ class AppCore : public QObject
     Q_PROPERTY(RunningApps *running READ running CONSTANT)
     Q_PROPERTY(Gamepad *gamepad READ gamepad CONSTANT)
     Q_PROPERTY(PerfMonitor *perf READ perf CONSTANT)
+    Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged) // Windows "Animation effects" is off
     Q_PROPERTY(QString launcherShortcut READ launcherShortcut NOTIFY shortcutsChanged)
 
 public:
@@ -66,6 +67,8 @@ public:
     Gamepad *gamepad() const { return m_gamepad; }
     PerfMonitor *perf() const { return m_perf; }
     bool lite() const { return m_perf->lite(); }
+    bool reducedMotion() const { return m_reducedMotion; }
+    void refreshReducedMotion(); // app_main calls it when Windows reports a settings change
     // new web shortcuts are filed into their site's group; importers that pick their own group switch it off
     void setAutoFile(bool on) { m_autoFile = on; }
     bool autoFile() const { return m_autoFile; }
@@ -220,7 +223,11 @@ signals:
     void selectionChanged();
     void launcherRequested();
     void shortcutsChanged();
-    void message(const QString &text);
+    void message(const QString &text, int kind = LH::InfoMessage); // kind: LH::MessageKind
+    // one card was started (or was not): result is LH::LaunchResult; inWorkspace = part of a collection run
+    void launchResult(const QString &id, int result, bool inWorkspace);
+    void favorited(const QString &id); // the user pinned an item
+    void reducedMotionChanged();
     void memoryTrimmed(); // QML: unload pages and images nobody is looking at
 
 protected:
@@ -262,6 +269,10 @@ private:
     QTimer m_runningSync;
     void syncRunning();                                       // tells RunningApps which programs to look for
     int launchImpl(const QString &id, bool focusIfRunning);
+    int openItem(const QString &id, bool focusIfRunning);
+    int openWorkspace(const QString &collectionId, bool quiet); // quiet: the one run at startup
+    bool m_inWorkspace = false;
+    bool m_reducedMotion = false;
     bool m_autoFile = true;
     Database m_db;
     mutable QHash<QString, Item> m_cache;

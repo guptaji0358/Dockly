@@ -38,11 +38,12 @@ add_library(lhcore STATIC
     ${LH_INCLUDE}/gamepad.h ${LH_SRC}/gamepad.cpp
     ${LH_INCLUDE}/perfmonitor.h ${LH_SRC}/perfmonitor.cpp
     ${LH_INCLUDE}/browserdiscovery.h ${LH_SRC}/browserdiscovery.cpp
+    ${LH_INCLUDE}/soundmanager.h ${LH_SRC}/soundmanager.cpp
 )
 
 target_include_directories(lhcore PUBLIC ${LH_INCLUDE})
 target_compile_definitions(lhcore PUBLIC LH_VERSION="${PROJECT_VERSION}")
-target_link_libraries(lhcore PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Sql Qt6::Svg)
+target_link_libraries(lhcore PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Sql Qt6::Svg Qt6::Multimedia)
 
 # core_test.exe
 find_package(Qt6 REQUIRED COMPONENTS Test)

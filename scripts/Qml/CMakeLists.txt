@@ -56,6 +56,9 @@ qt_add_qml_module(DocklyApp
         components/SettingHint.qml
         components/SettingCheck.qml
         components/SettingCombo.qml
+        components/StatusMark.qml
+        components/EdgeSweep.qml
+        components/LaunchPulse.qml
 )
 
 # GPU effects: compiled to .qsb for every graphics API at build time.
@@ -65,6 +68,18 @@ qt_add_shaders(DocklyApp "dockly_shaders"
 )
 
 target_link_libraries(DocklyApp PRIVATE lhcore Qt6::Qml Qt6::Quick Qt6::QuickControls2 Qt6::GuiPrivate)
+
+# Sound cues (scripts/Sounds/make_sounds.py), read as qrc:/dockly/sounds/<name>.wav
+qt_add_resources(DocklyApp "dockly_sounds"
+    PREFIX "/dockly/sounds"
+    BASE ${CMAKE_SOURCE_DIR}/scripts/Sounds
+    FILES
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/tick.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/success.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/done.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/attention.wav
+        ${CMAKE_SOURCE_DIR}/scripts/Sounds/error.wav
+)
 
 # Browser extension (Chrome / Edge) ships next to the executable.
 add_custom_command(TARGET DocklyApp POST_BUILD

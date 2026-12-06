@@ -310,7 +310,8 @@ void Connectors::handle(QTcpSocket *sock, quint32 action, const QByteArray &body
         m_received += added;
         emit receivedChanged();
         m_core->message(added == 1 ? QStringLiteral("Added a shortcut from your browser.")
-                                   : QStringLiteral("Added %1 shortcuts from your browser.").arg(added));
+                                   : QStringLiteral("Added %1 shortcuts from your browser.").arg(added),
+                          LH::SuccessMessage);
         respond(sock, 200, QJsonDocument(QJsonObject{{"ok", true}, {"added", added}}).toJson(QJsonDocument::Compact), origin);
         return;
     }
@@ -386,7 +387,7 @@ void Connectors::openExtensionFolder()
 {
     const QString p = extensionFolder();
     if (p.isEmpty())
-        m_core->message(QStringLiteral("The browser extension folder wasn't found next to Dockly."));
+        m_core->message(QStringLiteral("The browser extension folder wasn't found next to Dockly."), LH::FailureMessage);
     else
         QDesktopServices::openUrl(QUrl::fromLocalFile(p));
 }
@@ -533,7 +534,7 @@ int Connectors::addEntries(const QVariantList &entries)
             ids.insert(id);
     }
     if (!ids.isEmpty())
-        m_core->message(QStringLiteral("Added %1 shortcut(s).").arg(ids.size()));
+        m_core->message(QStringLiteral("Added %1 shortcut(s).").arg(ids.size()), LH::SuccessMessage);
     return ids.size();
 }
 
@@ -564,6 +565,6 @@ int Connectors::addEntriesToNewCollection(const QVariantList &entries, const QSt
         col = m_core->createCollection(cname);
     if (!col.isEmpty())
         m_core->addToCollection(col, ids);
-    m_core->message(QStringLiteral("Added %1 repo(s) to \"%2\".").arg(ids.size()).arg(cname));
+    m_core->message(QStringLiteral("Added %1 repo(s) to \"%2\".").arg(ids.size()).arg(cname), LH::SuccessMessage);
     return ids.size();
 }

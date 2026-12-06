@@ -213,9 +213,15 @@ ApplicationWindow {
 
     Connections {
         target: core
-        function onMessage(text) {
+        function onMessage(text, kind) {
+            toast.kind = kind
             toast.text = text
             toastTimer.restart()
+            if (Fx.effects) {
+                toastMark.replay()
+                if (Fx.motion)
+                    drain.restart()
+            }
         }
     }
 
@@ -663,16 +669,46 @@ ApplicationWindow {
         ToolTip.text: "Open the ring   (Ctrl+Space)"
     }
 
-    Text {
-        textFormat: Text.PlainText
+    // status line: a mark for the kind of message, and a hairline that runs out as the message does
+    Item {
         id: toast
+        property string text: ""
+        property int kind: LH.InfoMessage
         anchors.left: parent.left
         anchors.leftMargin: 28
         anchors.bottom: parent.bottom
         anchors.bottomMargin: 30
         width: parent.width / 2 - 120
-        color: win.th.subtext
-        elide: Text.ElideRight
+        height: toastText.implicitHeight
+        visible: text !== ""
+
+        StatusMark {
+            id: toastMark
+            visible: Fx.effects
+            kind: toast.kind
+            anchors.verticalCenter: parent.verticalCenter
+        }
+        Text {
+            textFormat: Text.PlainText
+            id: toastText
+            x: toastMark.visible ? toastMark.width + 8 : 0
+            width: parent.width - x
+            text: toast.text
+            color: win.th.subtext
+            elide: Text.ElideRight
+        }
+        Rectangle {
+            id: drainLine
+            property real remaining: 1 // share of the display time still to go
+            visible: drain.running
+            x: toastText.x
+            y: toast.height + 4
+            width: Math.min(toastText.implicitWidth, toastText.width) * remaining
+            height: 1
+            color: toastMark.color
+            opacity: 0.7
+            NumberAnimation { id: drain; target: drainLine; property: "remaining"; from: 1; to: 0; duration: toastTimer.interval }
+        }
         Timer { id: toastTimer; interval: 5000; onTriggered: toast.text = "" }
     }
 

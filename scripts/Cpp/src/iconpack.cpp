@@ -88,6 +88,7 @@ const QHash<QString, QString> &markup()
         {"sparkles", R"(<path d="M11 4 13 10l6 2-6 2-2 6-2-6-6-2 6-2z"/><path d="M20 3v4M22 5h-4"/>)"},
         {"layers", R"(<path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/>)"},
         {"play", R"(<path d="m6 3 14 9-14 9z"/>)"},
+        {"volume", R"(<path d="M11 5 6 9H2v6h4l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7M19 5a10 10 0 0 1 0 14"/>)"},
         {"pause", R"(<rect x="6" y="4" width="4" height="16" rx="1"/><rect x="14" y="4" width="4" height="16" rx="1"/>)"},
         {"float", R"(<path d="m12 3 6 3.5v6L12 16l-6-3.5v-6z"/><path d="M7 21h10"/>)"},
         {"level-low", R"(<path d="M5 20v-4"/>)"},

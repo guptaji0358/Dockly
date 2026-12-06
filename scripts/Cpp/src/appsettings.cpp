@@ -63,6 +63,10 @@ QVariantMap AppSettings::defaults()
         {"guardEnabled", true},   // Background Process Guard master switch; per-card switches are stored on each program card
         {"guardEnforce", false},  // reserved: stays false until enforcement exists (nothing acts on it yet)
         {"gamepadEnabled", true}, // a game controller can drive the radial ring (only while Dockly's own window is in front)
+        {"motionGraphics", true},  // accent effects that report an outcome (components/EdgeSweep, LaunchPulse, StatusMark)
+        {"soundEnabled", true},    // short sound cues for outcomes
+        {"soundVolume", 35},       // percent
+        {"soundInteractions", false}, // also a quiet tick on launching and pinning
         {"liteMode", false},      // Lite mode switched on by hand: no animations / glow, cheaper icons, Dockly's background work slowed down
         {"liteAuto", true},       // switch Lite mode on by itself while CPU, RAM or GPU stays high
         {"liteCpu", 50},          // percent of CPU that counts as "high" for the automatic switch
@@ -80,7 +84,7 @@ static QVariant inRange(const QString &key, const QVariant &value)
         {"maxRecent", {0, 500}},          {"workspaceDelay", {0, 60000}}, {"memoryIdleTrim", {0, 86400}},
         {"bridgePort", {0, 65535}},       {"dockCollapseDelay", {0, 60000}}, {"dockIdleHide", {0, 86400}},
         {"dockOpacity", {0, 100}},        {"liteCpu", {1, 100}},          {"liteGpu", {1, 100}},
-        {"liteRam", {1, 100}},
+        {"liteRam", {1, 100}},        {"soundVolume", {0, 100}},
     };
     const auto r = ranges.constFind(key);
     return r == ranges.cend() ? value : QVariant(qBound(r->first, value.toInt(), r->second));

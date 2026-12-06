@@ -109,6 +109,12 @@ Item {
                          : root.th.border)
     }
 
+    LaunchPulse {
+        anchors.fill: bg
+        itemId: root.itemId
+        corner: bg.radius
+    }
+
     // playful: colourful disc behind the icon
     Rectangle {
         visible: root.th.tinted && root.grid

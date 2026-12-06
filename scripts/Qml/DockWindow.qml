@@ -473,6 +473,17 @@ Window {
             ]
         }
 
+        // how the last launch went, along the screen edge (over the collapsed line)
+        EdgeSweep {
+            vert: face.vert
+            thickness: dock.handle
+            width: face.vert ? thickness : parent.width
+            height: face.vert ? parent.height : thickness
+            x: face.myEdge === "right" ? parent.width - width : 0
+            y: face.myEdge === "bottom" ? parent.height - height : 0
+            z: 20
+        }
+
         // the strip itself, pinned to the screen edge so it slides in and out with the window
         Rectangle {
             id: strip

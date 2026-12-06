@@ -55,6 +55,13 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
 - Effects run only while the window is active unless `pauseWhenInactive` is false.
 - Note the default `graphicsApi` is `software`, so by default the aurora shader is disabled.
 
+## Outcome effects (2026-12-06; plan in `docs/motion-and-sound-plan.md`, stages 0-2 built)
+
+- `StatusMark` (toast), `EdgeSweep` (dock edge), `LaunchPulse` (Card, Tile). Plain rectangles / Shapes, so they
+  draw with the software renderer. Gate on `Fx.effects` (setting) and `Fx.motion` (movement), never `Fx.live`.
+- `Item.left` and friends are FINAL: a property of that name fails the whole window at load. Unit tests do not
+  load QML, so run the app after QML edits.
+
 ## Context menus
 
 - Dock (`DockWindow.qml`): `tileMenu`/`dockMenu` are `Popup.Window` menus. Open them only through

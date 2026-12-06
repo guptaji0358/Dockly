@@ -7,6 +7,7 @@
 #include "hotkey.h"
 #include "screenimageprovider.h"
 #include "itemmodel.h"
+#include "soundmanager.h"
 #include "tray.h"
 #ifdef DOCKLY_NATIVE
 #include "nativebridge.h"
@@ -28,6 +29,7 @@
 #include <QJsonObject>
 #include <QStandardPaths>
 #include <QCommandLineParser>
+#include <QAbstractNativeEventFilter>
 #include <QQmlApplicationEngine>
 #include <QQmlContext>
 #include <QQuickStyle>
@@ -101,6 +103,25 @@ void bringToFront(QQuickWindow *win)
     grabForeground(win);
     qInfo() << "window brought to front, visible =" << win->isVisible();
 }
+// Windows broadcasts a settings change to every top-level window; one of them is the "Animation effects" switch.
+class SettingChangeFilter : public QAbstractNativeEventFilter
+{
+public:
+    explicit SettingChangeFilter(AppCore *core) : m_core(core) {}
+    bool nativeEventFilter(const QByteArray &, void *message, qintptr *) override
+    {
+#ifdef Q_OS_WIN
+        if (static_cast<MSG *>(message)->message == WM_SETTINGCHANGE)
+            m_core->refreshReducedMotion();
+#else
+        Q_UNUSED(message)
+#endif
+        return false;
+    }
+
+private:
+    AppCore *m_core;
+};
 } // namespace
 
 extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
@@ -245,6 +266,10 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
         core->addToCollection(dev, softIds.mid(0, 4));
         core->createCollection("Morning");
     }
+    SettingChangeFilter settingChanges(core);
+    app.installNativeEventFilter(&settingChanges);
+    SoundManager sound(core->settings());
+    sound.setMuted(cli.isSet(shot) || cli.isSet(uiScript) || cli.isSet(dockShot) || cli.isSet(launcherShot));
     TrayController tray(core);
     QObject::connect(&tray, &TrayController::quitRequested, &app, &QApplication::quit);
 
@@ -258,6 +283,7 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     engine.addImageProvider("screen", new ScreenImageProvider);
     engine.rootContext()->setContextProperty("core", core);
     engine.rootContext()->setContextProperty("tray", &tray);
+    engine.rootContext()->setContextProperty("sound", &sound);
     engine.rootContext()->setContextProperty("startRing", cli.isSet(ring));
     engine.rootContext()->setContextProperty("startDialog", cli.value(dialog));
     engine.rootContext()->setContextProperty("startPage", cli.isSet(page) ? cli.value(page).toInt() : -1);
@@ -360,7 +386,8 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     auto applyLauncherHotkey = [&launcherHotkey, publishShortcuts, core] {
         const QString seq = core->settings()->boolean("launcherEnabled") ? core->settings()->text("launcherHotkey") : QString();
         if (!launcherHotkey.setSequence(seq))
-            core->message(QStringLiteral("The quick launcher shortcut %1 is taken by another program. Change it in Settings.").arg(seq));
+            core->message(QStringLiteral("The quick launcher shortcut %1 is taken by another program. Change it in Settings.").arg(seq),
+                          LH::AttentionMessage);
         publishShortcuts();
     };
     QObject::connect(&launcherHotkey, &GlobalHotkey::triggered, launcherWin, showLauncher);
@@ -490,5 +517,6 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
             app.quit();
         });
     }
+    sound.attach(core); // only now: what is reported while starting up makes no sound
     return app.exec();
 }

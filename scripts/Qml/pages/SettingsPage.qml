@@ -57,6 +57,7 @@ Item {
             Repeater {
                 model: [{name: "General", icon: "settings"}, {name: "Dock", icon: "dock"}, {name: "Appearance", icon: "palette"},
                         {name: "Items", icon: "grid"}, {name: "Startup", icon: "rocket"}, {name: "Lite mode", icon: "feather"},
+                        {name: "Sound & motion", icon: "volume"},
                         {name: "Performance", icon: "gauge"}, {name: "Memory", icon: "ram"}, {name: "Data & About", icon: "database"}]
                 delegate: Rectangle {
                     required property int index
@@ -440,6 +441,40 @@ Item {
                     }
                     SettingHint {
                         text: "Lite mode only lightens Dockly itself. It never closes or slows your other programs."
+                    }
+                }
+
+                SettingGroup {
+                    title: "Sound and motion"
+                    iconName: "volume"
+                    SettingCheck { key: "motionGraphics"; iconName: "sparkles"; text: "Show an accent effect when something succeeds or fails" }
+                    SettingCheck { key: "soundEnabled"; iconName: "volume"; text: "Play a short sound for results and warnings" }
+                    SettingCheck { key: "soundInteractions"; iconName: "zap"; text: "Also tick when an item is opened or pinned"; enabled: core.settings.values.soundEnabled }
+                    SettingRow {
+                        iconName: "volume"
+                        label: "Volume"
+                        enabled: core.settings.values.soundEnabled
+                        opacity: enabled ? 1 : 0.5
+                        Slider {
+                            id: loudness
+                            width: Math.min(300, parent.width - loudnessText.width - parent.spacing)
+                            height: 32
+                            from: 0; to: 100; stepSize: 5
+                            value: core.settings.values.soundVolume
+                            onMoved: core.settings.set("soundVolume", value)
+                        }
+                        Text {
+                            id: loudnessText
+                            textFormat: Text.PlainText
+                            text: Math.round(loudness.value) + "%"
+                            color: page.th.text
+                            width: 40; height: 32
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                        AppButton { text: "Test sound"; iconName: "play"; onClicked: sound.test() }
+                    }
+                    SettingHint {
+                        text: "Silent in full-screen apps and presentations. Windows' \"Animation effects\" switch stops the effects from moving."
                     }
                 }
 

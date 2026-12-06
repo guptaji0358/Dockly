@@ -7,7 +7,8 @@ CMake under `C:\Qt\Tools` (changed 2026-11-28 after Qt 6.12.0 was replaced). `bu
 paths (`$qtRoot`, `$qt`, `$mingw`), recreates a `out/dist/build/` made with another toolkit and re-deploys
 when `out\dist\.qt-deployed` names another Qt. Release build in
 `.\out\dist\build`. Qt components: Core Gui Widgets Network Concurrent Sql Svg Qml Quick QuickControls2
-ShaderTools GuiPrivate (+ Test for `core_test`).
+ShaderTools GuiPrivate Multimedia (+ Test for `core_test`). Multimedia is for `QSoundEffect` only: deploy
+skips the media plugins and FFmpeg, and re-runs `windeployqt` when `Qt6Multimedia.dll` is missing.
 
 ## Commands
 

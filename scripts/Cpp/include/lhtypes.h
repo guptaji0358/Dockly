@@ -21,4 +21,8 @@ Q_ENUM_NS(Mode)
 
 enum LaunchResult { Launched = 0, TargetMissing, LaunchFailed };
 Q_ENUM_NS(LaunchResult)
+
+// What a status message is about: the toast draws the matching mark and SoundManager picks the cue.
+enum MessageKind { InfoMessage = 0, SuccessMessage, DoneMessage, AttentionMessage, FailureMessage };
+Q_ENUM_NS(MessageKind)
 } // namespace LH
