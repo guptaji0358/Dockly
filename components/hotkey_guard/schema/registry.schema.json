@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "hotkey_guard registry document",
+  "type": "object",
+  "required": ["schema_version", "shortcuts"],
+  "properties": {
+    "schema_version": {"const": 1},
+    "exported_at": {"type": "string"},
+    "shortcuts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["shortcut", "action", "app_id"],
+        "properties": {
+          "shortcut_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+          "shortcut": {"type": "string", "description": "Normalized on import, e.g. Ctrl+Shift+K"},
+          "action": {"type": "string", "maxLength": 200},
+          "app_id": {"type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"},
+          "app_version": {"type": "string", "maxLength": 64},
+          "registered_at": {"type": "string", "description": "UTC ISO-8601"},
+          "platform": {"type": "string", "maxLength": 32},
+          "metadata": {"type": "object", "description": "Free-form, at most 4096 bytes serialized"}
+        }
+      }
+    }
+  }
+}
