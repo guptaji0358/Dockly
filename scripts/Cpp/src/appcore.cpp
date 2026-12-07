@@ -140,9 +140,33 @@ QString autoName(LH::Category c, const QString &target)
                                capacity, count);
         });
     }
-    const QString base = QFileInfo(target).completeBaseName();
-    return target.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) && !onNetwork(target)
+    const QFileInfo fi(target);
+    const bool network = onNetwork(target);
+    if (!network && fi.isDir() && !fi.isShortcut())
+        return fi.fileName(); // "release v2.0" is a folder's whole name, not a name and an extension
+    const QString base = fi.completeBaseName();
+    if (base.isEmpty())
+        return fi.fileName(); // ".gitignore"
+    return target.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) && !network
                ? resolveFriendlyName(base, target) : base;
+}
+
+// Whether this user may read the file or list the folder. A file another program holds locked counts as
+// readable: it is only busy. Nothing is read, so cloud placeholders are not downloaded.
+bool canRead(const QFileInfo &fi)
+{
+#ifdef Q_OS_WIN
+    const QString path = QDir::toNativeSeparators(fi.absoluteFilePath());
+    const HANDLE h = CreateFileW(reinterpret_cast<LPCWSTR>(path.utf16()), fi.isDir() ? FILE_LIST_DIRECTORY : GENERIC_READ,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return GetLastError() != ERROR_ACCESS_DENIED;
+    CloseHandle(h);
+    return true;
+#else
+    return fi.isReadable();
+#endif
 }
 } // namespace
 
@@ -1300,9 +1324,12 @@ QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNe
     } else {
         const QString path = url.isLocalFile() ? url.toLocalFile() : s;
         const QFileInfo fi(path);
-        if (!fi.exists())
+        // any type is welcome, but it must be a full path to something this user can open: a bare word in
+        // dropped text must not match a file that happens to sit in Dockly's own working folder
+        if (!fi.isAbsolute() || !(fi.isFile() || fi.isDir()) || !canRead(fi))
             return {};
-        const QString ext = fi.suffix().toLower();
+        // a folder called "songs.mp3" is still a folder
+        const QString ext = fi.isDir() && !fi.isShortcut() ? QString() : fi.suffix().toLower();
         cat = LH::Category(dn_drop_category(Rust::units(ext), Rust::length(ext), hintCategory));
         norm = Item::normalizedTarget(QDir::toNativeSeparators(path));
     }
@@ -1346,7 +1373,7 @@ int AppCore::addDropped(const QStringList &dropped, int hintCategory, bool favor
     if (known && !added && !pinned)
         parts << (favorite ? QStringLiteral("Already on the dock.") : QStringLiteral("Nothing new to add from that drop."));
     if (unusable)
-        parts << QStringLiteral("Couldn't add %1: not an existing file, folder or web link.").arg(unusable);
+        parts << QStringLiteral("Couldn't add %1: not a readable file, folder or web link.").arg(unusable);
     if (parts.isEmpty())
         parts << QStringLiteral("Nothing usable in that drop.");
     emit message(parts.join(QLatin1Char(' ')),
