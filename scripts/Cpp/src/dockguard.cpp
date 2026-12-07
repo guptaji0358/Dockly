@@ -22,6 +22,8 @@ constexpr double kTouchPx = 3;        // pointer movement that counts as touchin
 constexpr double kNearPx = 90;        // hidden line: it starts to peek out when the pointer is this close
 constexpr double kWakePx = 30;        // ... and is fully back (countdown restarts) once the pointer is this close
 constexpr double kDragFromPx = 24;    // a press nearer the edge than this is a scroll bar or tab, not something being carried
+constexpr int kDragDwellMs = 250;     // a carried thing resting on the edge this long opens the dock
+constexpr int kCalmDragDwellMs = 700;
 
 // The real button state from Windows: Qt only knows about presses its own windows received, and the
 // collapsed dock is click-through, so a press elsewhere (or one that never got its release) can look stuck.
@@ -279,8 +281,10 @@ bool DockGuard::wantsOpen(const QPointF &p)
     return dn_dock_intent(m_score, m_speed, facts, &m_score) == 1;
 }
 
-// Notes a button that went down away from the dock and is still held: something may be being carried here.
-void DockGuard::trackDrag(const QPointF &p)
+// wantsOpen() ignores the edge while a button is held, and the collapsed dock is click-through, so a file
+// dragged from Explorer could never reach it. This is the separate rule for that: something picked up away
+// from the dock and brought to rest on the edge opens it.
+bool DockGuard::trackDrag(const QPointF &p)
 {
     const bool held = buttonHeld();
     if (!held)
@@ -294,6 +298,14 @@ void DockGuard::trackDrag(const QPointF &p)
         m_dragActive = active;
         emit dragActiveChanged();
     }
+    if (!active || !inEdge(p)) {
+        m_dragSince = -1;
+        return false;
+    }
+    const qint64 now = m_clock.elapsed();
+    if (m_dragSince < 0)
+        m_dragSince = now;
+    return now - m_dragSince >= (m_calm ? kCalmDragDwellMs : kDragDwellMs);
 }
 
 void DockGuard::tick()
@@ -302,8 +314,8 @@ void DockGuard::tick()
     const QPointF p = QCursor::pos();
     track(p);
     trackIdle(p);
-    trackDrag(p);
-    const bool intent = wantsOpen(p);
+    const bool dragged = trackDrag(p);
+    const bool intent = wantsOpen(p) || dragged;
     // while the dock is collapsed it is click-through, so the pointer resting on it is what opens it
     if (m_clickThrough && !m_fullscreen && intent)
         emit edgeDwelled();

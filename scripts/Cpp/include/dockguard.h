@@ -92,7 +92,7 @@ signals:
 
 private:
     void tick();
-    void trackDrag(const QPointF &p);
+    bool trackDrag(const QPointF &p);
     void track(const QPointF &p);
     void trackIdle(const QPointF &p);
     bool wantsOpen(const QPointF &p);
@@ -140,4 +140,5 @@ private:
     bool m_pressSeen = false;  // a mouse button is down ...
     bool m_pressAway = false;  // ... and went down away from the dock
     bool m_dragActive = false;
+    qint64 m_dragSince = -1;   // when that drag came to the edge (-1 = it is not there)
 };
