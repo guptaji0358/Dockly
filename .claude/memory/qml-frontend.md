@@ -69,6 +69,8 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
   `dragActive`, used to fill the see-through margin so the drag does not fall off the open dock.
 - `DockWindow.takeDrop` -> `core.addDropped(items, -1, true)`; result label (tip window), highlighted icon or
   category for 2.5 s, hover tips and flyouts held back meanwhile. The main window is never opened.
+- The dock menu also has "Add files..." (Alt+I) / "Add folder..." (Alt+N) -> `takePicked` -> `takeDrop`.
+- The user calls the dock the "Deck".
 - Answer file drops with `Qt.CopyAction`: "move" can make Explorer delete the source. `Main.qml` and `Card.qml`
   still call plain `drop.accept()` (not checked).
 - Live check: computer use grants Explorer click-only, so drag selected path text from Notepad (maximised,
