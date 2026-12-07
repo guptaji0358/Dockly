@@ -457,6 +457,14 @@ Window {
             }
         }
 
+        // The open dock has a see-through gap to the screen edge, which Windows treats as not being there. While
+        // something is being dragged it is filled (invisibly), so a pointer resting on the edge stays on the dock.
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+            visible: dockGuard.dragActive && dock.shown
+        }
+
         // collapsed: a thin line so you can see (and hit) the edge; after a while without touching the
         // mouse or trackpad it slips into the screen edge, and comes straight back when the pointer moves
         Rectangle {
