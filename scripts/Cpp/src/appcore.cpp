@@ -2207,7 +2207,8 @@ QString AppCore::fileFilter(int category) const
     case LH::Software:
         return QStringLiteral("Programs (*.exe *.lnk *.bat *.cmd);;All files (*.*)");
     case LH::Document:
-        return QStringLiteral("Documents (*.pdf *.doc *.docx *.xls *.xlsx *.ppt *.pptx *.txt *.md *.rtf *.csv *.odt);;All files (*.*)");
+        // a document card can point at any file, so nothing is hidden unless the user asks for it
+        return QStringLiteral("All files (*.*);;Documents (*.pdf *.doc *.docx *.xls *.xlsx *.ppt *.pptx *.txt *.md *.rtf *.csv *.odt)");
     case LH::Entertainment:
         return QStringLiteral("Media (*.mp4 *.mkv *.avi *.mov *.webm *.mp3 *.wav *.flac *.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*.*)");
     default:
@@ -2221,6 +2222,11 @@ QStringList AppCore::pickFiles(const QString &title, const QString &filter, bool
         return QFileDialog::getOpenFileNames(nullptr, title, {}, filter);
     const QString f = QFileDialog::getOpenFileName(nullptr, title, {}, filter);
     return f.isEmpty() ? QStringList() : QStringList{f};
+}
+
+QString AppCore::pickFolder(const QString &title)
+{
+    return QFileDialog::getExistingDirectory(nullptr, title);
 }
 
 QString AppCore::pickSaveFile(const QString &title, const QString &path, const QString &filter)
