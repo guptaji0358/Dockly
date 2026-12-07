@@ -217,10 +217,12 @@ Window {
     // What the last drop brought in: its icons stay highlighted and a label beside the dock says what happened.
     // The main window is never opened for this.
     property var landedIds: []
+    property var landedCats: []
     property bool taking: false // a drop is being imported: its messages and pins belong to the dock
     property string dropNote
     function takeDrop(items, face) {
         landedIds = []
+        landedCats = []
         dropNote = ""
         taking = true
         core.addDropped(items, -1, true)
@@ -238,6 +240,7 @@ Window {
         enabled: dock.taking
         function onFavorited(id) {
             dock.landedIds = dock.landedIds.concat(id)
+            dock.landedCats = dock.landedCats.concat(core.itemInfo(id).category)
         }
         function onMessage(text, kind) { dock.dropNote = text }
     }
@@ -246,6 +249,7 @@ Window {
         interval: 2500
         onTriggered: {
             dock.landedIds = []
+            dock.landedCats = []
             if (tip.label === dock.dropNote)
                 tip.label = ""
         }
@@ -659,7 +663,9 @@ Window {
                     visible: mine
                     width: mine ? dock.cell - 4 : 0
                     height: mine ? dock.cell - 4 : 0
-                    onHoveredChanged: if (hovered) dock.openFly(modelData.cat, stripSlot)
+                    marked: dock.landedCats.indexOf(modelData.cat) >= 0 // where a drop just landed
+                    // not right after a drop: the flyout would replace its result with whatever is under the pointer
+                    onHoveredChanged: if (hovered && !landedTimer.running) dock.openFly(modelData.cat, stripSlot)
                     onActivated: dock.openFly(modelData.cat, stripSlot)
                     Rectangle {
                         anchors.centerIn: parent
