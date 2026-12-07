@@ -25,6 +25,18 @@ constexpr double kDragFromPx = 24;    // a press nearer the edge than this is a 
 constexpr int kDragDwellMs = 250;     // a carried thing resting on the edge this long opens the dock
 constexpr int kCalmDragDwellMs = 700;
 
+// A window being moved or resized (e.g. snapped against the screen edge) is not something to drop on the dock.
+bool movingWindow()
+{
+#ifdef Q_OS_WIN
+    GUITHREADINFO gui = {};
+    gui.cbSize = sizeof(gui);
+    return GetGUIThreadInfo(0, &gui) && (gui.flags & GUI_INMOVESIZE);
+#else
+    return false;
+#endif
+}
+
 // The real button state from Windows: Qt only knows about presses its own windows received, and the
 // collapsed dock is click-through, so a press elsewhere (or one that never got its release) can look stuck.
 bool buttonHeld()
@@ -293,7 +305,7 @@ bool DockGuard::trackDrag(const QPointF &p)
         m_pressSeen = true;
         m_pressAway = edgeDistance(p) > kDragFromPx && (m_clickThrough || !inDock(p));
     }
-    const bool active = held && m_pressAway;
+    const bool active = held && m_pressAway && !movingWindow();
     if (m_dragActive != active) {
         m_dragActive = active;
         emit dragActiveChanged();
