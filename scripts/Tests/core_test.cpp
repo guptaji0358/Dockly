@@ -866,6 +866,18 @@ private slots:
         QVERIFY(has(LH::Entertainment, "photo.png"));
         QVERIFY(has(LH::Document, "notes.txt"));
         QVERIFY(has(LH::Web, "dropped.example"));
+
+        // dropped on the dock: what the library already holds is pinned, not duplicated
+        QSignalSpy said(core, &AppCore::message);
+        const QStringList again = {drop.at(2), d + "/does-not-exist.pdf"};
+        const QString notes = core->queryIds(LH::ModeCategory, LH::Document, "notes.txt", {}).value(0);
+        QVERIFY(!core->queryIds(LH::ModeFavorites, LH::AllCategories, {}, {}).contains(notes));
+        QCOMPARE(core->addDropped(again, -1, true), 0);
+        QVERIFY(core->queryIds(LH::ModeFavorites, LH::AllCategories, {}, {}).contains(notes));
+        QCOMPARE(core->queryIds(LH::ModeCategory, LH::Document, "notes.txt", {}).size(), 1);
+        QCOMPARE(said.last().at(1).toInt(), int(LH::AttentionMessage)); // the missing file is reported
+        QCOMPARE(core->addDropped({drop.at(2)}, -1, true), 0);
+        QCOMPARE(said.last().at(0).toString(), QString("Already on the dock."));
     }
 
     void membersCanBeReordered()
