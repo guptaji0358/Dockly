@@ -213,6 +213,38 @@ Window {
     readonly property bool menuOpen: tileMenu.visible || dockMenu.visible
     readonly property bool anyHover: face0.hovered || face1.hovered
 
+    // ---- dropping onto the dock ------------------------------------------
+    // A label beside the dock says what the last drop did.
+    // The main window is never opened for this.
+    property bool taking: false // a drop is being imported: its message belongs to the dock
+    property string dropNote
+    function takeDrop(items, face) {
+        dropNote = ""
+        taking = true
+        core.addDropped(items, -1, true)
+        taking = false
+        view = 0
+        inCollection = false
+        flyCat = -1
+        showTip(dropNote, face)
+        landedTimer.restart()
+        hideTimer.interval = landedTimer.interval // long enough to see the result
+        hideTimer.restart()
+    }
+    Connections {
+        target: core
+        enabled: dock.taking
+        function onMessage(text, kind) { dock.dropNote = text }
+    }
+    Timer {
+        id: landedTimer
+        interval: 2500
+        onTriggered: {
+            if (tip.label === dock.dropNote)
+                tip.label = ""
+        }
+    }
+
     // Three views, always reached the same way: 0 = favourites (home, or everything until there are any),
     // 1 = the category picker, 2 = the items of one category (or the members of one collection)
     readonly property bool catMode: core.settings.values.dockMode === "categories"
@@ -453,7 +485,7 @@ Window {
                     items.push(drop.text.trim())
                 // always "copy": answering "move" would let Explorer delete the file it dragged here
                 drop.accept(Qt.CopyAction)
-                core.addDropped(items, -1, true)
+                dock.takeDrop(items, face)
             }
         }
 
@@ -1330,6 +1362,9 @@ Window {
     }
 
     function showTip(text, item) {
+        // the result of a drop is not replaced by the name of the icon that appeared under the pointer
+        if (landedTimer.running && text !== dropNote)
+            return
         tipAnchor = item.mapToGlobal(item.width / 2, item.height / 2)
         tipEdge = item.Window.window === dock2 ? edge2 : edge
         tip.label = text
