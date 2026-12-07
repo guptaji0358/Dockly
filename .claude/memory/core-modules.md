@@ -37,6 +37,8 @@ approximate sizes at time of analysis.
 - `changed()` clears the row cache and emits `itemsChanged`; saves are debounced via `m_saveTimer`.
 - `addDropped` routes by type: programs -> Software, media -> Entertainment, other files ->
   Documents (or the current hub for unknown types), `http(s)` links -> Web; duplicates skipped.
+  With `favorite` (dock drops) an item already in the library is pinned too. Returns the new count only;
+  its `message` text also reports pinned, already-there and unusable entries.
 - Lite mode (`applyLite`) slows Dockly's own background checks and lightens icons.
 - Backup/restore: `backupTo`/`restoreFrom` use `Database::exportAll/importAll` (replaces library).
 
