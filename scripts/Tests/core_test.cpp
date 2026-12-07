@@ -880,6 +880,28 @@ private slots:
         QCOMPARE(said.last().at(0).toString(), QString("Already on the dock."));
     }
 
+    void droppedFoldersAndDotFilesKeepTheirNames()
+    {
+        const QString d = m_dir.path() + "/any-type";
+        QVERIFY(QDir().mkpath(d + "/songs.mp3"));
+        QFile dot(d + "/.gitignore");
+        QVERIFY(dot.open(QIODevice::WriteOnly));
+        dot.close();
+        QCOMPARE(core->addDropped({d + "/songs.mp3", d + "/.gitignore"}), 2);
+        auto named = [&](const QString &needle) {
+            return core->itemInfo(core->queryIds(LH::ModeCategory, LH::Document, needle, {}).value(0));
+        };
+        QCOMPARE(named("songs.mp3").value("name").toString(), QString("songs.mp3")); // a folder, not media
+        QCOMPARE(named(".gitignore").value("name").toString(), QString(".gitignore"));
+
+        // a bare name must not reach into the working folder
+        const QString before = QDir::currentPath();
+        QVERIFY(QDir::setCurrent(d));
+        const int added = core->addDropped({".gitignore"});
+        QVERIFY(QDir::setCurrent(before));
+        QCOMPARE(added, 0);
+    }
+
     void membersCanBeReordered()
     {
         const QString col = core->createCollection("Order");
