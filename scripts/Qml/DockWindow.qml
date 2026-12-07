@@ -451,7 +451,8 @@ Window {
                         items.push(u.toString())
                 else if (drop.hasText)
                     items.push(drop.text.trim())
-                drop.accept()
+                // always "copy": answering "move" would let Explorer delete the file it dragged here
+                drop.accept(Qt.CopyAction)
                 core.addDropped(items, -1, true)
             }
         }
