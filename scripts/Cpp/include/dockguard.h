@@ -38,6 +38,8 @@ class DockGuard : public QObject
     Q_PROPERTY(QStringList calmApps READ calmApps WRITE setCalmApps NOTIFY calmAppsChanged)
     // true while the dock should be on screen: no full-screen app, or the pointer asked for it
     Q_PROPERTY(bool dockVisible READ dockVisible NOTIFY dockVisibleChanged)
+    // true while a button is held on something picked up away from the dock (a file being dragged over, say)
+    Q_PROPERTY(bool dragActive READ dragActive NOTIFY dragActiveChanged)
 public:
     explicit DockGuard(QObject *parent = nullptr);
 
@@ -72,6 +74,7 @@ public:
     QStringList calmApps() const { return m_calmApps; }
     void setCalmApps(const QStringList &names);
     bool dockVisible() const { return !m_fullscreen || m_revealed; }
+    bool dragActive() const { return m_dragActive; }
 
 signals:
     void enabledChanged();
@@ -85,9 +88,11 @@ signals:
     void proximityChanged();
     void calmAppsChanged();
     void dockVisibleChanged();
+    void dragActiveChanged();
 
 private:
     void tick();
+    void trackDrag(const QPointF &p);
     void track(const QPointF &p);
     void trackIdle(const QPointF &p);
     bool wantsOpen(const QPointF &p);
@@ -132,4 +137,7 @@ private:
     QPointF m_idlePos;         // where the pointer last was when it counted as "touched"
     qint64 m_touchedMs = 0;
     qint64 m_farSince = -1;    // when the pointer left the line's area (-1 = it is there)
+    bool m_pressSeen = false;  // a mouse button is down ...
+    bool m_pressAway = false;  // ... and went down away from the dock
+    bool m_dragActive = false;
 };
