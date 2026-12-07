@@ -693,6 +693,34 @@ Window {
                     }
                 }
             }
+
+            // the drop target: shown while something that can be added is held over the dock
+            Rectangle {
+                anchors.fill: parent
+                radius: strip.radius
+                visible: drops.containsDrag
+                color: Qt.alpha(dock.th.surface, 0.85)
+                border.width: 2
+                border.color: dock.th.accent
+                Column {
+                    anchors.centerIn: parent
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
+                        text: "+"
+                        color: dock.th.accent
+                        font.pixelSize: 28
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
+                        text: "Drop"
+                        color: dock.th.text
+                        font.family: "Segoe UI"
+                        font.pixelSize: 12
+                    }
+                }
+            }
         }
     }
 
