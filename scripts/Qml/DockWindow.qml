@@ -235,6 +235,13 @@ Window {
         hideTimer.interval = landedTimer.interval // long enough to see the result
         hideTimer.restart()
     }
+    // the answer of the dock menu's "Add files..." / "Add folder..." dialog; same result as a drop
+    function takePicked(items) {
+        if (items.length === 0)
+            return // cancelled
+        reveal()
+        takeDrop(items, face0)
+    }
     Connections {
         target: core
         enabled: dock.taking
@@ -1130,6 +1137,24 @@ Window {
             iconName: "search"
             globalKey: core.launcherShortcut
             onTriggered: { dock.menuKeepsFocus = true; core.showLauncher() }
+        }
+        // callLater: the menu has to be gone before the dialog takes over
+        Entry {
+            key: "I"; text: "Add files..."; iconName: "add"
+            onTriggered: {
+                dock.menuKeepsFocus = true
+                Qt.callLater(() => dock.takePicked(core.pickFiles("Add to the dock", "All files (*.*)", true)))
+            }
+        }
+        Entry {
+            key: "N"; text: "Add folder..."; iconName: "folder-open"
+            onTriggered: {
+                dock.menuKeepsFocus = true
+                Qt.callLater(() => {
+                    const folder = core.pickFolder("Add a folder to the dock")
+                    dock.takePicked(folder === "" ? [] : [folder])
+                })
+            }
         }
         Sep {}
         DockMenu {
