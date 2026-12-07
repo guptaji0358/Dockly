@@ -214,11 +214,13 @@ Window {
     readonly property bool anyHover: face0.hovered || face1.hovered
 
     // ---- dropping onto the dock ------------------------------------------
-    // A label beside the dock says what the last drop did.
+    // What the last drop brought in: its icons stay highlighted and a label beside the dock says what happened.
     // The main window is never opened for this.
-    property bool taking: false // a drop is being imported: its message belongs to the dock
+    property var landedIds: []
+    property bool taking: false // a drop is being imported: its messages and pins belong to the dock
     property string dropNote
     function takeDrop(items, face) {
+        landedIds = []
         dropNote = ""
         taking = true
         core.addDropped(items, -1, true)
@@ -234,12 +236,16 @@ Window {
     Connections {
         target: core
         enabled: dock.taking
+        function onFavorited(id) {
+            dock.landedIds = dock.landedIds.concat(id)
+        }
         function onMessage(text, kind) { dock.dropNote = text }
     }
     Timer {
         id: landedTimer
         interval: 2500
         onTriggered: {
+            dock.landedIds = []
             if (tip.label === dock.dropNote)
                 tip.label = ""
         }
@@ -601,7 +607,7 @@ Window {
                             dock.shown = false
                     }
                     ownMenu: true
-                    marked: tileMenu.visible && tileMenu.itemId === itemId
+                    marked: tileMenu.visible && tileMenu.itemId === itemId || dock.landedIds.indexOf(itemId) >= 0
                     onRightClicked: dock.openTileMenu(itemId, dock.view === 0 && favs.count > 0, slot)
                     Image {
                         anchors.centerIn: parent
