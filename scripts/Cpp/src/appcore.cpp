@@ -1312,19 +1312,25 @@ QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNe
 
 int AppCore::addDropped(const QStringList &dropped, int hintCategory, bool favorite)
 {
-    int added = 0;
+    int added = 0, pinned = 0;
     for (const QString &raw : dropped) {
         bool isNew = false;
         const QString id = addDroppedItem(raw, hintCategory, &isNew);
-        if (id.isEmpty() || !isNew)
+        if (id.isEmpty())
             continue;
-        ++added;
-        if (favorite)
-            setFavorite(id, true); // dropped on the dock: it should show up there
+        // dropped on the dock: it should show up there, even when the library already had it
+        const bool pin = favorite && !item(id).favorite;
+        if (pin)
+            setFavorite(id, true);
+        if (isNew)
+            ++added;
+        else if (pin)
+            ++pinned;
     }
-    emit message(added ? QStringLiteral("Added %1 item(s) from drop.").arg(added)
-                       : QStringLiteral("Nothing new to add from that drop."),
-                 added ? LH::SuccessMessage : LH::InfoMessage);
+    emit message(added    ? QStringLiteral("Added %1 item(s) from drop.").arg(added)
+                 : pinned ? QStringLiteral("Pinned %1 already in the library.").arg(pinned)
+                          : QStringLiteral("Nothing new to add from that drop."),
+                 added || pinned ? LH::SuccessMessage : LH::InfoMessage);
     return added;
 }
 
