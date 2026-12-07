@@ -1312,25 +1312,47 @@ QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNe
 
 int AppCore::addDropped(const QStringList &dropped, int hintCategory, bool favorite)
 {
-    int added = 0, pinned = 0;
+    int added = 0, pinned = 0, known = 0, unusable = 0;
+    QString lastAdded;
     for (const QString &raw : dropped) {
         bool isNew = false;
         const QString id = addDroppedItem(raw, hintCategory, &isNew);
-        if (id.isEmpty())
+        if (id.isEmpty()) {
+            ++unusable;
             continue;
+        }
         // dropped on the dock: it should show up there, even when the library already had it
         const bool pin = favorite && !item(id).favorite;
         if (pin)
             setFavorite(id, true);
-        if (isNew)
+        if (isNew) {
             ++added;
-        else if (pin)
+            lastAdded = id;
+        } else if (pin) {
             ++pinned;
+        } else {
+            ++known;
+        }
     }
-    emit message(added    ? QStringLiteral("Added %1 item(s) from drop.").arg(added)
-                 : pinned ? QStringLiteral("Pinned %1 already in the library.").arg(pinned)
-                          : QStringLiteral("Nothing new to add from that drop."),
-                 added || pinned ? LH::SuccessMessage : LH::InfoMessage);
+    QStringList parts;
+    if (added == 1) {
+        const Item it = item(lastAdded);
+        parts << QStringLiteral("Added \"%1\" to %2.").arg(it.name, Item::categoryLabel(it.category));
+    } else if (added) {
+        parts << QStringLiteral("Added %1 items.").arg(added);
+    }
+    if (pinned)
+        parts << QStringLiteral("Pinned %1 already in the library.").arg(pinned);
+    if (known && !added && !pinned)
+        parts << (favorite ? QStringLiteral("Already on the dock.") : QStringLiteral("Nothing new to add from that drop."));
+    if (unusable)
+        parts << QStringLiteral("Couldn't add %1: not an existing file, folder or web link.").arg(unusable);
+    if (parts.isEmpty())
+        parts << QStringLiteral("Nothing usable in that drop.");
+    emit message(parts.join(QLatin1Char(' ')),
+                 unusable || dropped.isEmpty() ? LH::AttentionMessage
+                 : added || pinned             ? LH::SuccessMessage
+                                               : LH::InfoMessage);
     return added;
 }
 
