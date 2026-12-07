@@ -3,6 +3,7 @@ qt_policy(SET QTP0004 NEW) # each QML subdirectory gets its own qmldir
 
 qt_add_library(DocklyApp SHARED
     ${LH_MAIN}/app_main.cpp
+    ${LH_MAIN}/dropdiag.h ${LH_MAIN}/dropdiag.cpp
     ${LH_INCLUDE}/itemimageprovider.h ${LH_SRC}/itemimageprovider.cpp
     ${LH_INCLUDE}/iconimageprovider.h ${LH_SRC}/iconimageprovider.cpp
     ${LH_INCLUDE}/screenimageprovider.h ${LH_SRC}/screenimageprovider.cpp

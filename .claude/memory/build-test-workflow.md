@@ -47,6 +47,16 @@ Verification status: Stage 2 (process inspection, guard UI, guard persistence/mi
 verified and accepted by the user. This memory pass did not re-run the suite; exact pass counts
 are not recorded here.
 
+## Deck validation (Python, 2026-12-07)
+
+`python scripts\Tests\deck_validation.py` (`--only NAME`, `--keep`; needs psutil, a build and a deployed
+`out\dist`). Code in `scripts/Tests/deck/`. Runs a temporary copy of the app with its own `LH_DATA_DIR`
+and the freshly built DLLs, driving it with the diagnostic flags `--dropscript` / `--dropreport`
+(`scripts/Cpp/main/dropdiag.cpp`). Reports: `out\reports\deck\report.json` and `.md`; also runs ctest.
+Last run: 558 passed. Not covered: real Explorer OLE drag, clicking the menu rows and native dialogs.
+Checked on screen 2026-12-07: the menu rows and both dialogs, and (by the user) a two-file Explorer drag
+onto an open test dock. Not checked: a drag that has to open the collapsed dock.
+
 ## Commit routine (project `.claude/CLAUDE.md`)
 
 - Write the commit message to `commit.txt` (git-ignored) before running `build.bat`: subject line,

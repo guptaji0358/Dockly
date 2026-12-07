@@ -2,6 +2,7 @@
 #include <memory>
 #include "appcore.h"
 #include "dockguard.h"
+#include "dropdiag.h"
 #include "iconimageprovider.h"
 #include "itemimageprovider.h"
 #include "hotkey.h"
@@ -170,7 +171,10 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     QCommandLineOption launcherShot("launchershot", "Save a screenshot of the quick launcher (searching for the given text) and exit (diagnostics).", "file");
     QCommandLineOption launcherQuery("launcherquery", "Text typed into the quick launcher for --launchershot (diagnostics).", "text");
     QCommandLineOption uiScript("uiscript", "Diagnostics only: steps separated by ';' (click:x,y right:x,y wait:ms shot:file quit) injected into Dockly's own main window; nothing outside it is touched.", "steps");
-    cli.addOptions({uiScript, minimized, shot, page, ring, demo, dialog, dbl, window, dockShot, launcherShot, launcherQuery});
+    QCommandLineOption dropScript("dropscript", "Diagnostics only: drags and drops (JSON) replayed into Dockly's own dock window, then exit.", "file");
+    QCommandLineOption dropReport("dropreport", "Where --dropscript writes its results (diagnostics).", "file");
+    cli.addOptions({uiScript, minimized, shot, page, ring, demo, dialog, dbl, window, dockShot, launcherShot, launcherQuery,
+                    dropScript, dropReport});
 #ifdef DOCKLY_NATIVE
     QCommandLineOption nativeReport("native-report", "Write hardware and memory information as JSON to this file and exit (diagnostics; includes device ids).", "file");
     cli.addOption(nativeReport);
@@ -269,7 +273,8 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     SettingChangeFilter settingChanges(core);
     app.installNativeEventFilter(&settingChanges);
     SoundManager sound(core->settings());
-    sound.setMuted(cli.isSet(shot) || cli.isSet(uiScript) || cli.isSet(dockShot) || cli.isSet(launcherShot));
+    sound.setMuted(cli.isSet(shot) || cli.isSet(uiScript) || cli.isSet(dockShot) || cli.isSet(launcherShot)
+                   || cli.isSet(dropScript));
     TrayController tray(core);
     QObject::connect(&tray, &TrayController::quitRequested, &app, &QApplication::quit);
 
@@ -517,6 +522,8 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
             app.quit();
         });
     }
+    if (cli.isSet(dropScript))
+        startDropDiag(core, win, dockWin, cli.value(dropScript), cli.value(dropReport));
     sound.attach(core); // only now: what is reported while starting up makes no sound
     return app.exec();
 }

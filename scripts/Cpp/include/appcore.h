@@ -202,6 +202,7 @@ public:
     // --- native dialogs (used by QML)
     Q_INVOKABLE QString fileFilter(int category) const;
     Q_INVOKABLE QStringList pickFiles(const QString &title, const QString &filter, bool multiple);
+    Q_INVOKABLE QString pickFolder(const QString &title); // empty when cancelled
     Q_INVOKABLE QString pickSaveFile(const QString &title, const QString &path, const QString &filter);
     Q_INVOKABLE QString pickColor(const QString &initial);
 
@@ -272,6 +273,7 @@ private:
     int openItem(const QString &id, bool focusIfRunning);
     int openWorkspace(const QString &collectionId, bool quiet); // quiet: the one run at startup
     bool m_inWorkspace = false;
+    bool m_batching = false; // several items are being added: changed() waits
     bool m_reducedMotion = false;
     bool m_autoFile = true;
     Database m_db;

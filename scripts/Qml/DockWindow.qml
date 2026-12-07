@@ -213,6 +213,55 @@ Window {
     readonly property bool menuOpen: tileMenu.visible || dockMenu.visible
     readonly property bool anyHover: face0.hovered || face1.hovered
 
+    // ---- dropping onto the dock ------------------------------------------
+    // What the last drop brought in: its icons stay highlighted and a label beside the dock says what happened.
+    // The main window is never opened for this.
+    property var landedIds: []
+    property var landedCats: []
+    property bool taking: false // a drop is being imported: its messages and pins belong to the dock
+    property string dropNote
+    function takeDrop(items, face) {
+        landedIds = []
+        landedCats = []
+        dropNote = ""
+        taking = true
+        core.addDropped(items, -1, true)
+        taking = false
+        view = 0
+        inCollection = false
+        flyCat = -1
+        showTip(dropNote, face)
+        landedTimer.restart()
+        hideTimer.interval = landedTimer.interval // long enough to see the result
+        hideTimer.restart()
+    }
+    // the answer of the dock menu's "Add files..." / "Add folder..." dialog; same result as a drop
+    function takePicked(items) {
+        if (items.length === 0)
+            return // cancelled
+        reveal()
+        takeDrop(items, face0)
+    }
+    Connections {
+        target: core
+        enabled: dock.taking
+        function onFavorited(id) {
+            dock.landedIds = dock.landedIds.concat(id)
+            dock.landedCats = dock.landedCats.concat(core.itemInfo(id).category)
+        }
+        function onMessage(text, kind) { dock.dropNote = text }
+    }
+    Timer {
+        id: landedTimer
+        interval: 2500
+        onTriggered: {
+            dock.landedIds = []
+            dock.landedCats = []
+            if (tip.label === dock.dropNote)
+                tip.label = ""
+        }
+    }
+
     // Three views, always reached the same way: 0 = favourites (home, or everything until there are any),
     // 1 = the category picker, 2 = the items of one category (or the members of one collection)
     readonly property bool catMode: core.settings.values.dockMode === "categories"
@@ -427,9 +476,13 @@ Window {
             onEntered: drag => {
                 drag.accepted = drag.hasUrls || drag.hasText || drag.formats.indexOf("application/x-dockly-item") >= 0
                 dock.shown = true
-                hideTimer.stop()
+                if (drag.accepted)
+                    hideTimer.stop()
+                else
+                    hideTimer.restart()
             }
-            onExited: { hideTimer.interval = dock.collapseDelay; hideTimer.restart() }
+            // not the (very short) hover delay: a drag that slips off for a moment should find the dock still there
+            onExited: { hideTimer.interval = Math.max(800, dock.collapseDelay); hideTimer.restart() }
             onDropped: drop => {
                 // a card dragged out of the main window: pin it to the dock
                 const cardId = drop.getDataAsString("application/x-dockly-item")
@@ -437,6 +490,8 @@ Window {
                     drop.accept()
                     core.setFavorite(cardId, true)
                     core.message("Pinned to the dock.")
+                    hideTimer.interval = Math.max(800, dock.collapseDelay)
+                    hideTimer.restart()
                     return
                 }
                 const items = []
@@ -445,9 +500,18 @@ Window {
                         items.push(u.toString())
                 else if (drop.hasText)
                     items.push(drop.text.trim())
-                drop.accept()
-                core.addDropped(items, -1, true)
+                // always "copy": answering "move" would let Explorer delete the file it dragged here
+                drop.accept(Qt.CopyAction)
+                dock.takeDrop(items, face)
             }
+        }
+
+        // The open dock has a see-through gap to the screen edge, which Windows treats as not being there. While
+        // something is being dragged it is filled (invisibly), so a pointer resting on the edge stays on the dock.
+        Rectangle {
+            anchors.fill: parent
+            color: "#01000000"
+            visible: dockGuard.dragActive && dock.shown
         }
 
         // collapsed: a thin line so you can see (and hit) the edge; after a while without touching the
@@ -554,7 +618,7 @@ Window {
                             dock.shown = false
                     }
                     ownMenu: true
-                    marked: tileMenu.visible && tileMenu.itemId === itemId
+                    marked: tileMenu.visible && tileMenu.itemId === itemId || dock.landedIds.indexOf(itemId) >= 0
                     onRightClicked: dock.openTileMenu(itemId, dock.view === 0 && favs.count > 0, slot)
                     Image {
                         anchors.centerIn: parent
@@ -606,7 +670,9 @@ Window {
                     visible: mine
                     width: mine ? dock.cell - 4 : 0
                     height: mine ? dock.cell - 4 : 0
-                    onHoveredChanged: if (hovered) dock.openFly(modelData.cat, stripSlot)
+                    marked: dock.landedCats.indexOf(modelData.cat) >= 0 // where a drop just landed
+                    // not right after a drop: the flyout would replace its result with whatever is under the pointer
+                    onHoveredChanged: if (hovered && !landedTimer.running) dock.openFly(modelData.cat, stripSlot)
                     onActivated: dock.openFly(modelData.cat, stripSlot)
                     Rectangle {
                         anchors.centerIn: parent
@@ -675,6 +741,34 @@ Window {
                             size: 24
                             color: catSlot.modelData.col
                         }
+                    }
+                }
+            }
+
+            // the drop target: shown while something that can be added is held over the dock
+            Rectangle {
+                anchors.fill: parent
+                radius: strip.radius
+                visible: drops.containsDrag
+                color: Qt.alpha(dock.th.surface, 0.85)
+                border.width: 2
+                border.color: dock.th.accent
+                Column {
+                    anchors.centerIn: parent
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
+                        text: "+"
+                        color: dock.th.accent
+                        font.pixelSize: 28
+                    }
+                    Text {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        textFormat: Text.PlainText
+                        text: "Drop"
+                        color: dock.th.text
+                        font.family: "Segoe UI"
+                        font.pixelSize: 12
                     }
                 }
             }
@@ -1044,6 +1138,24 @@ Window {
             globalKey: core.launcherShortcut
             onTriggered: { dock.menuKeepsFocus = true; core.showLauncher() }
         }
+        // callLater: the menu has to be gone before the dialog takes over
+        Entry {
+            key: "I"; text: "Add files..."; iconName: "add"
+            onTriggered: {
+                dock.menuKeepsFocus = true
+                Qt.callLater(() => dock.takePicked(core.pickFiles("Add to the dock", "All files (*.*)", true)))
+            }
+        }
+        Entry {
+            key: "N"; text: "Add folder..."; iconName: "folder-open"
+            onTriggered: {
+                dock.menuKeepsFocus = true
+                Qt.callLater(() => {
+                    const folder = core.pickFolder("Add a folder to the dock")
+                    dock.takePicked(folder === "" ? [] : [folder])
+                })
+            }
+        }
         Sep {}
         DockMenu {
             key: "P"; title: "Position"; iconName: "dock"
@@ -1287,6 +1399,9 @@ Window {
     }
 
     function showTip(text, item) {
+        // the result of a drop is not replaced by the name of the icon that appeared under the pointer
+        if (landedTimer.running && text !== dropNote)
+            return
         tipAnchor = item.mapToGlobal(item.width / 2, item.height / 2)
         tipEdge = item.Window.window === dock2 ? edge2 : edge
         tip.label = text

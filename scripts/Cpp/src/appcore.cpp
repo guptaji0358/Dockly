@@ -140,9 +140,33 @@ QString autoName(LH::Category c, const QString &target)
                                capacity, count);
         });
     }
-    const QString base = QFileInfo(target).completeBaseName();
-    return target.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) && !onNetwork(target)
+    const QFileInfo fi(target);
+    const bool network = onNetwork(target);
+    if (!network && fi.isDir() && !fi.isShortcut())
+        return fi.fileName(); // "release v2.0" is a folder's whole name, not a name and an extension
+    const QString base = fi.completeBaseName();
+    if (base.isEmpty())
+        return fi.fileName(); // ".gitignore"
+    return target.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive) && !network
                ? resolveFriendlyName(base, target) : base;
+}
+
+// Whether this user may read the file or list the folder. A file another program holds locked counts as
+// readable: it is only busy. Nothing is read, so cloud placeholders are not downloaded.
+bool canRead(const QFileInfo &fi)
+{
+#ifdef Q_OS_WIN
+    const QString path = QDir::toNativeSeparators(fi.absoluteFilePath());
+    const HANDLE h = CreateFileW(reinterpret_cast<LPCWSTR>(path.utf16()), fi.isDir() ? FILE_LIST_DIRECTORY : GENERIC_READ,
+                                 FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE, nullptr, OPEN_EXISTING,
+                                 FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+    if (h == INVALID_HANDLE_VALUE)
+        return GetLastError() != ERROR_ACCESS_DENIED;
+    CloseHandle(h);
+    return true;
+#else
+    return fi.isReadable();
+#endif
 }
 } // namespace
 
@@ -451,6 +475,8 @@ void AppCore::changed()
     if (m_closed)
         return;
     m_cache.clear();
+    if (m_batching)
+        return; // whoever is batching calls changed() once when done
     if (m_running->enabled())
         m_runningSync.start();
     emit itemsChanged();
@@ -626,11 +652,15 @@ QString AppCore::findWeb(const QString &url) const
 QStringList AppCore::addFiles(int category, const QStringList &paths)
 {
     QStringList ids;
-    for (const QString &p : paths) {
-        const QString id = addItem(category, {}, p);
-        if (!id.isEmpty())
-            ids << id;
+    {
+        const QScopedValueRollback<bool> batch(m_batching, true);
+        for (const QString &p : paths) {
+            const QString id = addItem(category, {}, p);
+            if (!id.isEmpty())
+                ids << id;
+        }
     }
+    changed();
     return ids;
 }
 
@@ -1300,9 +1330,12 @@ QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNe
     } else {
         const QString path = url.isLocalFile() ? url.toLocalFile() : s;
         const QFileInfo fi(path);
-        if (!fi.exists())
+        // any type is welcome, but it must be a full path to something this user can open: a bare word in
+        // dropped text must not match a file that happens to sit in Dockly's own working folder
+        if (!fi.isAbsolute() || !(fi.isFile() || fi.isDir()) || !canRead(fi))
             return {};
-        const QString ext = fi.suffix().toLower();
+        // a folder called "songs.mp3" is still a folder
+        const QString ext = fi.isDir() && !fi.isShortcut() ? QString() : fi.suffix().toLower();
         cat = LH::Category(dn_drop_category(Rust::units(ext), Rust::length(ext), hintCategory));
         norm = Item::normalizedTarget(QDir::toNativeSeparators(path));
     }
@@ -1312,19 +1345,52 @@ QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNe
 
 int AppCore::addDropped(const QStringList &dropped, int hintCategory, bool favorite)
 {
-    int added = 0;
+    int added = 0, pinned = 0, known = 0, unusable = 0;
+    QString lastAdded;
+    // views are refreshed once for the whole drop: refreshing per file froze the interface on large drops
+    auto batch = std::make_unique<QScopedValueRollback<bool>>(m_batching, true);
     for (const QString &raw : dropped) {
         bool isNew = false;
         const QString id = addDroppedItem(raw, hintCategory, &isNew);
-        if (id.isEmpty() || !isNew)
+        if (id.isEmpty()) {
+            ++unusable;
             continue;
-        ++added;
-        if (favorite)
-            setFavorite(id, true); // dropped on the dock: it should show up there
+        }
+        // dropped on the dock: it should show up there, even when the library already had it
+        const bool pin = favorite && !item(id).favorite;
+        if (pin)
+            setFavorite(id, true);
+        if (isNew) {
+            ++added;
+            lastAdded = id;
+        } else if (pin) {
+            ++pinned;
+        } else {
+            ++known;
+        }
     }
-    emit message(added ? QStringLiteral("Added %1 item(s) from drop.").arg(added)
-                       : QStringLiteral("Nothing new to add from that drop."),
-                 added ? LH::SuccessMessage : LH::InfoMessage);
+    batch.reset();
+    if (added || pinned)
+        changed();
+    QStringList parts;
+    if (added == 1) {
+        const Item it = item(lastAdded);
+        parts << QStringLiteral("Added \"%1\" to %2.").arg(it.name, Item::categoryLabel(it.category));
+    } else if (added) {
+        parts << QStringLiteral("Added %1 items.").arg(added);
+    }
+    if (pinned)
+        parts << QStringLiteral("Pinned %1 already in the library.").arg(pinned);
+    if (known && !added && !pinned)
+        parts << (favorite ? QStringLiteral("Already on the dock.") : QStringLiteral("Nothing new to add from that drop."));
+    if (unusable)
+        parts << QStringLiteral("Couldn't add %1: not a readable file, folder or web link.").arg(unusable);
+    if (parts.isEmpty())
+        parts << QStringLiteral("Nothing usable in that drop.");
+    emit message(parts.join(QLatin1Char(' ')),
+                 unusable || dropped.isEmpty() ? LH::AttentionMessage
+                 : added || pinned             ? LH::SuccessMessage
+                                               : LH::InfoMessage);
     return added;
 }
 
@@ -1333,12 +1399,16 @@ int AppCore::addDroppedTo(const QString &collectionId, const QStringList &droppe
     if (item(collectionId).category != LH::Collection)
         return 0;
     QStringList ids;
-    for (const QString &raw : dropped) {
-        bool isNew = false;
-        const QString id = addDroppedItem(raw, -1, &isNew);
-        if (!id.isEmpty())
-            ids << id;
+    {
+        const QScopedValueRollback<bool> batch(m_batching, true);
+        for (const QString &raw : dropped) {
+            bool isNew = false;
+            const QString id = addDroppedItem(raw, -1, &isNew);
+            if (!id.isEmpty())
+                ids << id;
+        }
     }
+    changed();
     addToCollection(collectionId, ids);
     emit message(ids.isEmpty() ? QStringLiteral("Nothing usable in that drop.")
                                : QStringLiteral("Put %1 item(s) into \"%2\".").arg(ids.size()).arg(item(collectionId).name),
@@ -2137,7 +2207,8 @@ QString AppCore::fileFilter(int category) const
     case LH::Software:
         return QStringLiteral("Programs (*.exe *.lnk *.bat *.cmd);;All files (*.*)");
     case LH::Document:
-        return QStringLiteral("Documents (*.pdf *.doc *.docx *.xls *.xlsx *.ppt *.pptx *.txt *.md *.rtf *.csv *.odt);;All files (*.*)");
+        // a document card can point at any file, so nothing is hidden unless the user asks for it
+        return QStringLiteral("All files (*.*);;Documents (*.pdf *.doc *.docx *.xls *.xlsx *.ppt *.pptx *.txt *.md *.rtf *.csv *.odt)");
     case LH::Entertainment:
         return QStringLiteral("Media (*.mp4 *.mkv *.avi *.mov *.webm *.mp3 *.wav *.flac *.png *.jpg *.jpeg *.gif *.bmp *.webp);;All files (*.*)");
     default:
@@ -2151,6 +2222,11 @@ QStringList AppCore::pickFiles(const QString &title, const QString &filter, bool
         return QFileDialog::getOpenFileNames(nullptr, title, {}, filter);
     const QString f = QFileDialog::getOpenFileName(nullptr, title, {}, filter);
     return f.isEmpty() ? QStringList() : QStringList{f};
+}
+
+QString AppCore::pickFolder(const QString &title)
+{
+    return QFileDialog::getExistingDirectory(nullptr, title);
 }
 
 QString AppCore::pickSaveFile(const QString &title, const QString &path, const QString &filter)

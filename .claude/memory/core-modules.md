@@ -37,6 +37,12 @@ approximate sizes at time of analysis.
 - `changed()` clears the row cache and emits `itemsChanged`; saves are debounced via `m_saveTimer`.
 - `addDropped` routes by type: programs -> Software, media -> Entertainment, other files ->
   Documents (or the current hub for unknown types), `http(s)` links -> Web; duplicates skipped.
+  With `favorite` (dock drops) an item already in the library is pinned too. Returns the new count only;
+  its `message` text also reports pinned, already-there and unusable entries.
+  Any file type is taken; the path must be absolute, a file or folder, and readable (`canRead`: only
+  access denied refuses, a locked file passes). A folder ignores its "extension".
+- `addDropped`, `addDroppedTo`, `addFiles` set `m_batching` so `changed()` emits once per drop
+  (2026-12-07: 500 files went from ~36 s / 3 GiB to ~2.5 s / 260 MiB).
 - Lite mode (`applyLite`) slows Dockly's own background checks and lightens icons.
 - Backup/restore: `backupTo`/`restoreFrom` use `Database::exportAll/importAll` (replaces library).
 
