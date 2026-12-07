@@ -62,6 +62,18 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
 - `Item.left` and friends are FINAL: a property of that name fails the whole window at load. Unit tests do not
   load QML, so run the app after QML edits.
 
+## Dropping files on the dock (2026-12-07)
+
+- The collapsed dock is click-through and `wantsOpen` ignores held buttons, so `DockGuard::trackDrag` opens it for
+  a drag: press began away from the edge, not a window move, rests on the edge 250 ms (700 calm). It exposes
+  `dragActive`, used to fill the see-through margin so the drag does not fall off the open dock.
+- `DockWindow.takeDrop` -> `core.addDropped(items, -1, true)`; result label (tip window), highlighted icon or
+  category for 2.5 s, hover tips and flyouts held back meanwhile. The main window is never opened.
+- Answer file drops with `Qt.CopyAction`: "move" can make Explorer delete the source. `Main.qml` and `Card.qml`
+  still call plain `drop.accept()` (not checked).
+- Live check: computer use grants Explorer click-only, so drag selected path text from Notepad (maximised,
+  so it is under the click-through line) onto a renamed test copy with its own `LH_DATA_DIR`.
+
 ## Context menus
 
 - Dock (`DockWindow.qml`): `tileMenu`/`dockMenu` are `Popup.Window` menus. Open them only through
