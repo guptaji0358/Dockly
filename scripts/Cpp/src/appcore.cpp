@@ -475,6 +475,8 @@ void AppCore::changed()
     if (m_closed)
         return;
     m_cache.clear();
+    if (m_batching)
+        return; // whoever is batching calls changed() once when done
     if (m_running->enabled())
         m_runningSync.start();
     emit itemsChanged();
@@ -650,11 +652,15 @@ QString AppCore::findWeb(const QString &url) const
 QStringList AppCore::addFiles(int category, const QStringList &paths)
 {
     QStringList ids;
-    for (const QString &p : paths) {
-        const QString id = addItem(category, {}, p);
-        if (!id.isEmpty())
-            ids << id;
+    {
+        const QScopedValueRollback<bool> batch(m_batching, true);
+        for (const QString &p : paths) {
+            const QString id = addItem(category, {}, p);
+            if (!id.isEmpty())
+                ids << id;
+        }
     }
+    changed();
     return ids;
 }
 
@@ -1341,6 +1347,8 @@ int AppCore::addDropped(const QStringList &dropped, int hintCategory, bool favor
 {
     int added = 0, pinned = 0, known = 0, unusable = 0;
     QString lastAdded;
+    // views are refreshed once for the whole drop: refreshing per file froze the interface on large drops
+    auto batch = std::make_unique<QScopedValueRollback<bool>>(m_batching, true);
     for (const QString &raw : dropped) {
         bool isNew = false;
         const QString id = addDroppedItem(raw, hintCategory, &isNew);
@@ -1361,6 +1369,9 @@ int AppCore::addDropped(const QStringList &dropped, int hintCategory, bool favor
             ++known;
         }
     }
+    batch.reset();
+    if (added || pinned)
+        changed();
     QStringList parts;
     if (added == 1) {
         const Item it = item(lastAdded);
@@ -1388,12 +1399,16 @@ int AppCore::addDroppedTo(const QString &collectionId, const QStringList &droppe
     if (item(collectionId).category != LH::Collection)
         return 0;
     QStringList ids;
-    for (const QString &raw : dropped) {
-        bool isNew = false;
-        const QString id = addDroppedItem(raw, -1, &isNew);
-        if (!id.isEmpty())
-            ids << id;
+    {
+        const QScopedValueRollback<bool> batch(m_batching, true);
+        for (const QString &raw : dropped) {
+            bool isNew = false;
+            const QString id = addDroppedItem(raw, -1, &isNew);
+            if (!id.isEmpty())
+                ids << id;
+        }
     }
+    changed();
     addToCollection(collectionId, ids);
     emit message(ids.isEmpty() ? QStringLiteral("Nothing usable in that drop.")
                                : QStringLiteral("Put %1 item(s) into \"%2\".").arg(ids.size()).arg(item(collectionId).name),

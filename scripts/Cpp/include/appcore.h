@@ -272,6 +272,7 @@ private:
     int openItem(const QString &id, bool focusIfRunning);
     int openWorkspace(const QString &collectionId, bool quiet); // quiet: the one run at startup
     bool m_inWorkspace = false;
+    bool m_batching = false; // several items are being added: changed() waits
     bool m_reducedMotion = false;
     bool m_autoFile = true;
     Database m_db;
