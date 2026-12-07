@@ -427,9 +427,13 @@ Window {
             onEntered: drag => {
                 drag.accepted = drag.hasUrls || drag.hasText || drag.formats.indexOf("application/x-dockly-item") >= 0
                 dock.shown = true
-                hideTimer.stop()
+                if (drag.accepted)
+                    hideTimer.stop()
+                else
+                    hideTimer.restart()
             }
-            onExited: { hideTimer.interval = dock.collapseDelay; hideTimer.restart() }
+            // not the (very short) hover delay: a drag that slips off for a moment should find the dock still there
+            onExited: { hideTimer.interval = Math.max(800, dock.collapseDelay); hideTimer.restart() }
             onDropped: drop => {
                 // a card dragged out of the main window: pin it to the dock
                 const cardId = drop.getDataAsString("application/x-dockly-item")
@@ -437,6 +441,8 @@ Window {
                     drop.accept()
                     core.setFavorite(cardId, true)
                     core.message("Pinned to the dock.")
+                    hideTimer.interval = Math.max(800, dock.collapseDelay)
+                    hideTimer.restart()
                     return
                 }
                 const items = []
