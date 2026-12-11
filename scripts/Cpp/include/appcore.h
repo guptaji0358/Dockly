@@ -12,6 +12,7 @@
 #include "sites.h"
 #include "softwarescanner.h"
 #include "theme.h"
+#include "webcleanup.h"
 
 #include <QCache>
 #include <array>
@@ -45,6 +46,7 @@ class AppCore : public QObject
     Q_PROPERTY(int catalogCount READ catalogCount NOTIFY catalogChanged)
     Q_PROPERTY(Connectors *connectors READ connectors CONSTANT)
     Q_PROPERTY(Sites *sites READ sites CONSTANT)
+    Q_PROPERTY(WebCleanup *webCleanup READ webCleanup CONSTANT)
     Q_PROPERTY(RunningApps *running READ running CONSTANT)
     Q_PROPERTY(Gamepad *gamepad READ gamepad CONSTANT)
     Q_PROPERTY(PerfMonitor *perf READ perf CONSTANT)
@@ -63,6 +65,11 @@ public:
     Theme *theme() const { return m_theme; }
     Connectors *connectors() const { return m_connectors; }
     Sites *sites() const { return m_sites; }
+    WebCleanup *webCleanup() const { return m_webCleanup; }
+    // web cards for the link check: [{id, name, url, collections: [names], favorite}]
+    QVariantList webLinksForCheck() const;
+    // true when id is a web card; *target receives its address
+    bool webLinkTarget(const QString &id, QString *target) const;
     RunningApps *running() const { return m_running; }
     Gamepad *gamepad() const { return m_gamepad; }
     PerfMonitor *perf() const { return m_perf; }
@@ -262,6 +269,7 @@ private:
     Theme *m_theme;
     Connectors *m_connectors = nullptr;
     Sites *m_sites = nullptr;
+    WebCleanup *m_webCleanup = nullptr;
     RunningApps *m_running = nullptr;
     Gamepad *m_gamepad = nullptr;
     PerfMonitor *m_perf = nullptr;

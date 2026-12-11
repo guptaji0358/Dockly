@@ -48,6 +48,7 @@ qt_add_qml_module(DocklyApp
         pages/SitesPage.qml
         dialogs/SiteDialog.qml
         dialogs/SiteIconPromptDialog.qml
+        dialogs/WebCleanupDialog.qml
         pages/ConnectorsPage.qml
         dialogs/ConnectorPicker.qml
         pages/SettingsPage.qml

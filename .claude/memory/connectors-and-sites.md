@@ -83,3 +83,17 @@ Placement values sent to `/add`: `""` follow site rules, `"__none__"` leave loos
 - Bridge limits: 32 clients, 10 s per request, exact loopback Host; `/site` takes name, hosts, groupBy.
 - A collection with `items.own = 1` (made by the user) is never treated as a site group;
   Sites creates its groups with `AppCore::createSiteGroup`.
+
+## Web link check and cleanup (added 2026-12-11)
+
+- Engine: `scripts/Connectors/python/dockly_linkcheck.py` (stdlib, run with `-I -B` like the import
+  helper). States: ok, not_found (404/410, confirmed by GET), invalid, restricted (401/403/429),
+  server_error, unreachable, skipped (local/private, or time limit). Only not_found and invalid are
+  cleanable. Cross-scan cache in `linkcheck-cache.json` (24 h for definitive answers).
+- Tests: `scripts/Tests/linkcheck_test.py` (local HTTP server; `python -I -B scripts/Tests/linkcheck_test.py`).
+- C++: `WebCleanup` (`webcleanup.h/.cpp`), owned by AppCore as `core.webCleanup`. `scan()` runs in the
+  background; `cleanup(ids)` accepts only ids from the last report, takes a backup first, removes the
+  web cards, verifies each removal and appends `web-cleanup.log` in the data folder.
+- UI: `dialogs/WebCleanupDialog.qml` ("Web Cleanup Recommendations"), opened from Main.qml after a scan
+  that found cleanable links. A scan runs 20 s after start, then every 6 h.
+- Not built on the dev machine yet when this was written; verify with the normal build.

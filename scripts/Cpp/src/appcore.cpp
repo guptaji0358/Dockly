@@ -5,6 +5,7 @@
 #include "httpfetch.h"
 #include "iconpack.h"
 #include "softwarescanner.h"
+#include "webcleanup.h"
 
 #include <QApplication>
 #include <QBuffer>
@@ -409,6 +410,7 @@ void AppCore::init()
     m_db.pruneCatalog([](const QString &t) { return isPackagedTarget(t) || onNetwork(t) || QFileInfo::exists(t); });
 
     m_sites->load(m_dataDir);
+    m_webCleanup = new WebCleanup(this, m_dataDir);
     syncRunning();
     m_running->setEnabled(m_settings->boolean("showRunning") || m_settings->boolean("focusRunning"));
     m_gamepad->setEnabled(m_settings->boolean("gamepadEnabled"));
@@ -562,6 +564,35 @@ LH::Status AppCore::quickStatus(const Item &it)
     if (it.category != LH::Web && it.category != LH::Collection && onNetwork(it.target))
         return it.status;
     return computeStatus(it);
+}
+
+QVariantList AppCore::webLinksForCheck() const
+{
+    QHash<QString, QStringList> where; // item id -> names of the collections holding it
+    for (const QVariant &c : m_db.collections()) {
+        const QVariantMap cm = c.toMap();
+        for (const QString &member : m_db.members(cm.value("id").toString()))
+            where[member].append(cm.value("name").toString());
+    }
+    QVariantList out;
+    for (const QString &id : m_db.queryIds(LH::ModeCategory, LH::Web, {}, {}, 0)) {
+        Item it;
+        if (!m_db.getItem(id, it) || it.category != LH::Web)
+            continue;
+        out.append(QVariantMap{{"id", it.id}, {"name", it.name}, {"url", it.target},
+                               {"collections", where.value(it.id)}, {"favorite", it.favorite}});
+    }
+    return out;
+}
+
+bool AppCore::webLinkTarget(const QString &id, QString *target) const
+{
+    Item it;
+    if (!m_db.getItem(id, it) || it.category != LH::Web)
+        return false;
+    if (target)
+        *target = it.target;
+    return true;
 }
 
 void AppCore::checkItems()

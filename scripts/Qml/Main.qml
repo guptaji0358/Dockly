@@ -1014,6 +1014,23 @@ ApplicationWindow {
         onCustomize: (target, name) => itemDialog.openAddTarget(softwareDialog.category, target, name)
     }
     ChoiceDialog { id: choice }
+    WebCleanupDialog { id: webCleanupDialog }
+    // Background link check: first 20 s after start, then every 6 h. Cached answers keep it light.
+    Timer {
+        running: true
+        interval: 20000
+        onTriggered: {
+            interval = 6 * 3600 * 1000
+            core.webCleanup.scan()
+        }
+    }
+    Connections {
+        target: core.webCleanup
+        function onScanFinished(rep) {
+            if (rep.ok && rep.cleanable > 0 && !webCleanupDialog.opened)
+                webCleanupDialog.review(rep)
+        }
+    }
     ArgsDialog { id: argsDialog }
     InspectDialog { id: inspectDialog }
 }
