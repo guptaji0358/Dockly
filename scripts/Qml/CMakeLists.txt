@@ -33,6 +33,7 @@ qt_add_qml_module(DocklyApp
         components/AppButton.qml
         dialogs/AppDialog.qml
         dialogs/ItemDialog.qml
+        EditWindow.qml
         dialogs/PickDialog.qml
         dialogs/ChoiceDialog.qml
         components/Card.qml

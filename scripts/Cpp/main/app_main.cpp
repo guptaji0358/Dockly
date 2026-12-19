@@ -348,11 +348,6 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     auto revealDock = [dockWin] { QMetaObject::invokeMethod(dockWin, "reveal"); };
     QObject::connect(&tray, &TrayController::showRequested, win, [win] { bringToFront(win); });
     QObject::connect(&tray, &TrayController::dockRequested, dockWin, revealDock);
-    // the gear (no id) opens the full window; a tile whose target is gone opens it on that item's recovery dialog
-    QObject::connect(&tray, &TrayController::editMainRequested, win, [win](const QString &id) {
-        bringToFront(win);
-        QMetaObject::invokeMethod(win, "edit", Q_ARG(QVariant, id));
-    });
     // memory trim: sweep the QML engine once the pages have been unloaded
     QObject::connect(core, &AppCore::memoryTrimmed, &engine, [&engine] {
         QTimer::singleShot(250, &engine, [&engine] {
