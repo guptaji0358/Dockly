@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 220" width="1200" height="220" role="img" aria-label="Dockly interface modes: Honeycomb, Orbit, Classic Grid, and Radial Ring">
+  <defs>
+    <linearGradient id="cardBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#0b1224"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+    <linearGradient id="accentCyan" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#38bdf8"/>
+      <stop offset="100%" stop-color="#00e5c7"/>
+    </linearGradient>
+    <style>
+      .label { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 15px; font-weight: 700; fill: #f1f5f9; }
+      .sub { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 11.5px; fill: #94a3b8; }
+      @keyframes bob1 { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+      @keyframes bob2 { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(4px); } }
+      @keyframes spinSlow { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+      @keyframes spinRev { 0% { transform: rotate(360deg); } 100% { transform: rotate(0deg); } }
+      @keyframes tilePulse { 0%, 100% { opacity: 0.45; } 50% { opacity: 1; } }
+      @keyframes orbGlow { 0%, 100% { transform: scale(0.92); opacity: 0.65; } 50% { transform: scale(1.16); opacity: 0.2; } }
+      .hb1 { animation: bob1 3.4s ease-in-out infinite; }
+      .hb2 { animation: bob2 3.8s ease-in-out infinite; }
+      .orbit-rot { animation: spinSlow 10s linear infinite; transform-origin: 140px 80px; }
+      .ring-rot { animation: spinSlow 14s linear infinite; transform-origin: 140px 80px; }
+      .ring-rev { animation: spinRev 9s linear infinite; transform-origin: 140px 80px; }
+      .orb-p { animation: orbGlow 2.8s ease-in-out infinite; transform-origin: 140px 80px; }
+      .tp1 { animation: tilePulse 2.6s ease-in-out infinite; }
+      .tp2 { animation: tilePulse 2.6s ease-in-out 0.6s infinite; }
+      .tp3 { animation: tilePulse 2.6s ease-in-out 1.2s infinite; }
+      .tp4 { animation: tilePulse 2.6s ease-in-out 1.8s infinite; }
+    </style>
+  </defs>
+
+  <!-- Card 1: Honeycomb -->
+  <g transform="translate(12, 12)">
+    <rect width="280" height="196" rx="16" fill="url(#cardBg)" stroke="#1e3a5f" stroke-width="1.4"/>
+    <g class="hb1">
+      <polygon points="108,48 128,36 148,48 148,70 128,82 108,70" fill="#13223e" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.3"/>
+      <circle cx="128" cy="59" r="5" fill="#38bdf8" opacity="0.8"/>
+    </g>
+    <g class="hb2">
+      <polygon points="152,48 172,36 192,48 192,70 172,82 152,70" fill="#13223e" stroke="#00e5c7" stroke-opacity="0.6" stroke-width="1.3"/>
+      <rect x="166" y="53" width="12" height="12" rx="3" fill="#00e5c7" opacity="0.65"/>
+    </g>
+    <g class="hb2">
+      <polygon points="86,84 106,72 126,84 126,106 106,118 86,106" fill="#13223e" stroke="#818cf8" stroke-opacity="0.6" stroke-width="1.3"/>
+    </g>
+    <g class="hb1">
+      <polygon points="130,84 150,72 170,84 170,106 150,118 130,106" fill="#1a2f52" stroke="#38bdf8" stroke-width="1.6"/>
+      <circle cx="150" cy="95" r="6" fill="url(#accentCyan)"/>
+    </g>
+    <g class="hb2">
+      <polygon points="174,84 194,72 214,84 214,106 194,118 174,106" fill="#13223e" stroke="#38bdf8" stroke-opacity="0.45" stroke-width="1.3"/>
+    </g>
+    <text x="140" y="156" text-anchor="middle" class="label">Honeycomb</text>
+    <text x="140" y="175" text-anchor="middle" class="sub">Pan &amp; zoom tilting glass hexes</text>
+  </g>
+
+  <!-- Card 2: Orbit -->
+  <g transform="translate(310, 12)">
+    <rect width="280" height="196" rx="16" fill="url(#cardBg)" stroke="#1e3a5f" stroke-width="1.4"/>
+    <circle cx="140" cy="80" r="46" fill="none" stroke="#1e3a5f" stroke-width="1.2" stroke-dasharray="4 4"/>
+    <circle cx="140" cy="80" r="28" fill="none" stroke="#2563eb" stroke-opacity="0.5" stroke-width="1.2"/>
+    <circle cx="140" cy="80" r="10" fill="url(#accentCyan)"/>
+    <g class="orbit-rot">
+      <circle cx="186" cy="80" r="6.5" fill="#0d1b36" stroke="#38bdf8" stroke-width="1.5"/>
+      <circle cx="140" cy="34" r="5.5" fill="#0d1b36" stroke="#00e5c7" stroke-width="1.5"/>
+      <circle cx="94" cy="80" r="6" fill="#0d1b36" stroke="#a78bfa" stroke-width="1.5"/>
+      <circle cx="140" cy="126" r="5" fill="#0d1b36" stroke="#60a5fa" stroke-width="1.5"/>
+      <circle cx="160" cy="60" r="4" fill="#38bdf8"/>
+    </g>
+    <text x="140" y="156" text-anchor="middle" class="label">Orbit</text>
+    <text x="140" y="175" text-anchor="middle" class="sub">Spatial rings around your hub</text>
+  </g>
+
+  <!-- Card 3: Classic Grid -->
+  <g transform="translate(608, 12)">
+    <rect width="280" height="196" rx="16" fill="url(#cardBg)" stroke="#1e3a5f" stroke-width="1.4"/>
+    <g transform="translate(88, 36)">
+      <rect class="tp1" x="0" y="0" width="30" height="26" rx="6" fill="#172a4a" stroke="#38bdf8" stroke-width="1.3"/>
+      <rect class="tp2" x="37" y="0" width="30" height="26" rx="6" fill="#172a4a" stroke="#00e5c7" stroke-width="1.3"/>
+      <rect class="tp3" x="74" y="0" width="30" height="26" rx="6" fill="#172a4a" stroke="#818cf8" stroke-width="1.3"/>
+      <rect class="tp4" x="0" y="33" width="30" height="26" rx="6" fill="#172a4a" stroke="#60a5fa" stroke-width="1.3"/>
+      <rect class="tp1" x="37" y="33" width="30" height="26" rx="6" fill="#1d355e" stroke="#38bdf8" stroke-width="1.5"/>
+      <rect class="tp2" x="74" y="33" width="30" height="26" rx="6" fill="#172a4a" stroke="#2dd4bf" stroke-width="1.3"/>
+      <rect class="tp3" x="0" y="66" width="30" height="26" rx="6" fill="#172a4a" stroke="#a78bfa" stroke-width="1.3"/>
+      <rect class="tp4" x="37" y="66" width="30" height="26" rx="6" fill="#172a4a" stroke="#38bdf8" stroke-width="1.3"/>
+      <rect class="tp1" x="74" y="66" width="30" height="26" rx="6" fill="#172a4a" stroke="#00e5c7" stroke-width="1.3"/>
+    </g>
+    <text x="140" y="156" text-anchor="middle" class="label">Classic Grid</text>
+    <text x="140" y="175" text-anchor="middle" class="sub">Grid · List · Compact + size slider</text>
+  </g>
+
+  <!-- Card 4: Radial Ring -->
+  <g transform="translate(906, 12)">
+    <rect width="280" height="196" rx="16" fill="url(#cardBg)" stroke="#1e3a5f" stroke-width="1.4"/>
+    <circle class="orb-p" cx="140" cy="80" r="22" fill="#1fa2ff" opacity="0.35"/>
+    <g class="ring-rot">
+      <circle cx="140" cy="80" r="46" fill="none" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="2" stroke-dasharray="14 8"/>
+      <circle cx="140" cy="34" r="5" fill="#5eead4"/>
+      <circle cx="186" cy="80" r="5" fill="#38bdf8"/>
+      <circle cx="140" cy="126" r="5" fill="#a78bfa"/>
+      <circle cx="94" cy="80" r="5" fill="#60a5fa"/>
+    </g>
+    <g class="ring-rev">
+      <circle cx="140" cy="80" r="28" fill="none" stroke="#00e5c7" stroke-opacity="0.7" stroke-width="1.6" stroke-dasharray="10 6"/>
+    </g>
+    <circle cx="140" cy="80" r="11" fill="#0d1325" stroke="#38bdf8" stroke-width="2"/>
+    <circle cx="140" cy="80" r="4.5" fill="#5eead4"/>
+    <text x="140" y="156" text-anchor="middle" class="label">Radial Ring</text>
+    <text x="140" y="175" text-anchor="middle" class="sub">Ctrl+Space · F2 · Middle click</text>
+  </g>
+</svg>

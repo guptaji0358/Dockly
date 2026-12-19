@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 24" width="1200" height="24" role="presentation">
+  <defs>
+    <linearGradient id="lineBase" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1fa2ff" stop-opacity="0"/>
+      <stop offset="20%" stop-color="#1f3a6b" stop-opacity="0.55"/>
+      <stop offset="50%" stop-color="#0ea5e9" stop-opacity="0.75"/>
+      <stop offset="80%" stop-color="#1f3a6b" stop-opacity="0.55"/>
+      <stop offset="100%" stop-color="#1fa2ff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="shimmer" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#5eead4" stop-opacity="1"/>
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0"/>
+    </linearGradient>
+    <style>
+      @keyframes slide {
+        0% { transform: translateX(-320px); }
+        100% { transform: translateX(1200px); }
+      }
+      .pulse { animation: slide 3.6s ease-in-out infinite; }
+    </style>
+    <clipPath id="clipLine">
+      <rect x="0" y="10" width="1200" height="4" rx="2"/>
+    </clipPath>
+  </defs>
+  <rect x="0" y="11" width="1200" height="2" rx="1" fill="url(#lineBase)"/>
+  <g clip-path="url(#clipLine)">
+    <rect class="pulse" x="0" y="10" width="240" height="4" rx="2" fill="url(#shimmer)"/>
+  </g>
+  <circle cx="600" cy="12" r="3" fill="#38bdf8" opacity="0.85"/>
+</svg>

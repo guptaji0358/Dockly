@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 120" width="1200" height="120" role="img" aria-label="Dockly footer">
+  <defs>
+    <linearGradient id="fbg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#060a14"/>
+      <stop offset="100%" stop-color="#0d1325"/>
+    </linearGradient>
+    <linearGradient id="wave1" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1fa2ff" stop-opacity="0.32"/>
+      <stop offset="50%" stop-color="#00e5c7" stop-opacity="0.28"/>
+      <stop offset="100%" stop-color="#7c3aed" stop-opacity="0.32"/>
+    </linearGradient>
+    <linearGradient id="wave2" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#7c3aed" stop-opacity="0.22"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.32"/>
+      <stop offset="100%" stop-color="#00b8d9" stop-opacity="0.22"/>
+    </linearGradient>
+    <linearGradient id="topGlow" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#1fa2ff" stop-opacity="0"/>
+      <stop offset="50%" stop-color="#38bdf8" stop-opacity="0.8"/>
+      <stop offset="100%" stop-color="#00e5c7" stop-opacity="0"/>
+    </linearGradient>
+    <clipPath id="fc">
+      <rect width="1200" height="120" rx="16"/>
+    </clipPath>
+    <style>
+      .ft { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; }
+      @keyframes waveMove {
+        0%, 100% { transform: translateX(0px); }
+        50% { transform: translateX(-30px); }
+      }
+      @keyframes waveMoveRev {
+        0%, 100% { transform: translateX(-20px); }
+        50% { transform: translateX(20px); }
+      }
+      .w1 { animation: waveMove 7s ease-in-out infinite; }
+      .w2 { animation: waveMoveRev 9s ease-in-out infinite; }
+    </style>
+  </defs>
+  <g clip-path="url(#fc)">
+    <rect width="1200" height="120" fill="url(#fbg)"/>
+    <rect x="0" y="0" width="1200" height="2" fill="url(#topGlow)"/>
+
+    <path class="w1" d="M-40,78 C180,38 380,108 620,66 C860,26 1040,94 1260,62 L1260,130 L-40,130 Z" fill="url(#wave1)"/>
+    <path class="w2" d="M-40,90 C220,56 420,118 660,82 C900,46 1080,104 1260,76 L1260,130 L-40,130 Z" fill="url(#wave2)"/>
+
+    <text x="600" y="48" text-anchor="middle" font-size="16" font-weight="700" fill="#e2e8f0" class="ft">
+      Dockly · Robin Gupta Studios
+    </text>
+    <text x="600" y="72" text-anchor="middle" font-size="12.5" fill="#94a3b8" class="ft">
+      One core library · GPU-rendered Qt Quick UI · Local-first SQLite · Zero bloat
+    </text>
+  </g>
+  <rect x="0.75" y="0.75" width="1198.5" height="118.5" rx="15.5" fill="none" stroke="#1f3a6b" stroke-opacity="0.55" stroke-width="1.5"/>
+</svg>

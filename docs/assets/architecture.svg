@@ -1,0 +1,86 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 280" width="1200" height="280" role="img" aria-label="Dockly Architecture Diagram">
+  <defs>
+    <linearGradient id="archBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070c17"/>
+      <stop offset="100%" stop-color="#0c1528"/>
+    </linearGradient>
+    <linearGradient id="boxFill" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#111d36"/>
+      <stop offset="100%" stop-color="#0b1325"/>
+    </linearGradient>
+    <style>
+      .title { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 13px; font-weight: 700; fill: #f1f5f9; }
+      .sub { font-family: 'Cascadia Code', ui-monospace, monospace; font-size: 10.5px; fill: #94a3b8; }
+      .tag { font-family: 'Segoe UI', -apple-system, BlinkMacSystemFont, sans-serif; font-size: 10px; font-weight: 700; letter-spacing: 0.8px; }
+      @keyframes flow {
+        from { stroke-dashoffset: 32; }
+        to { stroke-dashoffset: 0; }
+      }
+      .wire { stroke-dasharray: 6 6; animation: flow 1.6s linear infinite; }
+      .wire-slow { stroke-dasharray: 6 6; animation: flow 2.4s linear infinite; }
+    </style>
+  </defs>
+
+  <rect width="1200" height="280" rx="18" fill="url(#archBg)" stroke="#1f3a6b" stroke-opacity="0.65" stroke-width="1.4"/>
+
+  <!-- Connectors / Wires -->
+  <line x1="250" y1="140" x2="352" y2="140" stroke="#38bdf8" stroke-width="2" class="wire"/>
+  <line x1="600" y1="140" x2="700" y2="140" stroke="#00e5c7" stroke-width="2" class="wire"/>
+  <path d="M476,82 L476,56 L920,56 L920,76" fill="none" stroke="#818cf8" stroke-width="1.8" class="wire-slow"/>
+  <path d="M476,198 L476,226 L920,226 L920,204" fill="none" stroke="#fb923c" stroke-width="1.8" class="wire-slow"/>
+
+  <!-- Node 1: Qt Quick Frontend -->
+  <g transform="translate(36, 82)">
+    <rect width="214" height="116" rx="14" fill="url(#boxFill)" stroke="#38bdf8" stroke-opacity="0.7" stroke-width="1.5"/>
+    <text x="18" y="26" fill="#38bdf8" class="tag">FRONTEND · GPU</text>
+    <text x="18" y="52" class="title">Dockly.exe / DocklyApp.dll</text>
+    <text x="18" y="74" class="sub">scripts/Qml/</text>
+    <text x="18" y="92" class="sub">Honeycomb · Orbit · Grid</text>
+    <text x="18" y="106" class="sub">Radial Ring · GLSL Aurora</text>
+  </g>
+
+  <!-- Node 2: C++17 Core -->
+  <g transform="translate(352, 82)">
+    <rect width="248" height="116" rx="14" fill="url(#boxFill)" stroke="#00e5c7" stroke-opacity="0.75" stroke-width="1.8"/>
+    <text x="18" y="26" fill="#00e5c7" class="tag">CORE STATIC LIBRARY</text>
+    <text x="18" y="52" class="title">lhcore (C++17)</text>
+    <text x="18" y="74" class="sub">scripts/Cpp/{include,src,main}/</text>
+    <text x="18" y="92" class="sub">Settings · Tray · Launching</text>
+    <text x="18" y="106" class="sub">SVG IconPack · Local HTTP</text>
+  </g>
+
+  <!-- Node 3: SQLite Data -->
+  <g transform="translate(700, 82)">
+    <rect width="204" height="116" rx="14" fill="url(#boxFill)" stroke="#60a5fa" stroke-opacity="0.7" stroke-width="1.5"/>
+    <text x="18" y="26" fill="#60a5fa" class="tag">LOCAL-FIRST STORAGE</text>
+    <text x="18" y="52" class="title">Two SQLite Databases</text>
+    <text x="18" y="74" class="sub">library.db (cards, recents)</text>
+    <text x="18" y="92" class="sub">catalog.db (hidden apps)</text>
+    <text x="18" y="106" class="sub">settings.json · sites.json</text>
+  </g>
+
+  <!-- Node 4: Browser Extension (Top Right) -->
+  <g transform="translate(944, 24)">
+    <rect width="220" height="98" rx="14" fill="url(#boxFill)" stroke="#818cf8" stroke-opacity="0.75" stroke-width="1.5"/>
+    <text x="18" y="24" fill="#a78bfa" class="tag">CONNECTOR · 127.0.0.1</text>
+    <text x="18" y="48" class="title">Browser Extension</text>
+    <text x="18" y="68" class="sub">Chrome · Edge · Brave</text>
+    <text x="18" y="84" class="sub">Paired token · http(s) only</text>
+  </g>
+
+  <!-- Node 5: Rust Native Layer (Bottom Right) -->
+  <g transform="translate(944, 158)">
+    <rect width="220" height="98" rx="14" fill="url(#boxFill)" stroke="#fb923c" stroke-opacity="0.75" stroke-width="1.5"/>
+    <text x="18" y="24" fill="#fb923c" class="tag">NATIVE LAYER · RUST</text>
+    <text x="18" y="48" class="title">dockly_native.dll</text>
+    <text x="18" y="68" class="sub">scripts/Rust/</text>
+    <text x="18" y="84" class="sub">Built with cargo · Win64</text>
+  </g>
+
+  <!-- Legend / badge label on top wire -->
+  <rect x="615" y="42" width="174" height="24" rx="12" fill="#0f172a" stroke="#4f46e5" stroke-opacity="0.6" stroke-width="1"/>
+  <text x="702" y="58" text-anchor="middle" fill="#c4b5fd" font-family="ui-monospace, monospace" font-size="10">Alt+Shift+D · Alt+Shift+T</text>
+
+  <rect x="628" y="213" width="150" height="24" rx="12" fill="#0f172a" stroke="#ea580c" stroke-opacity="0.6" stroke-width="1"/>
+  <text x="703" y="229" text-anchor="middle" fill="#fdba74" font-family="ui-monospace, monospace" font-size="10">FFI / Native Bridge</text>
+</svg>
