@@ -15,7 +15,7 @@
 namespace {
 constexpr int kProtocol = 1;
 constexpr int kTimeoutMs = 30000;
-constexpr qint64 kMaxReply = 16 * 1024 * 1024;
+constexpr qint64 kMaxReply = 32 * 1024 * 1024;
 constexpr int kMaxEntries = 20000;
 constexpr int kMaxText = 300;
 constexpr int kMaxUrl = 8192;

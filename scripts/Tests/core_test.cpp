@@ -1716,6 +1716,93 @@ private slots:
         QVERIFY(!cn->firefoxBusy());
     }
 
+    // 20000 long Hindi titles once made a reply over the size limit, so nothing was listed at all
+    void aHugeFirefoxImportIsNotRefused()
+    {
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine");
+
+        QTemporaryDir appData;
+        const QString root = appData.path() + "/Mozilla/Firefox";
+        QVERIFY(QDir().mkpath(root + "/Profiles/big.default"));
+        QFile ini(root + "/profiles.ini");
+        QVERIFY(ini.open(QIODevice::WriteOnly));
+        ini.write("[Profile0]\nName=default\nIsRelative=1\nPath=Profiles/big.default\n");
+        ini.close();
+
+        constexpr int kCount = 20000;
+        const QString title(280, QChar(0x0939)); // Devanagari letter ha
+        {
+            QSqlDatabase db = QSqlDatabase::addDatabase("QSQLITE", "ff_big");
+            db.setDatabaseName(root + "/Profiles/big.default/places.sqlite");
+            QVERIFY(db.open());
+            QSqlQuery q(db);
+            QVERIFY(q.exec("CREATE TABLE moz_places (id INTEGER PRIMARY KEY, url TEXT)"));
+            QVERIFY(q.exec("CREATE TABLE moz_bookmarks (id INTEGER PRIMARY KEY, type INTEGER, fk INTEGER,"
+                           " parent INTEGER, position INTEGER, title TEXT, guid TEXT)"));
+            QVERIFY(db.transaction());
+            QVERIFY(q.exec("INSERT INTO moz_bookmarks VALUES (1,2,NULL,0,0,'','root________'),"
+                           "(2,2,NULL,1,0,'toolbar','toolbar_____')"));
+            QSqlQuery place(db), mark(db);
+            QVERIFY(place.prepare("INSERT INTO moz_places VALUES (?,?)"));
+            QVERIFY(mark.prepare("INSERT INTO moz_bookmarks VALUES (?,1,?,2,?,?,?)"));
+            for (int i = 0; i < kCount; ++i) {
+                place.addBindValue(i + 1);
+                place.addBindValue(QString("https://big.example/%1/%2").arg(i).arg(QString(190, 'p')));
+                QVERIFY(place.exec());
+                mark.addBindValue(i + 3);
+                mark.addBindValue(i + 1);
+                mark.addBindValue(i);
+                mark.addBindValue(title);
+                mark.addBindValue(QString("g%1").arg(i));
+                QVERIFY(mark.exec());
+            }
+            QVERIFY(db.commit());
+            db.close();
+        }
+        QSqlDatabase::removeDatabase("ff_big");
+
+        const QByteArray before = qgetenv("APPDATA");
+        const auto restore = qScopeGuard([before] { qputenv("APPDATA", before); });
+        qputenv("APPDATA", appData.path().toLocal8Bit());
+        Connectors *cn = core->connectors();
+        QSignalSpy spy(cn, &Connectors::firefoxReady);
+        cn->fetchFirefox();
+        QVERIFY(!spy.isEmpty() || spy.wait(30000));
+
+        QCOMPARE(spy.first().at(1).toString(), QString());
+        const QVariantList list = spy.first().at(0).toList();
+        QCOMPARE(list.size(), kCount);
+        QCOMPARE(list.last().toMap()["name"].toString(), title);
+    }
+
+    void importMessagesCountOnlyNewCards()
+    {
+        Connectors *cn = core->connectors();
+        QSignalSpy spy(core, &AppCore::message);
+        const auto link = [](const char *url) { return QVariant(QVariantMap{{"name", "n"}, {"target", url}}); };
+        const auto said = [&] {
+            const QString text = spy.isEmpty() ? QString() : spy.last().at(0).toString();
+            spy.clear();
+            return text;
+        };
+
+        const QVariantList two{link("https://count.example/a"), link("https://count.example/b")};
+        QCOMPARE(cn->addEntries(two), 2);
+        QCOMPARE(said(), QString("Added 2 shortcut(s)."));
+        QCOMPARE(cn->addEntries(two), 2); // the return value still counts every link that has a card
+        QCOMPARE(said(), QString("Nothing new: 2 link(s) already in Dockly."));
+        QCOMPARE(cn->addEntries({two[0], link("https://count.example/c"), link("https://count.example/c")}), 2);
+        QCOMPARE(said(), QString("Added 1 shortcut(s); 1 already saved."));
+
+        QCOMPARE(cn->addEntriesToNewCollection({link("https://count.example/d")}, "Counted"), 1);
+        QCOMPARE(said(), QString("Added 1 repo(s) to \"Counted\"."));
+        QCOMPARE(cn->addEntriesToNewCollection(two, "Counted"), 2);
+        QCOMPARE(said(), QString("Nothing new: 2 link(s) already saved, now in \"Counted\"."));
+        QCOMPARE(cn->addEntriesToNewCollection({two[0], link("https://count.example/e")}, "Counted"), 2);
+        QCOMPARE(said(), QString("Added 1 new repo(s) to \"Counted\"; 1 already saved, also put there."));
+    }
+
     static int siteIndex(Sites *s, const QString &id)
     {
         for (const QVariant &v : s->list())
