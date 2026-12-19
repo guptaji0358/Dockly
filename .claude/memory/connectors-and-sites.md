@@ -34,7 +34,7 @@ Sources: `scripts/Cpp/include/connectors.h`, `sites.h`, `scripts/Cpp/src/connect
   `firefoxBusy`. Only `%APPDATA%\Mozilla\Firefox` is read (not the Microsoft Store Firefox);
   all profiles.
 - `PyHelper` (`pyhelper.h/.cpp`) runs `scripts/Connectors/python/dockly_import.py` (stdlib only) with
-  `-I -B`: JSON `{v, source}` in, `{v, ok, entries|error}` out, 30 s and 16 MB limits.
+  `-I -B`: JSON `{v, source}` in, `{v, ok, entries|error}` out, 30 s and 32 MB limits (the helper keeps replies under 30 MB).
   `PyHelper::parse` keeps only http(s), unique, length-limited entries.
 - Interpreter order: `DOCKLY_PYTHON`, `resources\python` or `python` beside the app,
   `out\third_party\python` above it. Installed Python (`PATH`) is deliberately not used.
