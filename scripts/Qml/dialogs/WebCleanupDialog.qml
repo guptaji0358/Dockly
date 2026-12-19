@@ -28,11 +28,15 @@ AppDialog {
     }
 
     function stateText(item) {
-        const map = { BROKEN: "Confirmed gone (HTTP 404/410)", INVALID_URL: "Invalid address",
-                      REQUIRES_AUTHENTICATION: "Sign-in required: open it in your browser to verify",
+        const map = { CONFIRMED_BROKEN: "Confirmed gone: 404/410 on two checks, domain active",
+                      POSSIBLY_MOVED: "Possibly moved: verify manually before any change",
+                      INVALID_URL: "Invalid address",
+                      AUTHENTICATION_REQUIRED: "Sign-in required: open it in your browser to verify",
                       ACCESS_RESTRICTED: "Access denied (HTTP 403): open it to verify",
                       TEMPORARY_FAILURE: "Temporary failure: try again later",
-                      UNKNOWN: "Unknown result: verify manually",
+                      UNVERIFIED: "Unverified: verify manually",
+                      REDIRECTED_TO_VALID_RESOURCE: "Works after redirect",
+                      VERIFIED_WORKING: "Works",
                       SKIPPED: "Not checked" }
         return map[item.state] || item.state
     }

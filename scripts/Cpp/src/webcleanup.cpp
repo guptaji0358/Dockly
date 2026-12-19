@@ -22,12 +22,13 @@ constexpr qint64 kMaxReply = 8 * 1024 * 1024;
 constexpr int kCacheKeepDays = 2;
 
 // Only these states may be cleaned. Everything else is reported and left alone.
-bool cleanable(const QString &state) { return state == QLatin1String("BROKEN"); }
+bool cleanable(const QString &state) { return state == QLatin1String("CONFIRMED_BROKEN"); }
 
 // Only answers the engine may reuse from the cache. BROKEN is never reused: it is always revalidated.
 bool cacheable(const QString &state)
 {
-    return state == QLatin1String("WORKING") || state == QLatin1String("REDIRECTED") || state == QLatin1String("INVALID_URL");
+    return state == QLatin1String("VERIFIED_WORKING") || state == QLatin1String("REDIRECTED_TO_VALID_RESOURCE")
+        || state == QLatin1String("INVALID_URL");
 }
 
 QString checkerScript()
@@ -174,8 +175,9 @@ bool WebCleanup::scan()
             results.append(r);
         }
         QVariantMap counts;
-        for (const QString &k : {"WORKING", "REDIRECTED", "REQUIRES_AUTHENTICATION", "ACCESS_RESTRICTED", "BROKEN",
-                                 "TEMPORARY_FAILURE", "UNKNOWN", "INVALID_URL", "SKIPPED"})
+        for (const QString &k : {"VERIFIED_WORKING", "REDIRECTED_TO_VALID_RESOURCE", "AUTHENTICATION_REQUIRED",
+                                 "ACCESS_RESTRICTED", "TEMPORARY_FAILURE", "POSSIBLY_MOVED", "UNVERIFIED",
+                                 "CONFIRMED_BROKEN", "INVALID_URL", "SKIPPED"})
             counts.insert(k, 0);
         QVariantList problems;
         int cleanableCount = 0;
@@ -185,7 +187,7 @@ bool WebCleanup::scan()
             counts.insert(state, counts.value(state).toInt() + 1);
             if (r.value("cached").toBool())
                 counts.insert("cached", counts.value("cached").toInt() + 1);
-            if (state == QLatin1String("WORKING") || state == QLatin1String("REDIRECTED"))
+            if (state == QLatin1String("VERIFIED_WORKING") || state == QLatin1String("REDIRECTED_TO_VALID_RESOURCE"))
                 continue; // reachable: never reported as a problem
             const QVariantMap l = byId.value(r.value("id").toString());
             QVariantMap p = r;
@@ -262,7 +264,7 @@ bool WebCleanup::cleanup(const QStringList &ids)
     QStringList stillBroken;
     for (const QString &id : toDo) {
         const QVariantMap f = fresh.value(id);
-        if (f.value("state").toString() == QLatin1String("BROKEN") && f.value("url").toString() == approved.value(id).value("url").toString())
+        if (f.value("state").toString() == QLatin1String("CONFIRMED_BROKEN") && f.value("url").toString() == approved.value(id).value("url").toString())
             stillBroken.append(id);
         else
             skipped.append(QVariantMap{{"id", id}, {"name", approved.value(id).value("name")},

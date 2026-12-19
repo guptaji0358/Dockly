@@ -102,46 +102,46 @@ class LinkCheckTests(unittest.TestCase):
         # Works in Chrome (signed in), but a signed-out client gets 401 or a sign-in redirect.
         for path in ["/unauth", "/login-redirect"]:
             with self.subTest(path=path):
-                self.assertEqual(self.check(path)["state"], lc.REQUIRES_AUTHENTICATION)
+                self.assertEqual(self.check(path)["state"], lc.AUTHENTICATION_REQUIRED)
 
     def test_02_redirect_to_authentication_page_is_not_broken(self):
         r = self.check("/login-redirect")
-        self.assertEqual(r["state"], lc.REQUIRES_AUTHENTICATION)
-        self.assertNotEqual(r["state"], lc.BROKEN)
+        self.assertEqual(r["state"], lc.AUTHENTICATION_REQUIRED)
+        self.assertNotEqual(r["state"], lc.CONFIRMED_BROKEN)
 
     def test_03_http_403_with_existing_resource_is_access_restricted(self):
         self.assertEqual(self.check("/forbidden")["state"], lc.ACCESS_RESTRICTED)
 
     def test_04_http_401_with_existing_resource_is_requires_authentication(self):
-        self.assertEqual(self.check("/unauth")["state"], lc.REQUIRES_AUTHENTICATION)
+        self.assertEqual(self.check("/unauth")["state"], lc.AUTHENTICATION_REQUIRED)
 
     def test_05_valid_url_200_is_working(self):
         r = self.check("/ok")
-        self.assertEqual(r["state"], lc.WORKING)
+        self.assertEqual(r["state"], lc.VERIFIED_WORKING)
         self.assertEqual(r["finalUrl"], "")
 
     def test_13_http_200_sign_in_form_requires_authentication(self):
         # Reachable 200 that is really a sign-in page: never reported as a working link, never BROKEN.
-        self.assertEqual(self.check("/form")["state"], lc.REQUIRES_AUTHENTICATION)
+        self.assertEqual(self.check("/form")["state"], lc.AUTHENTICATION_REQUIRED)
 
     def test_06_head_unsupported_but_get_works_is_working(self):
-        self.assertEqual(self.check("/nohead")["state"], lc.WORKING)
+        self.assertEqual(self.check("/nohead")["state"], lc.VERIFIED_WORKING)
 
     def test_07_multiple_redirects_end_at_working_page(self):
         r = self.check("/chain1")
-        self.assertEqual(r["state"], lc.REDIRECTED)
+        self.assertEqual(r["state"], lc.REDIRECTED_TO_VALID_RESOURCE)
         self.assertTrue(r["finalUrl"].endswith("/ok"))
 
     def test_08_genuine_404_is_broken(self):
-        self.assertEqual(self.check("/missing")["state"], lc.BROKEN)
+        self.assertEqual(self.check("/missing")["state"], lc.CONFIRMED_BROKEN)
 
     def test_09_genuine_410_is_broken(self):
-        self.assertEqual(self.check("/gone")["state"], lc.BROKEN)
+        self.assertEqual(self.check("/gone")["state"], lc.CONFIRMED_BROKEN)
 
     def test_10_temporary_500_is_temporary_failure(self):
         r = self.check("/broken")
         self.assertEqual(r["state"], lc.TEMPORARY_FAILURE)
-        self.assertNotEqual(r["state"], lc.BROKEN)
+        self.assertNotEqual(r["state"], lc.CONFIRMED_BROKEN)
 
     def test_11_timeout_and_dns_failure_are_temporary_failure(self):
         old = lc.TIMEOUT_S
@@ -156,10 +156,10 @@ class LinkCheckTests(unittest.TestCase):
     def test_12_cached_broken_url_that_now_works_is_revalidated(self):
         url = self.base + "/flip"
         FLIP["count"] = 1  # the page was restored: the live answer is 200 now
-        stale = {url: {"state": lc.BROKEN, "status": 404, "at": time.time()}}
+        stale = {url: {"state": lc.CONFIRMED_BROKEN, "status": 404, "at": time.time()}}
         r = lc.scan([{"id": "x", "url": url}], stale)[0]
         self.assertFalse(r["cached"])          # BROKEN is never reused from the cache
-        self.assertEqual(r["state"], lc.WORKING)
+        self.assertEqual(r["state"], lc.VERIFIED_WORKING)
 
     # --- additional rules ---------------------------------------------------------------
 
@@ -173,7 +173,7 @@ class LinkCheckTests(unittest.TestCase):
             lc.SKIP_LOCAL = False
 
     def test_teapot_and_unknown_codes_are_unknown_not_broken(self):
-        self.assertEqual(self.check("/teapot")["state"], lc.UNKNOWN)
+        self.assertEqual(self.check("/teapot")["state"], lc.UNVERIFIED)
 
     def test_rate_limit_is_temporary_failure(self):
         self.assertEqual(self.check("/rate")["state"], lc.TEMPORARY_FAILURE)
@@ -194,7 +194,7 @@ class LinkCheckTests(unittest.TestCase):
 
     def test_space_in_path_is_encoded_and_checked_as_working(self):
         self.assertEqual(lc.request_url("https://example.com/my file.pdf"), "https://example.com/my%20file.pdf")
-        self.assertEqual(self.check("/my file")["state"], lc.WORKING)
+        self.assertEqual(self.check("/my file")["state"], lc.VERIFIED_WORKING)
 
     def test_working_answers_are_cached_and_reused(self):
         url = self.base + "/ok"
@@ -202,13 +202,13 @@ class LinkCheckTests(unittest.TestCase):
         first = lc.scan([{"id": "a", "url": url}])[0]
         cache = {url: {"state": first["state"], "status": first["status"], "at": first["at"]}}
         second = lc.scan([{"id": "a", "url": url}], cache)[0]
-        self.assertEqual(second["state"], lc.WORKING)
+        self.assertEqual(second["state"], lc.VERIFIED_WORKING)
         self.assertTrue(second["cached"])
         self.assertEqual(HITS.get("/ok"), 1)
 
     def test_old_cache_entry_is_ignored(self):
         url = self.base + "/ok"
-        old = {url: {"state": lc.WORKING, "status": 200, "at": time.time() - lc.CACHE_TTL_S - 60}}
+        old = {url: {"state": lc.VERIFIED_WORKING, "status": 200, "at": time.time() - lc.CACHE_TTL_S - 60}}
         self.assertFalse(lc.scan([{"id": "a", "url": url}], old)[0]["cached"])
 
     def test_temporary_failure_is_never_cached(self):
@@ -231,7 +231,7 @@ class LinkCheckTests(unittest.TestCase):
         self.assertEqual(lc.request_url(url), url)
         r = self.check("/ok")
         self.assertEqual(r["url"], url)
-        self.assertEqual(r["state"], lc.WORKING)
+        self.assertEqual(r["state"], lc.VERIFIED_WORKING)
 
     def test_relative_urls_are_not_resolved_without_a_known_base(self):
         # Without an originating base URL a relative address cannot be checked and is never completed
@@ -244,18 +244,18 @@ class LinkCheckTests(unittest.TestCase):
 
     def test_cross_domain_redirect_is_followed_and_recorded(self):
         r = self.check("/xdomain")
-        self.assertEqual(r["state"], lc.REDIRECTED)
+        self.assertEqual(r["state"], lc.REDIRECTED_TO_VALID_RESOURCE)
         self.assertEqual(r["url"], self.base + "/xdomain")          # original kept
         self.assertTrue(r["finalUrl"].startswith("http://127.0.0.1:"))  # final destination tracked
         self.assertTrue(r["finalUrl"].endswith("/ok"))
-        self.assertNotEqual(r["state"], lc.BROKEN)
+        self.assertNotEqual(r["state"], lc.CONFIRMED_BROKEN)
 
     def test_different_domains_are_checked_independently(self):
         # Two hosts for the same server: one answers 404, the other 200. Neither affects the other.
         rows = lc.scan([{"id": "a", "url": "http://localhost:%d/missing" % self.server.server_address[1]},
                         {"id": "b", "url": "http://127.0.0.1:%d/ok" % self.server.server_address[1]}])
-        self.assertEqual(rows[0]["state"], lc.BROKEN)
-        self.assertEqual(rows[1]["state"], lc.WORKING)
+        self.assertEqual(rows[0]["state"], lc.CONFIRMED_BROKEN)
+        self.assertEqual(rows[1]["state"], lc.VERIFIED_WORKING)
 
     def test_engine_has_no_browser_dependency(self):
         # Browser inspection is a separate, user-facing action: the engine must not launch or name a browser.
@@ -274,6 +274,45 @@ class LinkCheckTests(unittest.TestCase):
             lc._read_request('{"v": 2, "urls": []}')
         with self.assertRaises(lc.ScanError):
             lc.scan([{"id": str(i), "url": "http://a.com"} for i in range(lc.MAX_URLS + 1)])
+
+
+class EvidenceRuleTests(unittest.TestCase):
+    """Pure rules from linkcheck_evidence: no network."""
+
+    def test_single_failed_request_is_never_confirmed(self):
+        http = lc.ev.Evidence("http", "gone", "HTTP 404")
+        state, _, _ = lc.ev.classify([http, lc.ev.Evidence("dns", "ok")], ["u"], "u", "u")
+        self.assertEqual(state, lc.POSSIBLY_MOVED)
+
+    def test_dns_failure_is_temporary_not_broken(self):
+        http = lc.ev.Evidence("http", "gone", "HTTP 404")
+        state, _, _ = lc.ev.classify([http, lc.ev.Evidence("dns", "failed"),
+                                      lc.ev.Evidence("http_confirm", "gone")], ["u"], "u", "u")
+        self.assertEqual(state, lc.TEMPORARY_FAILURE)
+
+    def test_redirect_chain_ending_in_404_is_possibly_moved(self):
+        http = lc.ev.Evidence("http", "gone", "HTTP 404")
+        state, _, _ = lc.ev.classify([http, lc.ev.Evidence("dns", "ok"),
+                                      lc.ev.Evidence("http_confirm", "gone")], ["a", "b"], "b", "a")
+        self.assertEqual(state, lc.POSSIBLY_MOVED)
+
+    def test_research_alone_never_sets_a_state(self):
+        state, _, _ = lc.ev.classify([lc.ev.Evidence("research", "found", "search hit")], ["u"], "u", "u")
+        self.assertEqual(state, lc.UNVERIFIED)
+
+    def test_replacement_only_from_official_source(self):
+        self.assertEqual(lc.ev.replacement_from([{"official": False, "replacement": "https://guess.example/x"}]), "")
+        self.assertEqual(lc.ev.replacement_from([{"official": True, "replacement": "https://docs.example/new"}]),
+                         "https://docs.example/new")
+
+    def test_result_carries_evidence_and_action(self):
+        r = lc.scan([{"id": "x", "url": "not a url"}])[0]
+        self.assertEqual(r["evidence"], [])
+        self.assertTrue(r["action"])
+        self.assertIn("confidence", r)
+
+    def test_cleanable_is_only_confirmed_broken(self):
+        self.assertEqual(lc.ev.CLEANABLE, frozenset([lc.CONFIRMED_BROKEN]))
 
 
 if __name__ == "__main__":
