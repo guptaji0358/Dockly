@@ -19,6 +19,8 @@ from pathlib import Path
 
 PROTOCOL = 1
 MAX_ENTRIES = 20000
+MAX_REPLY = 30 * 1024 * 1024  # bytes; safely below kMaxReply in pyhelper.cpp
+TEXT_LIMITS = (300, 200, 120, 60)  # name and folder length, tried in turn; Dockly shows at most 300
 
 # Firefox's fixed folder ids. The titles stored for them are internal names, not the ones it shows.
 ROOT_NAMES = {
@@ -146,10 +148,26 @@ def answer(raw):
         return {"v": PROTOCOL, "ok": False, "error": str(error)}
 
 
+def encode(reply):
+    # "replace": unpaired surrogates in a title cannot break the encoding.
+    return json.dumps(reply, ensure_ascii=False, separators=(",", ":")).encode("utf-8", "replace")
+
+
+def encode_reply(reply):
+    """Encode the reply within MAX_REPLY, shortening names and folders but never dropping an entry."""
+    if not reply["ok"]:
+        return encode(reply)
+    for limit in TEXT_LIMITS:
+        entries = [{**e, "name": e["name"][:limit], "sub": e["sub"][:limit]} for e in reply["entries"]]
+        data = encode({**reply, "entries": entries})
+        if len(data) <= MAX_REPLY:
+            return data
+    error = "These bookmarks are too large to import: their web addresses take up too much space."
+    return encode({"v": PROTOCOL, "ok": False, "error": error})
+
+
 def main():
-    reply = answer(sys.stdin.buffer.read())
-    # ASCII output: unpaired surrogates in a title cannot break the encoding.
-    sys.stdout.buffer.write(json.dumps(reply).encode("ascii"))
+    sys.stdout.buffer.write(encode_reply(answer(sys.stdin.buffer.read())))
 
 
 if __name__ == "__main__":

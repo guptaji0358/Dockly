@@ -527,26 +527,46 @@ void Connectors::fetchGithub(const QString &userIn)
 int Connectors::addEntries(const QVariantList &entries)
 {
     QSet<QString> ids;
+    QSet<QString> created; // the ids that had no card before this call
     for (const QVariant &v : entries) {
         const QVariantMap m = v.toMap();
-        const QString id = m_core->addItem(LH::Web, m.value("name").toString(), m.value("target").toString());
-        if (!id.isEmpty())
-            ids.insert(id);
+        const QString target = m.value("target").toString();
+        const bool existed = !m_core->findWeb(target).isEmpty(); // the same key addItem looks up
+        const QString id = m_core->addItem(LH::Web, m.value("name").toString(), target);
+        if (id.isEmpty())
+            continue;
+        ids.insert(id);
+        if (!existed)
+            created.insert(id);
     }
-    if (!ids.isEmpty())
-        m_core->message(QStringLiteral("Added %1 shortcut(s).").arg(ids.size()), LH::SuccessMessage);
+    if (ids.isEmpty())
+        return 0;
+    const int saved = ids.size() - created.size();
+    if (created.isEmpty())
+        m_core->message(QStringLiteral("Nothing new: %1 link(s) already in Dockly.").arg(saved), LH::InfoMessage);
+    else if (saved > 0)
+        m_core->message(QStringLiteral("Added %1 shortcut(s); %2 already saved.").arg(created.size()).arg(saved),
+                        LH::SuccessMessage);
+    else
+        m_core->message(QStringLiteral("Added %1 shortcut(s).").arg(created.size()), LH::SuccessMessage);
     return ids.size();
 }
 
 int Connectors::addEntriesToNewCollection(const QVariantList &entries, const QString &name)
 {
     QStringList ids;
+    QSet<QString> created; // the ids that had no card before this call
     m_core->setAutoFile(false); // the user picked the group, so a site's own grouping stays out of it
     for (const QVariant &v : entries) {
         const QVariantMap m = v.toMap();
-        const QString id = m_core->addItem(LH::Web, m.value("name").toString(), m.value("target").toString());
-        if (!id.isEmpty())
-            ids << id;
+        const QString target = m.value("target").toString();
+        const bool existed = !m_core->findWeb(target).isEmpty(); // the same key addItem looks up
+        const QString id = m_core->addItem(LH::Web, m.value("name").toString(), target);
+        if (id.isEmpty())
+            continue;
+        ids << id;
+        if (!existed)
+            created.insert(id);
     }
     m_core->setAutoFile(true);
     if (ids.isEmpty())
@@ -565,6 +585,16 @@ int Connectors::addEntriesToNewCollection(const QVariantList &entries, const QSt
         col = m_core->createCollection(cname);
     if (!col.isEmpty())
         m_core->addToCollection(col, ids);
-    m_core->message(QStringLiteral("Added %1 repo(s) to \"%2\".").arg(ids.size()).arg(cname), LH::SuccessMessage);
+    const int saved = QSet<QString>(ids.cbegin(), ids.cend()).size() - created.size();
+    if (created.isEmpty())
+        m_core->message(QStringLiteral("Nothing new: %1 link(s) already saved, now in \"%2\".").arg(saved).arg(cname),
+                        LH::InfoMessage);
+    else if (saved > 0) // one arg() call: a "%3" typed into the name stays as typed
+        m_core->message(QStringLiteral("Added %1 new repo(s) to \"%2\"; %3 already saved, also put there.")
+                            .arg(QString::number(created.size()), cname, QString::number(saved)),
+                        LH::SuccessMessage);
+    else
+        m_core->message(QStringLiteral("Added %1 repo(s) to \"%2\".").arg(created.size()).arg(cname),
+                        LH::SuccessMessage);
     return ids.size();
 }

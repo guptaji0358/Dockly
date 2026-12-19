@@ -1118,7 +1118,7 @@ Window {
             height: applies ? implicitHeight : 0
             onTriggered: core.copyPath(tileMenu.itemId)
         }
-        Entry { key: "E"; text: "Edit..."; iconName: "edit"; onTriggered: { dock.menuKeepsFocus = true; tray.editInMain(tileMenu.itemId) } }
+        Entry { key: "E"; text: "Edit..."; iconName: "edit"; onTriggered: { dock.menuKeepsFocus = true; editWin.openEdit(tileMenu.itemId) } }
         Entry {
             key: "F"; text: "Remove from dock"; iconName: "close"
             enabled: tileMenu.pinned
@@ -1220,6 +1220,9 @@ Window {
             }
         }
     }
+
+    // the item editor opened from the tile menu: its own window, so the main window stays closed
+    EditWindow { id: editWin }
 
     // the grid of apps for the hovered category, in its own window since the dock itself is too slim to hold it
     Window {

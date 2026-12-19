@@ -108,6 +108,10 @@ AppDialog {
             id: row
             required property var modelData
             readonly property bool on: dlg.picked[modelData.target] !== undefined
+            // Untitled bookmarks show their address (no scheme, no trailing slash); display only
+            readonly property string mainLine: String(modelData.name || "").trim() !== ""
+                ? modelData.name
+                : String(modelData.target || "").replace(/^https?:\/\//, "").replace(/\/+$/, "")
             width: ListView.view.width - 10
             height: 52
             radius: 14
@@ -134,7 +138,7 @@ AppDialog {
                 Text {
                     textFormat: Text.PlainText
                     width: parent.width
-                    text: row.modelData.name
+                    text: row.mainLine
                     color: dlg.th.text
                     font.pixelSize: 14
                     font.weight: Font.DemiBold

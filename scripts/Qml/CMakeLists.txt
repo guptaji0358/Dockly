@@ -33,6 +33,7 @@ qt_add_qml_module(DocklyApp
         components/AppButton.qml
         dialogs/AppDialog.qml
         dialogs/ItemDialog.qml
+        EditWindow.qml
         dialogs/PickDialog.qml
         dialogs/ChoiceDialog.qml
         components/Card.qml
@@ -48,6 +49,7 @@ qt_add_qml_module(DocklyApp
         pages/SitesPage.qml
         dialogs/SiteDialog.qml
         dialogs/SiteIconPromptDialog.qml
+        dialogs/WebCleanupDialog.qml
         pages/ConnectorsPage.qml
         dialogs/ConnectorPicker.qml
         pages/SettingsPage.qml
