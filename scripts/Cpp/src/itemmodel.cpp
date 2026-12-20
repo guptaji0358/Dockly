@@ -102,6 +102,15 @@ void ItemModel::setTag(const QString &t)
     emit filterChanged();
 }
 
+void ItemModel::setHidePlaced(bool on)
+{
+    if (m_hidePlaced == on)
+        return;
+    m_hidePlaced = on;
+    rebuild();
+    emit filterChanged();
+}
+
 void ItemModel::setCollectionId(const QString &id)
 {
     if (m_collectionId == id)
@@ -114,7 +123,7 @@ void ItemModel::setCollectionId(const QString &id)
 void ItemModel::rebuild()
 {
     // Only ids are held in memory; each row is loaded from SQLite when a view asks for it.
-    const QStringList next = m_core->queryIds(m_mode, m_category, m_search, m_collectionId, m_tag);
+    const QStringList next = m_core->queryIds(m_mode, m_category, m_search, m_collectionId, m_tag, m_hidePlaced);
     if (next == m_ids) {
         if (!m_ids.isEmpty())
             emit dataChanged(index(0), index(m_ids.size() - 1));

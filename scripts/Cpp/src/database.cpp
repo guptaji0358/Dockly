@@ -9,6 +9,7 @@
 #include <QSet>
 #include <QSqlError>
 #include <QSqlQuery>
+#include <QUuid>
 #include <QVariantMap>
 
 Database::~Database() { close(); }
@@ -87,6 +88,13 @@ bool Database::open(const QString &dir)
            " pos INTEGER NOT NULL, PRIMARY KEY(collection_id, item_id))");
     q.exec("CREATE TABLE IF NOT EXISTS recents ("
            " item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE, seq INTEGER NOT NULL)");
+    // custom Deck tabs: a placement only names where an existing item is shown; the item is never changed
+    q.exec("CREATE TABLE IF NOT EXISTS deck_tabs ("
+           " id TEXT PRIMARY KEY, name TEXT NOT NULL, icon TEXT NOT NULL DEFAULT '',"
+           " pos INTEGER NOT NULL, types INTEGER NOT NULL DEFAULT 0)");
+    q.exec("CREATE TABLE IF NOT EXISTS deck_placements ("
+           " item_id TEXT PRIMARY KEY REFERENCES items(id) ON DELETE CASCADE,"
+           " tab_id TEXT NOT NULL REFERENCES deck_tabs(id) ON DELETE CASCADE, pos INTEGER NOT NULL)");
     // damaged or not a database: stay closed, so nothing pretends to save into it or back it up
     if (!q.exec("SELECT id,guard FROM items LIMIT 1")) {
         qWarning("library.db cannot be used: %s", qPrintable(q.lastError().text()));
@@ -115,6 +123,8 @@ bool Database::open(const QString &dir)
         else
             l.rollback();
     }
+    if (q.exec("PRAGMA user_version") && q.next() && q.value(0).toInt() < 2)
+        q.exec("PRAGMA user_version=2"); // v2: deck_tabs / deck_placements (tables above are CREATE IF NOT EXISTS)
     q.finish();
 
     QSqlQuery cq(c);
@@ -178,7 +188,7 @@ bool Database::getItem(const QString &id, Item &out) const
 }
 
 QStringList Database::queryIds(int mode, int category, const QString &search, const QString &collectionId,
-                               int recentLimit, const QString &tag) const
+                               int recentLimit, const QString &tag, bool hidePlaced) const
 {
     if (!m_open)
         return {};
@@ -212,6 +222,12 @@ QStringList Database::queryIds(int mode, int category, const QString &search, co
         addSearch("i.");
         sql += where + " ORDER BY m.pos";
         break;
+    case LH::ModeDeckTab:
+        sql = "SELECT i.id FROM deck_placements p JOIN items i ON i.id=p.item_id WHERE p.tab_id=?";
+        binds.prepend(collectionId);
+        addSearch("i.");
+        sql += where + " ORDER BY p.pos";
+        break;
     case LH::ModeFavorites:
         sql = "SELECT id FROM items WHERE favorite=1";
         addSearch(QString());
@@ -236,6 +252,9 @@ QStringList Database::queryIds(int mode, int category, const QString &search, co
         // (Site groups have their own page and dock icon: AppCore::queryIds drops them from the Collections list.)
         if (category == LH::Web && needle.isEmpty())
             sql += " AND id NOT IN (SELECT item_id FROM members)";
+        // items placed in a custom Deck tab leave their built-in list; a search still finds them
+        if (hidePlaced && needle.isEmpty())
+            sql += " AND id NOT IN (SELECT item_id FROM deck_placements)";
         addSearch(QString());
         sql += where + " ORDER BY name COLLATE NOCASE";
         break;
@@ -504,6 +523,175 @@ QVariantList Database::addable(const QString &collectionId, int limit) const
     return out;
 }
 
+// ---------------------------------------------------------------------------
+// Custom Deck tabs
+// ---------------------------------------------------------------------------
+
+QVariantList Database::deckTabs() const
+{
+    if (!m_open)
+        return {};
+    QSqlQuery q(lib());
+    QVariantList out;
+    if (q.exec("SELECT id,name,icon,pos,types FROM deck_tabs ORDER BY pos"))
+        while (q.next())
+            out.append(QVariantMap{{"id", q.value(0)}, {"name", q.value(1)}, {"icon", q.value(2)},
+                                   {"pos", q.value(3)}, {"types", q.value(4)}});
+    return out;
+}
+
+QString Database::addDeckTab(const QString &name, const QString &icon, int types)
+{
+    if (!m_open)
+        return {};
+    const QString id = QUuid::createUuid().toString(QUuid::WithoutBraces);
+    QSqlQuery q(lib());
+    q.prepare("INSERT INTO deck_tabs(id,name,icon,pos,types) VALUES(?,?,?,"
+              "(SELECT COALESCE(MAX(pos),0)+1 FROM deck_tabs),?)");
+    q.addBindValue(id);
+    q.addBindValue(name);
+    q.addBindValue(icon.isNull() ? QStringLiteral("") : icon); // never bind NULL
+    q.addBindValue(types);
+    return q.exec() ? id : QString();
+}
+
+bool Database::updateDeckTab(const QString &id, const QString &name, const QString &icon, int types)
+{
+    if (!m_open)
+        return false;
+    QSqlQuery q(lib());
+    q.prepare("UPDATE deck_tabs SET name=?,icon=?,types=? WHERE id=?");
+    q.addBindValue(name);
+    q.addBindValue(icon.isNull() ? QStringLiteral("") : icon); // never bind NULL
+    q.addBindValue(types);
+    q.addBindValue(id);
+    return q.exec() && q.numRowsAffected() > 0;
+}
+
+bool Database::reorderDeckTabs(const QStringList &order)
+{
+    if (!m_open)
+        return false;
+    QSqlDatabase db = lib();
+    if (!db.transaction())
+        return false;
+    QSqlQuery q(db);
+    q.prepare("UPDATE deck_tabs SET pos=? WHERE id=?");
+    bool ok = true;
+    for (int i = 0; i < order.size() && ok; ++i) {
+        q.addBindValue(i + 1);
+        q.addBindValue(order[i]);
+        ok = q.exec();
+    }
+    return ok ? db.commit() : (db.rollback(), false);
+}
+
+void Database::deleteDeckTab(const QString &id)
+{
+    if (!m_open)
+        return;
+    // placements go with the tab (ON DELETE CASCADE); the resources they point at are kept
+    QSqlQuery q(lib());
+    q.prepare("DELETE FROM deck_tabs WHERE id=?");
+    q.addBindValue(id);
+    q.exec();
+}
+
+bool Database::isPlaceable(const QString &itemId) const
+{
+    if (!m_open)
+        return false;
+    Item it;
+    if (!getItem(itemId, it))
+        return false;
+    // only the built-in lists that custom tabs take resources from: Software, Browsers and Web
+    if (it.category != LH::Software && it.category != LH::Browser && it.category != LH::Web)
+        return false;
+    if (it.category == LH::Web) { // site-grouped links are not placeable: they belong to their site group
+        QSqlQuery q(lib());
+        q.prepare("SELECT COUNT(*) FROM members WHERE item_id=?");
+        q.addBindValue(itemId);
+        if (!q.exec() || !q.next() || q.value(0).toInt() > 0)
+            return false;
+    }
+    return true;
+}
+
+bool Database::placeItem(const QString &itemId, const QString &tabId)
+{
+    if (!m_open || !isPlaceable(itemId))
+        return false;
+    QSqlDatabase db = lib();
+    if (!db.transaction())
+        return false;
+    // assign (new row) or move (INSERT OR REPLACE on item_id): one statement, so a placement is never doubled
+    QSqlQuery q(db);
+    q.prepare("INSERT OR REPLACE INTO deck_placements(item_id,tab_id,pos) VALUES(?,?,"
+              "(SELECT COALESCE(MAX(pos),0)+1 FROM deck_placements WHERE tab_id=?))");
+    q.addBindValue(itemId);
+    q.addBindValue(tabId);
+    q.addBindValue(tabId);
+    const bool ok = q.exec() && q.numRowsAffected() > 0;
+    return ok ? db.commit() : (db.rollback(), false);
+}
+
+void Database::unplaceItem(const QString &itemId)
+{
+    if (!m_open)
+        return;
+    QSqlQuery q(lib());
+    q.prepare("DELETE FROM deck_placements WHERE item_id=?");
+    q.addBindValue(itemId);
+    q.exec();
+}
+
+QString Database::placementTab(const QString &itemId) const
+{
+    if (!m_open)
+        return {};
+    QSqlQuery q(lib());
+    q.prepare("SELECT tab_id FROM deck_placements WHERE item_id=?");
+    q.addBindValue(itemId);
+    return q.exec() && q.next() ? q.value(0).toString() : QString();
+}
+
+QVariantList Database::placementCandidates() const
+{
+    if (!m_open)
+        return {};
+    QSqlQuery q(lib());
+    QVariantList out;
+    if (!q.exec("SELECT i.id,i.name,i.category,i.browser_type,"
+                " (SELECT p.tab_id FROM deck_placements p WHERE p.item_id=i.id),"
+                " EXISTS(SELECT 1 FROM members m WHERE m.item_id=i.id)"
+                " FROM items i WHERE i.category IN (0,3,5) ORDER BY i.name COLLATE NOCASE"))
+        return out;
+    while (q.next()) {
+        // a legacy browser saved as software (category 0 with browser_type) returns to the Browsers list
+        const int cat = q.value(2).toInt();
+        const bool browser = cat == LH::Browser || (cat == LH::Software && !q.value(3).toString().isEmpty());
+        out.append(QVariantMap{{"id", q.value(0)}, {"name", q.value(1)},
+                               {"cat", browser ? int(LH::Browser) : cat == LH::Web ? int(LH::Web) : int(LH::Software)},
+                               {"grouped", q.value(5).toInt() != 0 && cat == LH::Web},
+                               {"tabId", q.value(4).toString()}});
+    }
+    return out;
+}
+
+QStringList Database::placedIn(const QString &tabId) const
+{
+    if (!m_open)
+        return {};
+    QSqlQuery q(lib());
+    q.prepare("SELECT item_id FROM deck_placements WHERE tab_id=? ORDER BY pos");
+    q.addBindValue(tabId);
+    QStringList out;
+    if (q.exec())
+        while (q.next())
+            out << q.value(0).toString();
+    return out;
+}
+
 void Database::touchRecent(const QString &id)
 {
     if (!m_open)
@@ -687,10 +875,29 @@ QJsonObject Database::exportAll() const
     r.exec("SELECT item_id FROM recents ORDER BY seq DESC");
     while (r.next())
         recent.append(r.value(0).toString());
+    // custom Deck tabs and their placements (item_id refers to an item of "items")
+    QJsonArray tabs;
+    QSqlQuery t(lib());
+    t.exec("SELECT id,name,icon,pos,types FROM deck_tabs ORDER BY pos");
+    while (t.next())
+        tabs.append(QJsonObject{{"id", t.value(0).toString()}, {"name", t.value(1).toString()},
+                                {"icon", t.value(2).toString()}, {"pos", t.value(3).toInt()},
+                                {"types", t.value(4).toInt()}});
+    QJsonArray placements;
+    QSqlQuery p(lib());
+    p.exec("SELECT item_id,tab_id,pos FROM deck_placements ORDER BY tab_id,pos");
+    while (p.next())
+        placements.append(QJsonObject{{"item", p.value(0).toString()}, {"tab", p.value(1).toString()},
+                                      {"pos", p.value(2).toInt()}});
+    QJsonObject deck;
+    deck["tabs"] = tabs;
+    deck["placements"] = placements;
+
     QJsonObject o;
-    o["version"] = 2;
+    o["version"] = 3;
     o["items"] = items;
     o["recent"] = recent;
+    o["deck"] = deck;
     return o;
 }
 
@@ -704,7 +911,8 @@ bool Database::importAll(const QJsonObject &data)
     // any failure rolls the whole import back: a half-restored library is worse than none
     auto fail = [&db] { db.rollback(); return false; };
     QSqlQuery q(db);
-    if (!q.exec("DELETE FROM recents") || !q.exec("DELETE FROM members") || !q.exec("DELETE FROM items"))
+    if (!q.exec("DELETE FROM recents") || !q.exec("DELETE FROM members") || !q.exec("DELETE FROM deck_placements")
+        || !q.exec("DELETE FROM deck_tabs") || !q.exec("DELETE FROM items"))
         return fail();
 
     QList<Item> collections;
@@ -733,5 +941,50 @@ bool Database::importAll(const QJsonObject &data)
     for (int i = recent.size() - 1; i >= 0; --i) // oldest first so seq order matches
         if (ids.contains(recent[i].toString()))
             touchRecent(recent[i].toString());
+
+    // Deck tabs: a tab or placement whose item / tab is missing from the file is an orphan and is dropped
+    // (older backups have no "deck" key: then there are no tabs at all)
+    const QJsonObject deck = data["deck"].toObject();
+    QSet<QString> tabIds;
+    QSqlQuery tabIns(db);
+    tabIns.prepare("INSERT OR IGNORE INTO deck_tabs(id,name,icon,pos,types) VALUES(?,?,?,?,?)");
+    for (const QJsonValue &v : deck["tabs"].toArray()) {
+        const QJsonObject t = v.toObject();
+        static const QRegularExpression plainId(QStringLiteral("^[A-Za-z0-9_{}-]{1,64}$"));
+        const QString id = t["id"].toString();
+        if (!plainId.match(id).hasMatch() || tabIds.contains(id))
+            continue;
+        tabIds.insert(id);
+        tabIns.addBindValue(id);
+        tabIns.addBindValue(t["name"].toString());
+        tabIns.addBindValue(t["icon"].toString());
+        tabIns.addBindValue(t["pos"].toInt());
+        tabIns.addBindValue(t["types"].toInt());
+        if (!tabIns.exec())
+            return fail();
+    }
+    QSet<QString> placed;
+    QSqlQuery placeIns(db);
+    placeIns.prepare("INSERT INTO deck_placements(item_id,tab_id,pos) VALUES(?,?,?)");
+    QSqlQuery memberOf(db);
+    memberOf.prepare("SELECT COUNT(*) FROM members WHERE item_id=?");
+    for (const QJsonValue &v : deck["placements"].toArray()) {
+        const QJsonObject pl = v.toObject();
+        const QString item = pl["item"].toString();
+        const QString tab = pl["tab"].toString();
+        if (!ids.contains(item) || !tabIds.contains(tab) || placed.contains(item))
+            continue;
+        // same rule as placeItem: site-grouped web links are not placeable
+        memberOf.addBindValue(item);
+        const bool grouped = memberOf.exec() && memberOf.next() && memberOf.value(0).toInt() > 0;
+        if (grouped)
+            continue;
+        placed.insert(item);
+        placeIns.addBindValue(item);
+        placeIns.addBindValue(tab);
+        placeIns.addBindValue(pl["pos"].toInt());
+        if (!placeIns.exec())
+            return fail();
+    }
     return db.commit() || fail();
 }

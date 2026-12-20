@@ -22,8 +22,9 @@ public:
 
     // --- library: items --------------------------------------------------
     bool getItem(const QString &id, Item &out) const;
+    // hidePlaced: UI listings leave out items placed in a custom Deck tab (only when the search is empty)
     QStringList queryIds(int mode, int category, const QString &search, const QString &collectionId,
-                         int recentLimit, const QString &tag = {}) const;
+                         int recentLimit, const QString &tag = {}, bool hidePlaced = false) const;
     bool isOpen() const { return m_open; }
     bool insertItem(const Item &it);
     void setTags(const QString &id, const QStringList &tags);
@@ -47,6 +48,20 @@ public:
     QVariantList addable(const QString &collectionId, int limit) const;
     void touchRecent(const QString &id);
     void trimRecents(int cap);
+
+    // --- custom Deck tabs (placement tables; the item itself is never copied or changed) ------
+    QVariantList deckTabs() const;                                  // [{id,name,icon,pos,types}] by pos
+    QString addDeckTab(const QString &name, const QString &icon, int types);
+    bool updateDeckTab(const QString &id, const QString &name, const QString &icon, int types);
+    bool reorderDeckTabs(const QStringList &order);
+    void deleteDeckTab(const QString &id);                          // placements go, resources stay
+    bool placeItem(const QString &itemId, const QString &tabId);    // assign or move (one statement)
+    void unplaceItem(const QString &itemId);
+    QString placementTab(const QString &itemId) const;              // "" when not placed
+    QStringList placedIn(const QString &tabId) const;               // item ids in tab order
+    bool isPlaceable(const QString &itemId) const;                  // no site-grouped web links
+    // picker rows: [{id,name,cat (built-in list to return to),grouped,tabId}] for Software, Browser and Web
+    QVariantList placementCandidates() const;
 
     // --- validation -------------------------------------------------------
     QVector<Item> checkRows() const;                  // id/category/target/status only
