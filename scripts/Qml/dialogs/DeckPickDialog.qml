@@ -103,7 +103,8 @@ AppDialog {
             required property var modelData
             readonly property string st: dlg.stateOf(modelData)
             width: ListView.view.width
-            rightPadding: indicator.width + 12 // keep the state label clear of the checkbox
+            leftPadding: indicator.width + 8 // the checkbox sits on the left; the text starts after it
+            rightPadding: 12
             enabled: st !== "grouped"
             checked: dlg.checked[modelData.id] === true
             onToggled: { const c = dlg.checked; c[modelData.id] = checked; dlg.checked = c }
@@ -119,6 +120,9 @@ AppDialog {
                 }
                 Text {
                     textFormat: Text.PlainText
+                    Layout.preferredWidth: 170
+                    horizontalAlignment: Text.AlignRight
+                    elide: Text.ElideRight
                     color: dlg.th.subtext
                     font.pixelSize: 11
                     text: st === "here" ? "in this tab"
