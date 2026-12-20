@@ -1570,6 +1570,40 @@ void AppCore::deleteDeckTab(const QString &id)
     changed();
 }
 
+// The built-in icon names for the Deck tab icon dropdown, sorted.
+QStringList AppCore::iconNames() const
+{
+    QStringList names = IconPack::names();
+    names.sort();
+    return names;
+}
+
+// Own uploaded Deck tab icons (customicons/deckicon_*), newest last. Each is a file path that a tab
+// can use as its icon, the same way a card keeps its custom picture.
+QStringList AppCore::deckIconLibrary() const
+{
+    QStringList out;
+    const QDir dir(m_dataDir + "/customicons");
+    for (const QFileInfo &e : dir.entryInfoList({QStringLiteral("deckicon_*")}, QDir::Files, QDir::Time | QDir::Reversed))
+        out << e.absoluteFilePath();
+    return out;
+}
+
+// Copies an uploaded picture into Dockly's own customicons folder, the same place card icons live,
+// and returns the stored path ("" when the file is not a readable image).
+QString AppCore::importDeckIcon(const QString &imagePath)
+{
+    if (m_closed || !QImageReader(imagePath).canRead())
+        return {};
+    const QString dir = m_dataDir + "/customicons";
+    QDir().mkpath(dir);
+    const QString dest = QStringLiteral("%1/deckicon_%2.%3")
+                             .arg(dir)
+                             .arg(QDateTime::currentMSecsSinceEpoch())
+                             .arg(QFileInfo(imagePath).suffix().toLower());
+    return QFile::copy(imagePath, dest) ? dest : QString();
+}
+
 QVariantMap AppCore::placeItems(const QStringList &itemIds, const QString &tabId)
 {
     int placed = 0, skipped = 0;
