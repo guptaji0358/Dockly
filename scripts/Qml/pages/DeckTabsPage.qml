@@ -141,21 +141,44 @@ Item {
                 required property string name
                 required property string categoryName
                 required property string itemId
+                required property string iconSource
                 width: ListView.view.width
-                height: 44
+                height: 48
                 radius: 8
                 color: Qt.alpha(core.theme.text, 0.05)
                 RowLayout {
                     anchors.fill: parent
                     anchors.leftMargin: 12
                     anchors.rightMargin: 8
-                    spacing: 8
+                    spacing: 10
+                    // the app's own icon (same source as the dock); the default icon while none loads
+                    Item {
+                        Layout.preferredWidth: 28
+                        Layout.preferredHeight: 28
+                        Layout.alignment: Qt.AlignVCenter
+                        Image {
+                            id: rowIcon
+                            anchors.fill: parent
+                            source: iconSource
+                            sourceSize: Qt.size(56, 56)
+                            fillMode: Image.PreserveAspectFit
+                            mipmap: true
+                        }
+                        Icon {
+                            anchors.centerIn: parent
+                            visible: rowIcon.status !== Image.Ready
+                            name: "software"
+                            size: 22
+                            color: core.theme.subtext
+                        }
+                    }
                     Text {
                         textFormat: Text.PlainText
                         text: name
                         color: core.theme.text
                         elide: Text.ElideRight
                         Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
                         verticalAlignment: Text.AlignVCenter
                     }
                     Text {
@@ -163,9 +186,16 @@ Item {
                         text: categoryName
                         color: core.theme.subtext
                         font.pixelSize: 11
+                        Layout.preferredWidth: 84
+                        horizontalAlignment: Text.AlignRight
+                        elide: Text.ElideRight
+                        Layout.alignment: Qt.AlignVCenter
                     }
                     AppButton {
-                        // the built-in list the item came from: its own category name
+                        // the built-in list the item came from: its own category name; every row gets the same width
+                        Layout.preferredWidth: 196
+                        Layout.preferredHeight: 34
+                        Layout.alignment: Qt.AlignVCenter
                         text: "Return to " + categoryName
                         onClicked: core.unplaceItem(itemId)
                     }
