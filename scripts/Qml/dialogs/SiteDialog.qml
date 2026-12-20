@@ -30,6 +30,7 @@ AppDialog {
         hostsField.text = ""
         groupIndex = 0
         autoBox.checked = true
+        placeBox.checked = false
         color = palette[Math.floor(Math.random() * 8)]
         icon = "web"
         image = ""
@@ -44,6 +45,7 @@ AppDialog {
         hostsField.text = site.hostsText
         groupIndex = Math.max(0, groupOptions.findIndex(o => o.value === site.groupBy))
         autoBox.checked = site.autoFile
+        placeBox.checked = site.placeLinks
         color = site.color
         icon = site.icon
         image = site.image
@@ -161,6 +163,38 @@ AppDialog {
         }
     }
 
+    CheckBox {
+        id: placeBox
+        checked: false
+        spacing: 10
+        text: "Show this site's links in Deck tab picker"
+        contentItem: Text {
+            textFormat: Text.PlainText
+            text: placeBox.text
+            color: dlg.th.text
+            verticalAlignment: Text.AlignVCenter
+            leftPadding: placeBox.indicator.width + placeBox.spacing
+        }
+        indicator: Rectangle {
+            implicitWidth: 18
+            implicitHeight: 18
+            y: (placeBox.height - height) / 2
+            radius: 5
+            color: placeBox.checked ? dlg.th.accent : dlg.th.surface
+            border.width: 1.5
+            border.color: placeBox.checked || placeBox.hovered ? dlg.th.accent : dlg.th.subtext
+            Text {
+                textFormat: Text.PlainText
+                anchors.centerIn: parent
+                visible: placeBox.checked
+                text: "✓"
+                color: "white"
+                font.pixelSize: 13
+                font.bold: true
+            }
+        }
+    }
+
     Text { textFormat: Text.PlainText; text: "Colour"; color: dlg.th.subtext }
     Flow {
         Layout.fillWidth: true
@@ -238,6 +272,7 @@ AppDialog {
                 const ok = core.sites.saveSite({
                     id: dlg.siteId, name: nameField.text, hosts: hostsField.text,
                     groupBy: dlg.groupOptions[dlg.groupIndex].value, autoFile: autoBox.checked,
+                    placeLinks: placeBox.checked,
                     icon: dlg.icon, color: dlg.color,
                     pickedImage: dlg.pickedImage, removeImage: dlg.removeImage
                 })

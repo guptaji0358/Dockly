@@ -7,7 +7,9 @@ import LH
 //   free      - not in any tab: checking it places it here
 //   here      - already in this tab: unchecking it returns it to its built-in category
 //   other     - in another tab: checking it moves it here, after confirmation (names the source tab)
-//   grouped   - a link of a site group: cannot be placed (disabled, labelled)
+//   grouped   - a link of a site group whose site does not allow placing: disabled, labelled
+// Links of a site group are listed under one collapsed header per site (name and link count);
+// a site whose rule allows placing shows its links as ordinary free/here/other rows.
 AppDialog {
     id: dlg
     property string tabId: ""
@@ -16,9 +18,37 @@ AppDialog {
     property var checked: ({})   // id -> bool
     property var base: ({})      // id -> state when opened
     property bool confirming: false
-    readonly property var visibleEntries: {
-        const q = filter.text.trim().toLowerCase()
-        return q === "" ? entries : entries.filter(e => e.name.toLowerCase().indexOf(q) >= 0)
+    readonly property string needle: filter.text.trim().toLowerCase()
+    property var expandedSites: ({})  // siteId -> true when the header is open
+    // rows of the list: built-in rows as they are, site-group rows under a header per site.
+    // While a filter is typed every matching site is open, so the matches are visible.
+    readonly property var displayRows: {
+        const q = needle
+        const top = [], headers = {}
+        for (const e of entries) {
+            if (q !== "" && e.name.toLowerCase().indexOf(q) < 0) continue
+            if (e.siteId) {
+                let h = headers[e.siteId]
+                if (!h) {
+                    h = {kind: "header", siteId: e.siteId, name: e.site, count: 0, open: false, items: []}
+                    headers[e.siteId] = h
+                    top.push(h)
+                }
+                h.items.push(e)
+                h.count++
+            } else {
+                top.push(Object.assign({kind: "entry"}, e))
+            }
+        }
+        const rows = []
+        for (const r of top) {
+            if (r.kind !== "header") { rows.push(r); continue }
+            r.open = q !== "" || expandedSites[r.siteId] === true
+            rows.push(r)
+            if (r.open)
+                for (const c of r.items) rows.push(Object.assign({kind: "entry", inSite: true}, c))
+        }
+        return rows
     }
 
     title: "Items in " + tabName
@@ -35,6 +65,7 @@ AppDialog {
     }
     function openFor(id, name) {
         tabId = id; tabName = name; confirming = false; filter.text = ""
+        expandedSites = ({})
         entries = core.placementCandidates()
         const c = {}, b = {}
         for (const e of entries) {
@@ -68,6 +99,11 @@ AppDialog {
         for (const id of ch.toReturn) core.unplaceItem(id)
         confirming = false
         close()
+    }
+    function toggleSite(siteId) {
+        const s = Object.assign({}, expandedSites)
+        s[siteId] = !(s[siteId] === true)
+        expandedSites = s
     }
     function sourceTabs() {
         const names = []
@@ -174,58 +210,101 @@ AppDialog {
             Layout.fillWidth: true
             Layout.preferredHeight: 340
             clip: true
-            model: dlg.visibleEntries
+            model: dlg.displayRows
             ScrollBar.vertical: ScrollBar {}
-            delegate: ItemDelegate {
-                required property var modelData
-                readonly property string st: dlg.stateOf(modelData)
-                width: ListView.view.width
-                leftPadding: 8
-                rightPadding: 12
-                enabled: st !== "grouped"
-                function setOn(v) { const c = dlg.checked; c[modelData.id] = v; dlg.checked = c }
-                onClicked: if (enabled) setOn(dlg.checked[modelData.id] !== true)
-                contentItem: RowLayout {
-                    spacing: 10
-                    CheckBox {   // first in the row, so it sits on the left edge
-                        Layout.alignment: Qt.AlignVCenter
-                        focusPolicy: Qt.NoFocus
+            delegate: DelegateChooser {
+                role: "kind"
+                DelegateChoice {
+                    roleValue: "header"
+                    ItemDelegate {
+                        required property var modelData
+                        width: ListView.view.width
+                        leftPadding: 8
+                        rightPadding: 12
+                        onClicked: dlg.toggleSite(modelData.siteId)
+                        contentItem: RowLayout {
+                            spacing: 8
+                            Text {
+                                textFormat: Text.PlainText
+                                text: modelData.open ? "▾" : "▸"
+                                color: dlg.th.accent
+                                font.pixelSize: 14
+                                Layout.preferredWidth: 14
+                                horizontalAlignment: Text.AlignHCenter
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                text: modelData.name
+                                color: dlg.th.text
+                                font.weight: Font.DemiBold
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                text: modelData.count + (modelData.count === 1 ? " link" : " links")
+                                color: dlg.th.subtext
+                                font.pixelSize: 11
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                        }
+                    }
+                }
+                DelegateChoice {
+                    roleValue: "entry"
+                    ItemDelegate {
+                        required property var modelData
+                        readonly property string st: dlg.stateOf(modelData)
+                        width: ListView.view.width
+                        leftPadding: modelData.inSite === true ? 28 : 8
+                        rightPadding: 12
                         enabled: st !== "grouped"
-                        checked: dlg.checked[modelData.id] === true
-                        onToggled: setOn(checked)
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        text: modelData.name
-                        color: st !== "grouped" ? dlg.th.text : dlg.th.subtext
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                        verticalAlignment: Text.AlignVCenter
-                    }
-                    Text {
-                        textFormat: Text.PlainText
-                        Layout.maximumWidth: 90
-                        elide: Text.ElideRight
-                        color: dlg.th.subtext
-                        font.pixelSize: 11
-                        verticalAlignment: Text.AlignVCenter
-                        text: modelData.cat === LH.Browser ? "Browsers" : modelData.cat === LH.Web ? "Web" : "Apps"
-                    }
-                    Chip {
-                        Layout.alignment: Qt.AlignVCenter
-                        iconName: st === "here" ? "check" : st === "other" ? "layers"
-                                : st === "grouped" ? "ban" : "add"
-                        tone: st === "here" ? dlg.th.accent : st === "grouped" ? dlg.th.missing : dlg.th.subtext
-                        label: st === "here" ? "This tab"
-                             : st === "other" ? "In " + dlg.tabNameOf(modelData.tabId)
-                             : st === "grouped" ? "Site group"
-                             : "Free"
+                        function setOn(v) { const c = dlg.checked; c[modelData.id] = v; dlg.checked = c }
+                        onClicked: if (enabled) setOn(dlg.checked[modelData.id] !== true)
+                        contentItem: RowLayout {
+                            spacing: 10
+                            CheckBox {   // first in the row, so it sits on the left edge
+                                Layout.alignment: Qt.AlignVCenter
+                                focusPolicy: Qt.NoFocus
+                                enabled: st !== "grouped"
+                                checked: dlg.checked[modelData.id] === true
+                                onToggled: setOn(checked)
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                text: modelData.name
+                                color: st !== "grouped" ? dlg.th.text : dlg.th.subtext
+                                elide: Text.ElideRight
+                                Layout.fillWidth: true
+                                verticalAlignment: Text.AlignVCenter
+                            }
+                            Text {
+                                textFormat: Text.PlainText
+                                Layout.maximumWidth: 90
+                                elide: Text.ElideRight
+                                color: dlg.th.subtext
+                                font.pixelSize: 11
+                                verticalAlignment: Text.AlignVCenter
+                                text: modelData.cat === LH.Browser ? "Browsers" : modelData.cat === LH.Web ? "Web" : "Apps"
+                            }
+                            Chip {
+                                Layout.alignment: Qt.AlignVCenter
+                                iconName: st === "here" ? "check" : st === "other" ? "layers"
+                                        : st === "grouped" ? "ban" : "add"
+                                tone: st === "here" ? dlg.th.accent : st === "grouped" ? dlg.th.missing : dlg.th.subtext
+                                label: st === "here" ? "This tab"
+                                     : st === "other" ? "In " + dlg.tabNameOf(modelData.tabId)
+                                     : st === "grouped" ? "Site group"
+                                     : "Free"
+                            }
+                        }
                     }
                 }
             }
             Text {
                 anchors.centerIn: parent
-                visible: dlg.visibleEntries.length === 0
+                visible: dlg.displayRows.length === 0
                 textFormat: Text.PlainText
                 text: "No programs, browsers or web links match."
                 color: dlg.th.subtext
