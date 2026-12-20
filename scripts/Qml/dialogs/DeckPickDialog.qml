@@ -176,17 +176,24 @@ AppDialog {
             clip: true
             model: dlg.visibleEntries
             ScrollBar.vertical: ScrollBar {}
-            delegate: CheckDelegate {
+            delegate: ItemDelegate {
                 required property var modelData
                 readonly property string st: dlg.stateOf(modelData)
                 width: ListView.view.width
-                leftPadding: indicator.width + 8 // the checkbox sits on the left; the text starts after it
+                leftPadding: 8
                 rightPadding: 12
                 enabled: st !== "grouped"
-                checked: dlg.checked[modelData.id] === true
-                onToggled: { const c = dlg.checked; c[modelData.id] = checked; dlg.checked = c }
+                function setOn(v) { const c = dlg.checked; c[modelData.id] = v; dlg.checked = c }
+                onClicked: if (enabled) setOn(dlg.checked[modelData.id] !== true)
                 contentItem: RowLayout {
                     spacing: 10
+                    CheckBox {   // first in the row, so it sits on the left edge
+                        Layout.alignment: Qt.AlignVCenter
+                        focusPolicy: Qt.NoFocus
+                        enabled: st !== "grouped"
+                        checked: dlg.checked[modelData.id] === true
+                        onToggled: setOn(checked)
+                    }
                     Text {
                         textFormat: Text.PlainText
                         text: modelData.name
