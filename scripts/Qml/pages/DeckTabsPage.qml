@@ -118,9 +118,12 @@ Item {
                 onClicked: tabDialog.openDelete(page.cur.id, page.cur.name, tabItems.count) }
         }
 
-        ListView {
+        // one fill item for the body (list or empty hint): stacked fill items shared out the spare height
+        Item {
             Layout.fillWidth: true
             Layout.fillHeight: true
+        ListView {
+            anchors.fill: parent
             clip: true
             visible: page.cur !== null
             model: tabItems
@@ -163,8 +166,7 @@ Item {
             }
         }
         Text {
-            Layout.fillWidth: true
-            Layout.fillHeight: true
+            anchors.fill: parent
             visible: page.cur !== null && tabItems.count === 0
             wrapMode: Text.Wrap
             horizontalAlignment: Text.AlignHCenter
@@ -172,6 +174,7 @@ Item {
             textFormat: Text.PlainText
             color: core.theme.subtext
             text: "This tab is empty.\nUse \"Assign Items\" to add programs, browsers or single web links from your library."
+        }
         }
     }
 }
