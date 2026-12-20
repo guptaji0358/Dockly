@@ -57,6 +57,7 @@ ApplicationWindow {
         {icon: "entertainment", name: "Entertainment", full: "Entertainment Hub"},
         {icon: "web", name: "Web", full: "Web Shortcuts"},
         {icon: "collections", name: "Collections", full: "Collections"},
+        {icon: "collections", name: "Deck Tabs", full: "Deck Tabs"},
         {icon: "sites", name: "Sites", full: "Sites"},
         {icon: "connector", name: "Connectors", full: "Connectors"},
         {icon: "settings", name: "Settings", full: "Settings"}
@@ -83,7 +84,7 @@ ApplicationWindow {
                 .map(t => ({key: t.tag, alias: "", cat: -1, tag: true, hint: "Tag  ·  " + t.count + " item(s)"})))
 
     // Ctrl+1..9 -> tab index. Ctrl+1..8 keep their old tabs; Ctrl+9 is the new Browsers tab.
-    readonly property var shortcutTabs: [0, 1, 3, 4, 5, 6, 7, 8, 2]
+    readonly property var shortcutTabs: [0, 1, 3, 4, 5, 6, 8, 9, 2]
 
     // ---- actions shared by every page ---------------------------------
 
@@ -593,9 +594,10 @@ ApplicationWindow {
         Loader { active: win.keep(4); sourceComponent: CategoryPage { host: win; category: LH.Entertainment } }
         Loader { active: win.keep(5); sourceComponent: CategoryPage { host: win; category: LH.Web } }
         Loader { active: win.keep(6); sourceComponent: CollectionsPage { host: win } }
-        Loader { active: win.keep(7); sourceComponent: SitesPage { host: win } }
-        Loader { active: win.keep(8); sourceComponent: ConnectorsPage { host: win } }
-        Loader { active: win.keep(9); sourceComponent: SettingsPage { host: win } }
+        Loader { active: win.keep(7); sourceComponent: DeckTabsPage { host: win } }
+        Loader { active: win.keep(8); sourceComponent: SitesPage { host: win } }
+        Loader { active: win.keep(9); sourceComponent: ConnectorsPage { host: win } }
+        Loader { active: win.keep(10); sourceComponent: SettingsPage { host: win } }
     }
 
     // ---- floating detail panel ---------------------------------------------------------
@@ -749,7 +751,7 @@ ApplicationWindow {
                 items.push(drop.text.trim())
             }
             // the tab you're on hints where files of an unknown type go
-            const hints = [-1, LH.Software, -1, LH.Document, LH.Entertainment, LH.Web, -1, -1, -1, -1]
+            const hints = [-1, LH.Software, -1, LH.Document, LH.Entertainment, LH.Web, -1, -1, -1, -1, -1]
             core.addDropped(items, hints[win.tab])
         }
     }

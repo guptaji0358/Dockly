@@ -16,6 +16,8 @@ class ItemModel : public QAbstractListModel
     Q_PROPERTY(QString search READ search WRITE setSearch NOTIFY filterChanged)
     Q_PROPERTY(QString collectionId READ collectionId WRITE setCollectionId NOTIFY filterChanged)
     Q_PROPERTY(QString tag READ tag WRITE setTag NOTIFY filterChanged) // only items carrying this tag ("" = any)
+    // UI lists leave out items placed in a custom Deck tab (they show there instead); off only for internal use
+    Q_PROPERTY(bool hidePlaced READ hidePlaced WRITE setHidePlaced NOTIFY filterChanged)
     Q_PROPERTY(int count READ count NOTIFY countChanged)
 
 public:
@@ -49,6 +51,8 @@ public:
     void setCollectionId(const QString &id);
     QString tag() const { return m_tag; }
     void setTag(const QString &t);
+    bool hidePlaced() const { return m_hidePlaced; }
+    void setHidePlaced(bool on);
     int count() const { return m_ids.size(); }
 
     Q_INVOKABLE QString idAt(int row) const { return m_ids.value(row); }
@@ -67,5 +71,6 @@ private:
     QString m_search;
     QString m_collectionId;
     QString m_tag;
+    bool m_hidePlaced = true;
     QStringList m_ids;
 };

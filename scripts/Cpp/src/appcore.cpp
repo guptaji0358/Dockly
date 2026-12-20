@@ -517,14 +517,22 @@ Item AppCore::item(const QString &id) const
 }
 
 QStringList AppCore::queryIds(int mode, int category, const QString &search, const QString &collectionId,
-                              const QString &tag) const
+                              const QString &tag, bool hidePlaced) const
 {
     if (m_closed)
         return {};
-    if (mode == LH::ModeCategory && category >= LH::SiteViewBase)
+    if (mode == LH::ModeCategory && category >= LH::SiteViewBase && category < LH::DeckTabBase)
         return m_sites->viewIds(category - LH::SiteViewBase, search);
+    if (mode == LH::ModeCategory && category >= LH::DeckTabBase) { // a custom Deck tab: its placements only
+        const QVariantList tabs = m_db.deckTabs();
+        const int n = category - LH::DeckTabBase;
+        if (n >= tabs.size())
+            return {};
+        return m_db.queryIds(LH::ModeDeckTab, LH::AllCategories, search, tabs.at(n).toMap().value("id").toString(),
+                             0, tag);
+    }
     const int recentCap = m_settings->boolean("recentEnabled") ? m_settings->integer("maxRecent") : 0;
-    QStringList ids = m_db.queryIds(mode, category, search, collectionId, recentCap, tag);
+    QStringList ids = m_db.queryIds(mode, category, search, collectionId, recentCap, tag, hidePlaced);
     if (mode == LH::ModeCategory && category == LH::Collection) // site groups live on their site's page
         ids.removeIf([this](const QString &id) { return m_sites->isSiteGroup(id); });
     return ids;
@@ -1242,7 +1250,7 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
                     {"filter", true},
                     {"id", QString()},
                     {"name", QStringLiteral("#") + QLatin1String(c.key)},
-                    {"subtitle", QStringLiteral("%1  ·  %2").arg(QLatin1String(c.hint)).arg(queryIds(LH::ModeCategory, c.cat, {}, {}).size())},
+                    {"subtitle", QStringLiteral("%1  ·  %2").arg(QLatin1String(c.hint)).arg(queryIds(LH::ModeCategory, c.cat, {}, {}, {}, true).size())},
                     {"token", QStringLiteral("#") + QLatin1String(c.key) + QLatin1Char(' ')},
                     {"category", c.cat},
                     {"categoryName", QStringLiteral("Category")},
@@ -1294,7 +1302,7 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
     }
     QStringList ids;
     if (needle.isEmpty() && tagged) {
-        ids = queryIds(LH::ModeCategory, cat, {}, {}, tag);
+        ids = queryIds(LH::ModeCategory, cat, {}, {}, tag, true);
     } else if (needle.isEmpty()) {
         ids = queryIds(LH::ModeRecent, LH::AllCategories, {}, {});
         for (const QString &f : queryIds(LH::ModeFavorites, LH::AllCategories, {}, {}))
@@ -1509,6 +1517,89 @@ QVariantList AppCore::addableItems(const QString &collectionId) const
         return {};
     return m_db.addable(collectionId, 1000);
 }
+
+// ---------------------------------------------------------------------------
+// Custom Deck tabs
+// ---------------------------------------------------------------------------
+
+QVariantList AppCore::deckTabs() const
+{
+    if (m_closed)
+        return {};
+    QVariantList tabs = m_db.deckTabs();
+    for (int i = 0; i < tabs.size(); ++i) { // "cat": the category number that lists this tab (see DeckTabBase)
+        QVariantMap t = tabs[i].toMap();
+        t.insert("cat", LH::DeckTabBase + i);
+        tabs[i] = t;
+    }
+    return tabs;
+}
+
+QString AppCore::createDeckTab(const QString &name, const QString &icon, int types)
+{
+    if (m_closed || name.trimmed().isEmpty())
+        return {};
+    const QString id = m_db.addDeckTab(name.trimmed(), icon, types);
+    if (!id.isEmpty())
+        changed();
+    return id;
+}
+
+bool AppCore::updateDeckTab(const QString &id, const QString &name, const QString &icon, int types)
+{
+    if (m_closed || name.trimmed().isEmpty())
+        return false;
+    const bool ok = m_db.updateDeckTab(id, name.trimmed(), icon, types);
+    if (ok)
+        changed();
+    return ok;
+}
+
+void AppCore::reorderDeckTabs(const QStringList &order)
+{
+    if (!m_closed && m_db.reorderDeckTabs(order))
+        changed();
+}
+
+void AppCore::deleteDeckTab(const QString &id)
+{
+    if (m_closed)
+        return;
+    m_db.deleteDeckTab(id);
+    changed();
+}
+
+QVariantMap AppCore::placeItems(const QStringList &itemIds, const QString &tabId)
+{
+    int placed = 0, skipped = 0;
+    if (!m_closed && !tabId.isEmpty()) {
+        for (const QString &id : itemIds) {
+            if (m_db.placeItem(id, tabId)) // one transaction per item: move or assign
+                ++placed;
+            else
+                ++skipped;
+        }
+    }
+    if (placed > 0)
+        changed();
+    return QVariantMap{{"placed", placed}, {"skipped", skipped}};
+}
+
+void AppCore::unplaceItem(const QString &itemId)
+{
+    if (m_closed)
+        return;
+    m_db.unplaceItem(itemId);
+    changed();
+}
+
+QString AppCore::placementTab(const QString &itemId) const { return m_closed ? QString() : m_db.placementTab(itemId); }
+
+QStringList AppCore::placedIn(const QString &tabId) const { return m_closed ? QStringList() : m_db.placedIn(tabId); }
+
+bool AppCore::isPlaceable(const QString &itemId) const { return !m_closed && m_db.isPlaceable(itemId); }
+
+QVariantList AppCore::placementCandidates() const { return m_closed ? QVariantList() : m_db.placementCandidates(); }
 
 // ---------------------------------------------------------------------------
 // Software catalog

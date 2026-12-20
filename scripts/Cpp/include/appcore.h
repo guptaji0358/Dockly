@@ -101,8 +101,9 @@ public:
     // Row access (cached). Returns an Item with an empty id when it does not exist.
     Item item(const QString &id) const;
     bool exists(const QString &id) const { return !item(id).id.isEmpty(); }
+    // hidePlaced: UI listings leave out items placed in a custom Deck tab (internal callers keep all items)
     QStringList queryIds(int mode, int category, const QString &search, const QString &collectionId,
-                         const QString &tag = {}) const;
+                         const QString &tag = {}, bool hidePlaced = false) const;
     QString subtitleFor(const Item &it) const;
     QPixmap pixmapFor(const QString &id, int size);          // what the card shows (custom icon if set)
     QPixmap pixmapOriginal(const QString &id, int size);     // the automatic icon, ignoring any custom one
@@ -180,6 +181,18 @@ public:
     Q_INVOKABLE void removeFromCollection(const QString &collectionId, const QString &itemId);
     Q_INVOKABLE QVariantList collectionsList() const;
     Q_INVOKABLE QVariantList addableItems(const QString &collectionId) const;
+    // custom Deck tabs: placements only; the resources themselves are never changed, copied or deleted
+    Q_INVOKABLE QVariantList deckTabs() const;                                       // [{id,name,icon,pos,types}]
+    Q_INVOKABLE QString createDeckTab(const QString &name, const QString &icon, int types);
+    Q_INVOKABLE bool updateDeckTab(const QString &id, const QString &name, const QString &icon, int types);
+    Q_INVOKABLE void reorderDeckTabs(const QStringList &order);
+    Q_INVOKABLE void deleteDeckTab(const QString &id);                               // resources return to their categories
+    Q_INVOKABLE QVariantMap placeItems(const QStringList &itemIds, const QString &tabId); // {placed, skipped}
+    Q_INVOKABLE void unplaceItem(const QString &itemId);
+    Q_INVOKABLE QString placementTab(const QString &itemId) const;                    // tab id or ""
+    Q_INVOKABLE QStringList placedIn(const QString &tabId) const;                     // item ids in tab order
+    Q_INVOKABLE bool isPlaceable(const QString &itemId) const;                        // false for site-grouped links
+    Q_INVOKABLE QVariantList placementCandidates() const;                             // picker rows, see Database
 
     // --- software catalog (hidden backend; never shown unless the user picks) ---
     Q_INVOKABLE void refreshSoftware();                               // on-demand Start Menu scan
