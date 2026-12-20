@@ -78,11 +78,18 @@ Item {
             spacing: 8
             Repeater {
                 model: page.tabList
-                delegate: AppButton {
+                // each tab is shown by its icon; the name stays as the tooltip and the accessible label
+                delegate: OrbButton {
                     required property var modelData
                     required property int index
+                    diameter: 38
                     primary: index === page.sel
-                    text: modelData.name
+                    iconName: modelData.icon !== "" ? modelData.icon : "collections"
+                    tip: modelData.name
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.name
+                    Accessible.checkable: true
+                    Accessible.checked: index === page.sel
                     onClicked: page.sel = index
                 }
             }
