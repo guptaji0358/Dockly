@@ -60,6 +60,8 @@ Placement values sent to `/add`: `""` follow site rules, `"__none__"` leave loos
 - A Site = {id, name, hosts[], groupBy (one group | first folder | subdomain), autoFile, icon,
   color, optional own image}. Presets are seeded on first run (GitHub is one; README also names
   ChatGPT, Claude, YouTube).
+- Site flag `placeLinks` (default off, sites.json key `placeLinks`): when on, its group links are placeable
+  in custom Deck tabs (`Database::setSiteRules` -> `Sites::ruleFor`). The picker groups site links under one header per site.
 - New web shortcuts matching a site are filed into a **group** (an ordinary collection, see
   `isSiteGroup`) by `autoFile(itemId)`. Disable per site (`autoFile`) or globally via
   `AppCore::setAutoFile(false)`.

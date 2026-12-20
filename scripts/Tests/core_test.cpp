@@ -1018,6 +1018,65 @@ private slots:
         QCOMPARE(core->addDroppedTo(m_realFile.fileName(), drop), 0); // not a collection
     }
 
+    void deckSiteLinksFollowTheSiteFlag()
+    {
+        // a site-group link is greyed out in the picker until its site allows placing its links
+        Sites *s = core->sites();
+        QVERIFY(s->saveSite({{"name", "Deck site"}, {"hosts", "deck-site.example"}, {"groupBy", "none"}}));
+        auto siteRow = [&]() {
+            for (const QVariant &v : s->list())
+                if (v.toMap().value("name").toString() == "Deck site")
+                    return v.toMap();
+            return QVariantMap();
+        };
+        const QString siteId = siteRow().value("id").toString();
+        QVERIFY(!siteId.isEmpty());
+        QVERIFY(!siteRow().value("placeLinks").toBool()); // the flag is off by default
+
+        const QString a = core->addItem(LH::Web, "deck site a", "https://deck-site.example/a");
+        const QString b = core->addItem(LH::Web, "deck site b", "https://deck-site.example/b");
+        const QString col = core->createCollection("Deck site group");
+        core->addToCollection(col, {a, b});
+        const QString tab = core->createDeckTab("Site tab", "", 0);
+        QVERIFY(!tab.isEmpty());
+        auto row = [&](const QString &id) {
+            for (const QVariant &v : core->placementCandidates())
+                if (v.toMap().value("id").toString() == id)
+                    return v.toMap();
+            return QVariantMap();
+        };
+
+        // flag off: greyed, listed under its site, and refused by placeItems
+        QVERIFY(!core->isPlaceable(a));
+        QVERIFY(row(a).value("grouped").toBool());
+        QCOMPARE(row(a).value("siteId").toString(), siteId);
+        QCOMPARE(row(a).value("site").toString(), QString("Deck site"));
+        QCOMPARE(core->placeItems({a}, tab).value("placed").toInt(), 0);
+        QCOMPARE(core->placementTab(a), QString());
+
+        // flag on: the links become placeable, one by one; the site and its group are never placed
+        QVERIFY(s->saveSite({{"id", siteId}, {"name", "Deck site"}, {"hosts", "deck-site.example"},
+                             {"groupBy", "none"}, {"placeLinks", true}}));
+        QVERIFY(siteRow().value("placeLinks").toBool());
+        QVERIFY(core->isPlaceable(a));
+        QVERIFY(core->isPlaceable(b));
+        QVERIFY(!row(a).value("grouped").toBool());
+        QCOMPARE(row(a).value("siteId").toString(), siteId);
+        QCOMPARE(core->placeItems({a, b}, tab).value("placed").toInt(), 2);
+        QCOMPARE(core->placementTab(a), tab);
+        QCOMPARE(core->placedIn(tab).size(), 2);
+        QVERIFY(!core->isPlaceable(col));
+
+        // the rule is read back per site: turning the flag off greys the links again
+        QVERIFY(s->saveSite({{"id", siteId}, {"name", "Deck site"}, {"hosts", "deck-site.example"},
+                             {"groupBy", "none"}, {"placeLinks", false}}));
+        QVERIFY(!core->isPlaceable(b));
+        QVERIFY(row(b).value("grouped").toBool());
+
+        core->deleteDeckTab(tab);
+        s->removeSite(siteId);
+    }
+
     void deckTabPlacements()
     {
         // placements hide a resource from its built-in list and never change the resource itself
