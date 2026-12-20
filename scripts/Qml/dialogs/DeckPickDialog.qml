@@ -52,6 +52,8 @@ AppDialog {
     }
 
     title: "Items in " + tabName
+    // wide enough for the name, category and state columns to sit on one clean line
+    width: Math.min(640, (Overlay.overlay ? Overlay.overlay.width : 640) - 40)
 
     function tabNameOf(id) {
         const t = core.deckTabs().find(x => x.id === id)
@@ -167,7 +169,7 @@ AppDialog {
                 font.pixelSize: 11
                 font.weight: Font.DemiBold
                 elide: Text.ElideRight
-                Layout.maximumWidth: 150
+                Layout.maximumWidth: 90
             }
         }
     }
@@ -254,22 +256,62 @@ AppDialog {
                 DelegateChoice {
                     roleValue: "entry"
                     ItemDelegate {
+                        id: row
                         required property var modelData
                         readonly property string st: dlg.stateOf(modelData)
+                        readonly property bool on: dlg.checked[modelData.id] === true
                         width: ListView.view.width
-                        leftPadding: modelData.inSite === true ? 28 : 8
-                        rightPadding: 12
+                        height: 46
+                        leftPadding: modelData.inSite === true ? 28 : 10
+                        rightPadding: 10
                         enabled: st !== "grouped"
-                        function setOn(v) { const c = dlg.checked; c[modelData.id] = v; dlg.checked = c }
-                        onClicked: if (enabled) setOn(dlg.checked[modelData.id] !== true)
+                        focusPolicy: Qt.NoFocus
+                        highlighted: false   // no default highlight colour: the row shows only its own state
+                        // a new object each time, so every row's binding to `checked` re-evaluates
+                        function setOn(v) { const c = Object.assign({}, dlg.checked); c[modelData.id] = v; dlg.checked = c }
+                        // the whole row is the target: a click anywhere on it checks or unchecks it
+                        onClicked: setOn(!on)
+                        background: Rectangle {
+                            radius: 10
+                            color: row.down ? Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.16)
+                                 : row.hovered && row.enabled ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
+                            border.width: row.on ? 1 : 0
+                            border.color: Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.5)
+                        }
                         contentItem: RowLayout {
-                            spacing: 10
-                            CheckBox {   // first in the row, so it sits on the left edge
+                            spacing: 12
+                            // the tick box: drawn from `on` (not a CheckBox), so it always matches the stored state
+                            Rectangle {
+                                Layout.preferredWidth: 20
+                                Layout.preferredHeight: 20
                                 Layout.alignment: Qt.AlignVCenter
-                                focusPolicy: Qt.NoFocus
-                                enabled: st !== "grouped"
-                                checked: dlg.checked[modelData.id] === true
-                                onToggled: setOn(checked)
+                                radius: 6
+                                color: row.on ? dlg.th.accent : "transparent"
+                                border.width: 1.5
+                                border.color: row.on ? dlg.th.accent : dlg.th.subtext
+                                opacity: row.enabled ? 1 : 0.4
+                                Icon { anchors.centerIn: parent; visible: row.on; name: "check"; size: 12; color: "white" }
+                            }
+                            // the item's own card icon (the same one the dock shows: app, browser or site favicon)
+                            Item {
+                                Layout.preferredWidth: 28
+                                Layout.preferredHeight: 28
+                                Layout.alignment: Qt.AlignVCenter
+                                Image {
+                                    id: rowIcon
+                                    anchors.fill: parent
+                                    source: "image://item/" + modelData.id + "?v=" + core.iconVersion
+                                    sourceSize: Qt.size(56, 56)
+                                    fillMode: Image.PreserveAspectFit
+                                    mipmap: true
+                                }
+                                Icon {   // default while the icon loads or when none exists
+                                    anchors.centerIn: parent
+                                    visible: rowIcon.status !== Image.Ready
+                                    name: modelData.cat === LH.Web ? "web" : modelData.cat === LH.Browser ? "browser" : "software"
+                                    size: 22
+                                    color: dlg.th.subtext
+                                }
                             }
                             Text {
                                 textFormat: Text.PlainText
@@ -277,26 +319,36 @@ AppDialog {
                                 color: st !== "grouped" ? dlg.th.text : dlg.th.subtext
                                 elide: Text.ElideRight
                                 Layout.fillWidth: true
+                                Layout.alignment: Qt.AlignVCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
+                            // fixed-width columns, so the category and state line up in every row
                             Text {
                                 textFormat: Text.PlainText
-                                Layout.maximumWidth: 90
+                                Layout.preferredWidth: 70
+                                Layout.alignment: Qt.AlignVCenter
+                                horizontalAlignment: Text.AlignRight
                                 elide: Text.ElideRight
                                 color: dlg.th.subtext
                                 font.pixelSize: 11
                                 verticalAlignment: Text.AlignVCenter
                                 text: modelData.cat === LH.Browser ? "Browsers" : modelData.cat === LH.Web ? "Web" : "Apps"
                             }
-                            Chip {
+                            Item {
+                                Layout.preferredWidth: 124
+                                Layout.preferredHeight: 22
                                 Layout.alignment: Qt.AlignVCenter
-                                iconName: st === "here" ? "check" : st === "other" ? "layers"
-                                        : st === "grouped" ? "ban" : "add"
-                                tone: st === "here" ? dlg.th.accent : st === "grouped" ? dlg.th.missing : dlg.th.subtext
-                                label: st === "here" ? "This tab"
-                                     : st === "other" ? "In " + dlg.tabNameOf(modelData.tabId)
-                                     : st === "grouped" ? "Site group"
-                                     : "Free"
+                                Chip {
+                                    anchors.right: parent.right
+                                    anchors.verticalCenter: parent.verticalCenter
+                                    iconName: st === "here" ? "check" : st === "other" ? "layers"
+                                            : st === "grouped" ? "ban" : "add"
+                                    tone: st === "here" ? dlg.th.accent : st === "grouped" ? dlg.th.missing : dlg.th.subtext
+                                    label: st === "here" ? "This tab"
+                                         : st === "other" ? "In " + dlg.tabNameOf(modelData.tabId)
+                                         : st === "grouped" ? "Site group"
+                                         : "Free"
+                                }
                             }
                         }
                     }
