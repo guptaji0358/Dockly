@@ -1018,6 +1018,71 @@ private slots:
         QCOMPARE(core->addDroppedTo(m_realFile.fileName(), drop), 0); // not a collection
     }
 
+    void deckTabPlacements()
+    {
+        // placements hide a resource from its built-in list and never change the resource itself
+        const QString app = core->addItem(LH::Software, "deck app", m_realFile.fileName());
+        const QString web = core->addItem(LH::Web, "deck web", "https://deck-web.example");
+        const QString grouped = core->addItem(LH::Web, "deck grouped", "https://deck-grouped.example");
+        const QString col = core->createCollection("Deck group");
+        core->addToCollection(col, {grouped});
+        const QString tab1 = core->createDeckTab("Tab one", "", 0);
+        const QString tab2 = core->createDeckTab("Tab two", "", 0);
+        QVERIFY(!tab1.isEmpty());
+        QVERIFY(!tab2.isEmpty());
+        QCOMPARE(core->deckTabs().size(), 2);
+        QVERIFY(core->isPlaceable(web));
+        QVERIFY(!core->isPlaceable(grouped)); // site-grouped link: shown disabled in the picker
+        QVERIFY(!core->isPlaceable(col));      // collections are not placeable
+
+        const QVariantMap placed = core->placeItems({app, web, grouped}, tab1);
+        QCOMPARE(placed.value("placed").toInt(), 2);
+        QCOMPARE(placed.value("skipped").toInt(), 1);
+        QCOMPARE(core->placementTab(app), tab1);
+        QCOMPARE(core->placementTab(grouped), QString());
+        // picker states: here (tab), other (tab), grouped (disabled), free
+        auto row = [&](const QString &id) {
+            for (const QVariant &v : core->placementCandidates())
+                if (v.toMap().value("id").toString() == id)
+                    return v.toMap();
+            return QVariantMap();
+        };
+        QCOMPARE(row(app).value("tabId").toString(), tab1);
+        QVERIFY(row(grouped).value("grouped").toBool());
+        QVERIFY(!row(web).value("grouped").toBool());
+        QCOMPARE(row(web).value("cat").toInt(), int(LH::Web));
+        QVERIFY(row(web).value("tabId").toString() == tab1);
+
+        // hidden from the built-in lists, but still in the tab and found by search
+        QVERIFY(!core->queryIds(LH::ModeCategory, LH::Software, {}, {}, {}, true).contains(app));
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::Software, {}, {}, {}, false).contains(app)); // internal callers keep it
+        QVERIFY(!core->queryIds(LH::ModeCategory, LH::Web, {}, {}, {}, true).contains(web));
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::Web, "deck-web", {}, {}, true).contains(web));
+        QCOMPARE(core->queryIds(LH::ModeDeckTab, LH::AllCategories, {}, tab1).size(), 2);
+
+        // move between tabs: one placement, the old tab loses it
+        core->placeItems({app}, tab2);
+        QCOMPARE(core->placementTab(app), tab2);
+        QCOMPARE(core->placedIn(tab1), QStringList{web});
+        QCOMPARE(core->placedIn(tab2), QStringList{app});
+
+        // remove placement: the resource returns to its built-in list
+        core->unplaceItem(app);
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::Software, {}, {}, {}, true).contains(app));
+
+        // delete tab: placements go, resources stay
+        core->deleteDeckTab(tab1);
+        QCOMPARE(core->placementTab(web), QString());
+        QVERIFY(core->item(web).id.size() > 0);
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::Web, {}, {}, {}, true).contains(web));
+
+        // deleting the resource cascades the placement
+        core->placeItems({app}, tab2);
+        core->removeItem(app);
+        QCOMPARE(core->placedIn(tab2).size(), 0);
+        QVERIFY(core->item(app).id.isEmpty());
+    }
+
     void workspaceLaunchSkipsMissingItems()
     {
         // (nothing launchable here on purpose: a test must not open real programs or browser tabs)
