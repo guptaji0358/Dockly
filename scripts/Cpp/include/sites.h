@@ -8,6 +8,13 @@
 
 class AppCore;
 
+// What the site rules say about one URL, for the Deck tab picker and placement checks.
+struct SiteRule
+{
+    QString id, name;          // empty when no site matches
+    bool placeLinks = false;   // the site's links may be placed in Deck tabs
+};
+
 // A "site" is a user-editable rule: a name, the hosts it covers (chatgpt.com, github.com, ...), and how
 // its links are grouped. Web shortcuts that match a site are filed into that site's groups
 // automatically, and each site gets its own page and dock icon. GitHub is just one preset.
@@ -26,6 +33,7 @@ public:
     // dock / page view of one site: the links of every group, ordered by group name
     QStringList viewIds(int siteIndex, const QString &search) const;
     bool isSiteGroup(const QString &collectionId) const; // a collection holding only links of one site
+    SiteRule ruleFor(const QString &url) const;            // the site a URL belongs to, if any
 
     QVariantList list() const;
     QString findOrCreateGroup(const QString &name);
@@ -34,7 +42,7 @@ public:
     Q_INVOKABLE QVariantList groups(int siteIndex) const; // [{id, name, links: [{id, name, path}]}]
     Q_INVOKABLE QVariantList dockEntries() const;         // sites that have groups: [{name, cat, icon, col}]
 
-    // {id?, name, hosts, groupBy, autoFile, icon, color, pickedImage? (file to copy in), removeImage?}
+    // {id?, name, hosts, groupBy, autoFile, placeLinks, icon, color, pickedImage? (file to copy in), removeImage?}
     Q_INVOKABLE bool saveSite(const QVariantMap &site);
     Q_INVOKABLE void removeSite(const QString &id);
 
@@ -57,6 +65,7 @@ private:
         QString image; // optional picture of the user's own, shown instead of the icon
         QStringList hosts;
         bool autoFile = true;
+        bool placeLinks = false; // its links can be placed in custom Deck tabs
     };
 
     void save() const;

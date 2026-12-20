@@ -105,6 +105,7 @@ void Sites::load(const QString &dir)
             s.icon = o["icon"].toString(QStringLiteral("web"));
             s.color = o["color"].toString(QStringLiteral("#4C8DFF"));
             s.autoFile = o["autoFile"].toBool(true);
+            s.placeLinks = o["placeLinks"].toBool(false);
             s.image = o["image"].toString();
             if (!s.image.isEmpty() && !QFile::exists(s.image))
                 s.image.clear();
@@ -141,6 +142,7 @@ void Sites::save() const
         o["icon"] = s.icon;
         o["color"] = s.color;
         o["autoFile"] = s.autoFile;
+        o["placeLinks"] = s.placeLinks;
         o["image"] = s.image;
         arr.append(o);
     }
@@ -301,6 +303,14 @@ QStringList Sites::viewIds(int siteIndex, const QString &search) const
 // Listing and editing rules
 // ---------------------------------------------------------------------------
 
+SiteRule Sites::ruleFor(const QString &url) const
+{
+    const int i = siteForUrl(url);
+    if (i < 0)
+        return {};
+    return {m_sites[i].id, m_sites[i].name, m_sites[i].placeLinks};
+}
+
 QVariantList Sites::list() const
 {
     QVector<int> groupCount(m_sites.size(), 0), linkCount(m_sites.size(), 0);
@@ -315,7 +325,7 @@ QVariantList Sites::list() const
         const Site &s = m_sites[i];
         out.append(QVariantMap{{"index", i}, {"id", s.id}, {"name", s.name}, {"hosts", s.hosts},
                                {"hostsText", s.hosts.join(QStringLiteral(", "))}, {"groupBy", s.groupBy},
-                               {"autoFile", s.autoFile}, {"icon", s.icon}, {"color", s.color},
+                               {"autoFile", s.autoFile}, {"placeLinks", s.placeLinks}, {"icon", s.icon}, {"color", s.color},
                                {"image", fileUrl(s.image)}, {"groups", groupCount[i]}, {"links", linkCount[i]}});
     }
     return out;
@@ -406,6 +416,7 @@ bool Sites::saveSite(const QVariantMap &in)
     const QString gb = in.value("groupBy").toString();
     s.groupBy = (gb == QLatin1String("path") || gb == QLatin1String("subdomain")) ? gb : QStringLiteral("none");
     s.autoFile = in.value("autoFile", true).toBool();
+    s.placeLinks = in.value("placeLinks", false).toBool();
     s.icon = in.value("icon", QStringLiteral("web")).toString();
     if (s.icon.isEmpty())
         s.icon = QStringLiteral("web");
