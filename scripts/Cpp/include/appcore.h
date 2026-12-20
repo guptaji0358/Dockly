@@ -191,7 +191,7 @@ public:
     Q_INVOKABLE void unplaceItem(const QString &itemId);
     Q_INVOKABLE QString placementTab(const QString &itemId) const;                    // tab id or ""
     Q_INVOKABLE QStringList placedIn(const QString &tabId) const;                     // item ids in tab order
-    Q_INVOKABLE bool isPlaceable(const QString &itemId) const;                        // false for site-grouped links
+    Q_INVOKABLE bool isPlaceable(const QString &itemId) const;                        // site-grouped links only if their site allows it
     Q_INVOKABLE QVariantList placementCandidates() const;                             // picker rows, see Database
 
     // --- software catalog (hidden backend; never shown unless the user picks) ---

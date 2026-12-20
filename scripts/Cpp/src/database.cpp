@@ -607,11 +607,13 @@ bool Database::isPlaceable(const QString &itemId) const
     // only the built-in lists that custom tabs take resources from: Software, Browsers and Web
     if (it.category != LH::Software && it.category != LH::Browser && it.category != LH::Web)
         return false;
-    if (it.category == LH::Web) { // site-grouped links are not placeable: they belong to their site group
+    if (it.category == LH::Web) { // a site-grouped link is placeable only when its site allows it
         QSqlQuery q(lib());
         q.prepare("SELECT COUNT(*) FROM members WHERE item_id=?");
         q.addBindValue(itemId);
-        if (!q.exec() || !q.next() || q.value(0).toInt() > 0)
+        if (!q.exec() || !q.next())
+            return false;
+        if (q.value(0).toInt() > 0 && !siteRuleOf(it.target).placeLinks)
             return false;
     }
     return true;
@@ -663,17 +665,22 @@ QVariantList Database::placementCandidates() const
     QVariantList out;
     if (!q.exec("SELECT i.id,i.name,i.category,i.browser_type,"
                 " (SELECT p.tab_id FROM deck_placements p WHERE p.item_id=i.id),"
-                " EXISTS(SELECT 1 FROM members m WHERE m.item_id=i.id)"
+                " EXISTS(SELECT 1 FROM members m WHERE m.item_id=i.id), i.target"
                 " FROM items i WHERE i.category IN (0,3,5) ORDER BY i.name COLLATE NOCASE"))
         return out;
     while (q.next()) {
         // a legacy browser saved as software (category 0 with browser_type) returns to the Browsers list
         const int cat = q.value(2).toInt();
         const bool browser = cat == LH::Browser || (cat == LH::Software && !q.value(3).toString().isEmpty());
+        // a site-group link: greyed out unless its site allows placing its links; grouped under its site
+        const bool member = q.value(5).toInt() != 0 && cat == LH::Web;
+        const SiteRule rule = member ? siteRuleOf(q.value(6).toString()) : SiteRule{};
         out.append(QVariantMap{{"id", q.value(0)}, {"name", q.value(1)},
                                {"cat", browser ? int(LH::Browser) : cat == LH::Web ? int(LH::Web) : int(LH::Software)},
-                               {"grouped", q.value(5).toInt() != 0 && cat == LH::Web},
-                               {"tabId", q.value(4).toString()}});
+                               {"grouped", member && !rule.placeLinks},
+                               {"tabId", q.value(4).toString()},
+                               {"site", member ? rule.name : QString()},
+                               {"siteId", member ? rule.id : QString()}});
     }
     return out;
 }
@@ -966,18 +973,14 @@ bool Database::importAll(const QJsonObject &data)
     QSet<QString> placed;
     QSqlQuery placeIns(db);
     placeIns.prepare("INSERT INTO deck_placements(item_id,tab_id,pos) VALUES(?,?,?)");
-    QSqlQuery memberOf(db);
-    memberOf.prepare("SELECT COUNT(*) FROM members WHERE item_id=?");
     for (const QJsonValue &v : deck["placements"].toArray()) {
         const QJsonObject pl = v.toObject();
         const QString item = pl["item"].toString();
         const QString tab = pl["tab"].toString();
         if (!ids.contains(item) || !tabIds.contains(tab) || placed.contains(item))
             continue;
-        // same rule as placeItem: site-grouped web links are not placeable
-        memberOf.addBindValue(item);
-        const bool grouped = memberOf.exec() && memberOf.next() && memberOf.value(0).toInt() > 0;
-        if (grouped)
+        // same rule as placeItem (a site-group link needs its site's placeLinks flag)
+        if (!isPlaceable(item))
             continue;
         placed.insert(item);
         placeIns.addBindValue(item);

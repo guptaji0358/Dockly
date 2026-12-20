@@ -188,6 +188,7 @@ AppCore::AppCore(QObject *parent)
     , m_perf(new PerfMonitor(this))
 {
     connect(m_perf, &PerfMonitor::liteChanged, this, &AppCore::applyLite);
+    m_db.setSiteRules([this](const QString &url) { return m_sites->ruleFor(url); });
     // programs list changes in bursts (every launch touches it): look at it once things settle
     m_runningSync.setSingleShot(true);
     m_runningSync.setInterval(500);

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "item.h"
+#include "sites.h"
 #include "softwarescanner.h"
 #include <functional>
 
@@ -59,8 +60,12 @@ public:
     void unplaceItem(const QString &itemId);
     QString placementTab(const QString &itemId) const;              // "" when not placed
     QStringList placedIn(const QString &tabId) const;               // item ids in tab order
-    bool isPlaceable(const QString &itemId) const;                  // no site-grouped web links
-    // picker rows: [{id,name,cat (built-in list to return to),grouped,tabId}] for Software, Browser and Web
+    // Site-grouped web links are placeable only when their site has placeLinks on (see setSiteRules)
+    bool isPlaceable(const QString &itemId) const;
+    // site rule of a URL, supplied by the owner (AppCore/Sites); without one no site matches
+    void setSiteRules(std::function<SiteRule(const QString &url)> rules) { m_siteRules = std::move(rules); }
+    // picker rows: [{id,name,cat (built-in list to return to),grouped,tabId,site,siteId}] for Software, Browser and Web.
+    // grouped: a site-group link that cannot be placed; site/siteId: the site of a site-group link ("" otherwise)
     QVariantList placementCandidates() const;
 
     // --- validation -------------------------------------------------------
@@ -89,6 +94,8 @@ private:
     // one connection pair per instance, so several databases (e.g. tests) never share a connection name
     QString m_libConn = QStringLiteral("lh_library_%1").arg(quintptr(this), 0, 16);
     QString m_catConn = QStringLiteral("lh_catalog_%1").arg(quintptr(this), 0, 16);
+    std::function<SiteRule(const QString &)> m_siteRules;
+    SiteRule siteRuleOf(const QString &url) const { return m_siteRules ? m_siteRules(url) : SiteRule{}; }
     bool m_libraryIsNew = false;
     bool m_open = false;
     QStringList m_movedBrowsers;
