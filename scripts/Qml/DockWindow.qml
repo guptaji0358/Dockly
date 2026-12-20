@@ -281,7 +281,9 @@ Window {
         {name: "Collections", cat: 4, icon: "collections", col: "#A78BFA"}
     ]
     property var siteCats: core.sites.dockEntries()
-    readonly property var cats: baseCats.concat(siteCats)
+    // custom Deck tabs (their "cat" comes from AppCore::deckTabs, see DeckTabBase): listed like the built-ins
+    property var tabCats: core.deckTabs().map(t => ({name: t.name, cat: t.cat, icon: t.icon !== "" ? t.icon : "collections", col: "#7C9CFF"}))
+    readonly property var cats: baseCats.concat(tabCats, siteCats)
     Connections {
         target: core
         function onItemsChanged() { Qt.callLater(dock.refreshSites) }
@@ -292,6 +294,7 @@ Window {
     }
     function refreshSites() {
         siteCats = core.sites.dockEntries()
+        tabCats = core.deckTabs().map(t => ({name: t.name, cat: t.cat, icon: t.icon !== "" ? t.icon : "collections", col: "#7C9CFF"}))
         if (flyCat >= 0 && !cats.some(c => c.cat === flyCat)) flyCat = -1
     }
 

@@ -32,6 +32,9 @@ qt_add_qml_module(DocklyApp
         components/HudField.qml
         components/AppButton.qml
         dialogs/AppDialog.qml
+        dialogs/DeckTabDialog.qml
+        dialogs/DeckPickDialog.qml
+        pages/DeckTabsPage.qml
         dialogs/ItemDialog.qml
         EditWindow.qml
         dialogs/PickDialog.qml
