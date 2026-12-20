@@ -78,81 +78,172 @@ AppDialog {
         return names.join(", ")
     }
 
-    TextField {
-        id: filter
-        visible: !dlg.confirming
+    // Section heading: an icon and an uppercase label.
+    component Section: RowLayout {
+        property string iconName: ""
+        property string label: ""
         Layout.fillWidth: true
-        implicitHeight: 38
-        placeholderText: "Filter..."
-        color: dlg.th.text
-        placeholderTextColor: dlg.th.subtext
-        background: Rectangle {
-            radius: 8
-            color: dlg.th.bg
-            border.color: filter.activeFocus ? dlg.th.accent : dlg.th.border
-        }
-    }
-    ListView {
-        visible: !dlg.confirming
-        Layout.fillWidth: true
-        Layout.preferredHeight: 340
-        clip: true
-        model: dlg.visibleEntries
-        ScrollBar.vertical: ScrollBar {}
-        delegate: CheckDelegate {
-            required property var modelData
-            readonly property string st: dlg.stateOf(modelData)
-            width: ListView.view.width
-            leftPadding: indicator.width + 8 // the checkbox sits on the left; the text starts after it
-            rightPadding: 12
-            enabled: st !== "grouped"
-            checked: dlg.checked[modelData.id] === true
-            onToggled: { const c = dlg.checked; c[modelData.id] = checked; dlg.checked = c }
-            contentItem: RowLayout {
-                spacing: 8
-                Text {
-                    textFormat: Text.PlainText
-                    text: modelData.name
-                    color: st !== "grouped" ? dlg.th.text : dlg.th.subtext
-                    elide: Text.ElideRight
-                    Layout.fillWidth: true
-                    verticalAlignment: Text.AlignVCenter
-                }
-                Text {
-                    textFormat: Text.PlainText
-                    Layout.preferredWidth: 170
-                    horizontalAlignment: Text.AlignRight
-                    elide: Text.ElideRight
-                    color: dlg.th.subtext
-                    font.pixelSize: 11
-                    text: st === "here" ? "in this tab"
-                        : st === "other" ? "in tab " + dlg.tabNameOf(modelData.tabId)
-                        : st === "grouped" ? "site group link: not placeable"
-                        : modelData.cat === LH.Browser ? "Browsers" : modelData.cat === LH.Web ? "Web" : "Apps"
-                }
-            }
+        spacing: 8
+        Icon {
+            name: parent.iconName
+            color: dlg.th.accent
+            size: 16
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
         }
         Text {
-            anchors.centerIn: parent
-            visible: dlg.visibleEntries.length === 0
             textFormat: Text.PlainText
-            text: "No programs, browsers or web links match."
+            text: parent.label.toUpperCase()
             color: dlg.th.subtext
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            font.letterSpacing: 1.5
+            Layout.fillWidth: true
+        }
+    }
+    // Icon-plus-label badge for one row state.
+    component Chip: Rectangle {
+        id: chip
+        property string iconName: ""
+        property string label: ""
+        property color tone: dlg.th.subtext
+        implicitHeight: 22
+        implicitWidth: chipRow.implicitWidth + 16
+        radius: height / 2
+        color: Qt.rgba(tone.r, tone.g, tone.b, 0.14)
+        border.width: 1
+        border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.45)
+        RowLayout {
+            id: chipRow
+            anchors.centerIn: parent
+            spacing: 5
+            Icon {
+                name: chip.iconName
+                color: chip.tone
+                size: 12
+                Layout.preferredWidth: 12
+                Layout.preferredHeight: 12
+            }
+            Text {
+                textFormat: Text.PlainText
+                text: chip.label
+                color: chip.tone
+                font.pixelSize: 11
+                font.weight: Font.DemiBold
+                elide: Text.ElideRight
+                Layout.maximumWidth: 150
+            }
+        }
+    }
+
+    // search row
+    RowLayout {
+        Layout.fillWidth: true
+        spacing: 8
+        visible: !dlg.confirming
+        Icon {
+            name: "search"
+            color: dlg.th.subtext
+            size: 16
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
+        }
+        TextField {
+            id: filter
+            Layout.fillWidth: true
+            implicitHeight: 38
+            placeholderText: "Filter items..."
+            color: dlg.th.text
+            placeholderTextColor: dlg.th.subtext
+            selectByMouse: true
+            background: Rectangle {
+                radius: 8
+                color: dlg.th.bg
+                border.color: filter.activeFocus ? dlg.th.accent : dlg.th.border
+            }
+        }
+    }
+
+    // list
+    ColumnLayout {
+        visible: !dlg.confirming
+        Layout.fillWidth: true
+        spacing: 6
+        Section { iconName: "list"; label: "Items" }
+        ListView {
+            Layout.fillWidth: true
+            Layout.preferredHeight: 340
+            clip: true
+            model: dlg.visibleEntries
+            ScrollBar.vertical: ScrollBar {}
+            delegate: CheckDelegate {
+                required property var modelData
+                readonly property string st: dlg.stateOf(modelData)
+                width: ListView.view.width
+                leftPadding: indicator.width + 8 // the checkbox sits on the left; the text starts after it
+                rightPadding: 12
+                enabled: st !== "grouped"
+                checked: dlg.checked[modelData.id] === true
+                onToggled: { const c = dlg.checked; c[modelData.id] = checked; dlg.checked = c }
+                contentItem: RowLayout {
+                    spacing: 10
+                    Text {
+                        textFormat: Text.PlainText
+                        text: modelData.name
+                        color: st !== "grouped" ? dlg.th.text : dlg.th.subtext
+                        elide: Text.ElideRight
+                        Layout.fillWidth: true
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                    Text {
+                        textFormat: Text.PlainText
+                        Layout.maximumWidth: 90
+                        elide: Text.ElideRight
+                        color: dlg.th.subtext
+                        font.pixelSize: 11
+                        verticalAlignment: Text.AlignVCenter
+                        text: modelData.cat === LH.Browser ? "Browsers" : modelData.cat === LH.Web ? "Web" : "Apps"
+                    }
+                    Chip {
+                        Layout.alignment: Qt.AlignVCenter
+                        iconName: st === "here" ? "check" : st === "other" ? "layers"
+                                : st === "grouped" ? "ban" : "add"
+                        tone: st === "here" ? dlg.th.accent : st === "grouped" ? dlg.th.missing : dlg.th.subtext
+                        label: st === "here" ? "This tab"
+                             : st === "other" ? "In " + dlg.tabNameOf(modelData.tabId)
+                             : st === "grouped" ? "Site group"
+                             : "Free"
+                    }
+                }
+            }
+            Text {
+                anchors.centerIn: parent
+                visible: dlg.visibleEntries.length === 0
+                textFormat: Text.PlainText
+                text: "No programs, browsers or web links match."
+                color: dlg.th.subtext
+            }
         }
     }
 
     // confirmation step for items that leave another tab
-    Text {
+    ColumnLayout {
         visible: dlg.confirming
         Layout.fillWidth: true
-        wrapMode: Text.Wrap
-        textFormat: Text.PlainText
-        color: dlg.th.text
-        font.pixelSize: 14
-        text: dlg.changes().toMove.length + " item(s) move from " + dlg.sourceTabs() + " to \"" + dlg.tabName
-              + "\". Each item leaves its old tab and nothing is copied."
+        spacing: 8
+        Section { iconName: "layers"; label: "Confirm move" }
+        Text {
+            Layout.fillWidth: true
+            wrapMode: Text.Wrap
+            textFormat: Text.PlainText
+            color: dlg.th.text
+            font.pixelSize: 14
+            text: dlg.changes().toMove.length + " item(s) move from " + dlg.sourceTabs() + " to \"" + dlg.tabName
+                  + "\". Each item leaves its old tab and nothing is copied."
+        }
     }
 
+    // footer: one primary action, Cancel and Back as secondary
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 6
@@ -166,6 +257,7 @@ AppDialog {
         AppButton { text: "Cancel"; onClicked: dlg.close() }
         AppButton {
             primary: true
+            iconName: dlg.confirming ? "layers" : "check"
             text: dlg.confirming ? "Move" : "Apply"
             onClicked: dlg.apply()
         }

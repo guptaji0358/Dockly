@@ -44,66 +44,95 @@ AppDialog {
         close()
     }
 
-    // edit form (create / rename)
-    Text {
-        visible: dlg.mode !== "delete"
-        textFormat: Text.PlainText
-        text: "Name"
-        color: dlg.th.subtext
-        font.pixelSize: 12
-    }
-    TextField {
-        id: nameField
-        visible: dlg.mode !== "delete"
+    // Section heading: an icon and an uppercase label, so each part of the form reads as a group.
+    component Section: RowLayout {
+        property string iconName: ""
+        property string label: ""
         Layout.fillWidth: true
-        implicitHeight: 38
-        maximumLength: 40
-        placeholderText: "e.g. Work, Music, Client A"
-        color: dlg.th.text
-        placeholderTextColor: dlg.th.subtext
-        background: Rectangle {
-            radius: 8
-            color: dlg.th.bg
-            border.color: nameField.activeFocus ? dlg.th.accent : dlg.th.border
+        spacing: 8
+        Icon {
+            name: parent.iconName
+            color: dlg.th.accent
+            size: 16
+            Layout.preferredWidth: 16
+            Layout.preferredHeight: 16
         }
-        onAccepted: dlg.save()
+        Text {
+            textFormat: Text.PlainText
+            text: parent.label.toUpperCase()
+            color: dlg.th.subtext
+            font.pixelSize: 11
+            font.weight: Font.DemiBold
+            font.letterSpacing: 1.5
+            Layout.fillWidth: true
+        }
     }
-    Text {
-        visible: dlg.mode !== "delete"
-        textFormat: Text.PlainText
-        text: "Icon name (optional, e.g. collections)"
-        color: dlg.th.subtext
-        font.pixelSize: 12
-    }
-    TextField {
-        id: iconField
-        visible: dlg.mode !== "delete"
+    // Same field look as ItemDialog's Field.
+    component Field: TextField {
         Layout.fillWidth: true
         implicitHeight: 38
-        maximumLength: 32
-        placeholderText: "collections"
         color: dlg.th.text
         placeholderTextColor: dlg.th.subtext
+        selectByMouse: true
         background: Rectangle {
             radius: 8
             color: dlg.th.bg
-            border.color: iconField.activeFocus ? dlg.th.accent : dlg.th.border
+            border.color: parent.activeFocus ? dlg.th.accent : dlg.th.border
+        }
+    }
+
+    // edit form (create / rename)
+    ColumnLayout {
+        visible: dlg.mode !== "delete"
+        Layout.fillWidth: true
+        spacing: 6
+        Section { iconName: "edit"; label: "Name" }
+        Field {
+            id: nameField
+            maximumLength: 40
+            placeholderText: "e.g. Work, Music, Client A"
+            onAccepted: dlg.save()
+        }
+    }
+    ColumnLayout {
+        visible: dlg.mode !== "delete"
+        Layout.fillWidth: true
+        spacing: 6
+        Section { iconName: "palette"; label: "Icon (optional)" }
+        Field {
+            id: iconField
+            maximumLength: 32
+            placeholderText: "collections"
+        }
+        Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            text: "A name from the app's icon set, such as collections or star."
+            color: dlg.th.subtext
+            font.pixelSize: 11
         }
     }
 
     // confirmation (delete)
-    Text {
+    ColumnLayout {
         visible: dlg.mode === "delete"
         Layout.fillWidth: true
-        textFormat: Text.PlainText
-        wrapMode: Text.Wrap
-        color: dlg.th.text
-        font.pixelSize: 14
-        text: "Delete the tab \"" + dlg.tabName + "\"?\n\n"
-              + (dlg.placedCount > 0 ? dlg.placedCount + " item(s) return to their original categories. " : "")
-              + "No item is deleted."
+        spacing: 8
+        Section { iconName: "trash"; label: "Delete tab" }
+        Text {
+            Layout.fillWidth: true
+            textFormat: Text.PlainText
+            wrapMode: Text.Wrap
+            color: dlg.th.text
+            font.pixelSize: 14
+            text: "Delete the tab \"" + dlg.tabName + "\"?\n"
+                  + (dlg.placedCount > 0 ? dlg.placedCount + " item(s) return to their original categories. " : "")
+                  + "No item is deleted."
+        }
     }
 
+    // footer: one primary action, Cancel as the secondary
     RowLayout {
         Layout.fillWidth: true
         Layout.topMargin: 6
@@ -113,7 +142,7 @@ AppDialog {
         AppButton {
             visible: dlg.mode !== "delete"
             primary: true
-            iconName: "add"
+            iconName: dlg.mode === "create" ? "add" : "check"
             text: dlg.mode === "create" ? "Create" : "Save"
             enabled: nameField.text.trim() !== ""
             onClicked: dlg.save()
@@ -121,6 +150,7 @@ AppDialog {
         AppButton {
             visible: dlg.mode === "delete"
             danger: true
+            iconName: "trash"
             text: "Delete Tab"
             onClicked: dlg.remove()
         }
