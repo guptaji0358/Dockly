@@ -70,7 +70,8 @@ private:
     void respond(QTcpSocket *sock, int status, const QByteArray &json, const QByteArray &origin = {});
     void handle(QTcpSocket *sock, quint32 action, const QByteArray &body, const QByteArray &nonce,
                 const QByteArray &origin); // action: DN_BRIDGE_*
-    int addFromJson(const QVariantMap &o);
+    // 0 = not a web link, 1 = added (*where = the place it was filed), 2 = already in Dockly (nothing changed)
+    int addFromJson(const QVariantMap &o, QString *where = nullptr);
 
     AppCore *m_core;
     QTcpServer m_server;

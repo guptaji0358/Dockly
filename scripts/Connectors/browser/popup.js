@@ -6,6 +6,16 @@ function status(text, cls) {
   s.className = cls || "";
 }
 
+// Dockly says how many were new, where they went, and how many were already saved.
+function showAddResult(r) {
+  if (r.added > 0) {
+    const where = r.added === 1 && r.where ? " to " + r.where : "";
+    status("Added " + r.added + " tab(s)" + where + ".", "ok");
+  } else {
+    status(r.existing + " already in Dockly - nothing new added.", "");
+  }
+}
+
 async function show() {
   const cfg = await Dockly.config();
   $("main").hidden = !cfg;
@@ -186,7 +196,7 @@ async function addTabs() {
   const tabs = await chrome.tabs.query({ currentWindow: true });
   try {
     const r = await Dockly.add(tabs.map((t) => ({ url: t.url, title: t.title })), $("collection").value, $("placement").value);
-    status("Added " + r.added + " tab(s) to Dockly.", "ok");
+    showAddResult(r);
   } catch (e) { status(e.message, "err"); }
 }
 
@@ -244,7 +254,7 @@ $("addSelected").onclick = async () => {
   if (!picked.length) { status("Tick at least one tab.", "err"); return; }
   try {
     const r = await Dockly.add(picked, $("collection").value, $("placement").value);
-    status("Added " + r.added + " tab(s) to Dockly.", "ok");
+    showAddResult(r);
     $("tabList").hidden = true;
     show();
   } catch (e) { status(e.message, "err"); }

@@ -296,33 +296,59 @@ void Connectors::handle(QTcpSocket *sock, quint32 action, const QByteArray &body
     }
     if (action == DN_BRIDGE_ADD) {
         const QJsonObject o = QJsonDocument::fromJson(body).object();
-        int added = 0;
+        int added = 0, existing = 0;
+        QStringList places;
+        auto take = [&](const QVariantMap &m) {
+            QString where;
+            const int r = addFromJson(m, &where);
+            if (r == 1) {
+                ++added;
+                places << where;
+            } else if (r == 2) {
+                ++existing;
+            }
+        };
         if (o.contains("items")) {
             for (const QJsonValue &v : o.value("items").toArray())
-                added += addFromJson(v.toObject().toVariantMap());
+                take(v.toObject().toVariantMap());
         } else {
-            added = addFromJson(o.toVariantMap());
+            take(o.toVariantMap());
         }
-        if (added == 0) {
+        if (added == 0 && existing == 0) {
             respond(sock, 400, R"({"ok":false,"error":"only http(s) links can be added"})", origin);
             return;
         }
         m_received += added;
-        emit receivedChanged();
-        m_core->message(added == 1 ? QStringLiteral("Added a shortcut from your browser.")
-                                   : QStringLiteral("Added %1 shortcuts from your browser.").arg(added),
-                          LH::SuccessMessage);
-        respond(sock, 200, QJsonDocument(QJsonObject{{"ok", true}, {"added", added}}).toJson(QJsonDocument::Compact), origin);
+        if (added > 0)
+            emit receivedChanged();
+        // Say where the link went, and say so when nothing new was stored.
+        QString text;
+        if (added == 1)
+            text = QStringLiteral("Added to %1.").arg(places.first());
+        else if (added > 1)
+            text = QStringLiteral("Added %1 shortcuts from your browser.").arg(added);
+        if (existing > 0) {
+            const QString note = existing == 1 ? QStringLiteral("1 link was already in Dockly.")
+                                               : QStringLiteral("%1 links were already in Dockly.").arg(existing);
+            text = text.isEmpty() ? note : text + ' ' + note;
+        }
+        m_core->message(text, added > 0 ? LH::SuccessMessage : LH::InfoMessage);
+        respond(sock, 200, QJsonDocument(QJsonObject{{"ok", true}, {"added", added}, {"existing", existing},
+                                                     {"where", places.isEmpty() ? QString() : places.first()}})
+                                .toJson(QJsonDocument::Compact), origin);
         return;
     }
     respond(sock, 404, R"({"ok":false,"error":"not found"})", origin);
 }
 
-int Connectors::addFromJson(const QVariantMap &o)
+int Connectors::addFromJson(const QVariantMap &o, QString *where)
 {
     const QString url = o.value("url").toString().trimmed();
     if (!isHttpUrl(url))
         return 0;
+    // Already saved: leave it alone and tell the caller, instead of reporting a new item.
+    if (!m_core->findWeb(url).isEmpty())
+        return 2;
     const QString title = o.value("title").toString().trimmed().left(120);
     // "group" files it into that group (created if needed); "noAuto" skips the site rules.
     const QString group = o.value("group").toString().trimmed();
@@ -334,14 +360,26 @@ int Connectors::addFromJson(const QVariantMap &o)
     m_core->setAutoFile(prevAuto);
     if (id.isEmpty())
         return 0;
+    // Work out where the link ends up, for the message: a named group, a collection, a site group, or loose.
+    QString place = QStringLiteral("Web Shortcuts");
     if (!group.isEmpty()) {
         const QString gid = m_core->sites()->findOrCreateGroup(group);
-        if (!gid.isEmpty())
+        if (!gid.isEmpty()) {
             m_core->addToCollection(gid, {id});
+            place = group;
+        }
+    } else if (!manual && prevAuto) {
+        const QString siteGroup = m_core->sites()->match(url).value("group").toString();
+        if (!siteGroup.isEmpty())
+            place = siteGroup;
     }
     const QString col = o.value("collection").toString();
-    if (!col.isEmpty() && m_core->exists(col))
+    if (!col.isEmpty() && m_core->exists(col)) {
         m_core->addToCollection(col, {id});
+        place = m_core->item(col).name;
+    }
+    if (where)
+        *where = place;
 
     // optional custom icon, sent by the extension as a small PNG data URL
     const QString icon = o.value("icon").toString();
