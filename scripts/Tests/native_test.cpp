@@ -173,6 +173,22 @@ private slots:
         }
     }
 
+    void displayAdaptersReportVideoMemory()
+    {
+        const NativeBridge b;
+        std::vector<dn_device> found;
+        QCOMPARE(b.devices(DN_DEVICE_DISPLAY, &found), DN_OK);
+        int withMemory = 0;
+        for (const dn_device &d : found) {
+            if (!(d.flags & DN_FLAG_VIDEO_MEMORY))
+                continue;
+            ++withMemory;
+            QVERIFY(d.total_bytes > 0);
+            QVERIFY(!(d.flags & DN_FLAG_HAS_SIZE)); // video memory is not a volume size
+        }
+        qInfo() << "display devices:" << found.size() << "with video memory:" << withMemory;
+    }
+
     void deviceListRejectsBadArguments()
     {
         const NativeBridge b;
