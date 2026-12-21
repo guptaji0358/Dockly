@@ -1,6 +1,7 @@
 """Public interface. Everything returns plain dicts (JSON-serializable), never UI text."""
 from __future__ import annotations
 
+import os
 import sys
 import uuid
 from dataclasses import dataclass, field
@@ -27,6 +28,14 @@ class Policy:
 
 
 class HotkeyManager:
+    def _refresh_registry(self) -> None:
+        """Reload from disk so the check and the save see other processes' records."""
+        if self.registry.path and os.path.exists(self.registry.path):
+            try:
+                self.registry.load()
+            except RegistryError:
+                pass   # unreadable file: keep the in-memory view; add/save reports the problem
+
     def __init__(self, app_id: str, app_version: str = "0", registry_path: Optional[str] = None,
                  shared: Optional[SharedBackend] = None, policy: Optional[Policy] = None,
                  scanner: Optional[LocalHotkeyScanner] = None, platform: Optional[str] = None):
@@ -66,6 +75,7 @@ class HotkeyManager:
     def register_hotkey(self, shortcut: str, action: str, metadata: Optional[dict] = None,
                         replace_action: bool = False, use_shared: bool = True) -> Dict[str, Any]:
         """Validate, check, then register. Never replaces anything unless replace_action=True."""
+        self._refresh_registry()   # another process may have written the file since we loaded it
         check = self.check_hotkey(shortcut)
         out = {"registered": False, "check": check, "record": None, "shared_claimed": False,
                "reason": None}
@@ -95,11 +105,15 @@ class HotkeyManager:
                     check["shared_uniqueness"] = "claimed"
                     return out
                 claimed = True
+        removed = []
         try:
             for old in existing:
-                self.registry.remove(old.shortcut_id)
+                if self.registry.remove(old.shortcut_id) is not None:
+                    removed.append(old)
             self.registry.add(rec)
         except RegistryError as e:
+            for old in removed:                     # roll back: the old assignment stays intact
+                self.registry.add(old)
             if claimed:
                 self._release_shared(rec)
             out["reason"] = "duplicate_in_registry"
