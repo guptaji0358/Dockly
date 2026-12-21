@@ -1066,6 +1066,16 @@ private slots:
         QCOMPARE(core->placementTab(a), tab);
         QCOMPARE(core->placedIn(tab).size(), 2);
         QVERIFY(!core->isPlaceable(col));
+        // placed links leave their site's view: they show only in the Deck tab
+        QVERIFY(s->viewIds(siteIndex(s, siteId), {}).isEmpty());
+        QVERIFY(s->groups(siteIndex(s, siteId)).isEmpty()); // groups left empty disappear from the site
+
+        // un-placing returns the link to its site's view and groups
+        core->unplaceItem(a);
+        QVERIFY(s->viewIds(siteIndex(s, siteId), {}).contains(a));
+        QCOMPARE(core->placementTab(a), QString());
+        QCOMPARE(core->placeItems({a}, tab).value("placed").toInt(), 1);
+        QVERIFY(s->viewIds(siteIndex(s, siteId), {}).isEmpty());
 
         // the rule is read back per site: turning the flag off greys the links again
         QVERIFY(s->saveSite({{"id", siteId}, {"name", "Deck site"}, {"hosts", "deck-site.example"},
