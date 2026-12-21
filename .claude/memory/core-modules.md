@@ -9,12 +9,18 @@ approximate sizes at time of analysis.
 | `item.h/.cpp` | `Item` struct, JSON (de)serialisation, `normalizedTarget`, `normalizedLaunch` (target + args = card identity), `parseTags` (lowercase, unique, sorted, max 12) |
 | `appsettings` | Flat key/value store; `defaults()` is the authoritative key list; `set()` ignores unknown keys and converts to the default's type; JSON load/save via `QSaveFile` |
 | `database` | SQLite access (see data-and-settings.md): items, members, recents, catalog, backup export/import |
-| `appcore` (1.7k lines) | Central façade, singleton `AppCore::instance()`. Owns settings, theme, Database, Connectors, Sites, RunningApps, Gamepad, PerfMonitor. Item CRUD, launching, quick search, drag-drop, collections, catalog scan, validation, backup, icon caches, favicon fetch, memory trim. Most `Q_INVOKABLE`s that QML calls live here |
+| `appcore` (2.4k lines; `appcore_guard.cpp` holds guard glue) | Central façade, singleton `AppCore::instance()`. Owns settings, theme, Database, Connectors, Sites, RunningApps, Gamepad, PerfMonitor. Item CRUD, launching, quick search, drag-drop, collections, catalog scan, validation, backup, icon caches, favicon fetch, memory trim. Most `Q_INVOKABLE`s that QML calls live here |
 | `itemmodel` | `QAbstractListModel` over id lists; properties category/mode/search/collectionId/tag; roles include Running and Tags. Registered to QML as `LH.ItemModel` |
 | `theme` | Resolves skin (neon/playful/editorial), dark/light, palette, accent and shape tokens into QML-bindable properties; `palettes()`, `categoryColor()`, `cardColor()` |
 | `softwarescanner` | Program discovery and naming (software-scanner.md) |
-| `sites` | User-editable site rules stored in `sites.json` (connectors-and-sites.md) |
-| `connectors` | Loopback HTTP bridge + importers (connectors-and-sites.md) |
+| `sites` | User-editable site rules stored in `sites.json`; hides Deck-placed links from site views (`Sites::groups`, sites.cpp:248) (connectors-and-sites.md) |
+| `connectors` | Loopback HTTP bridge + Chromium/VS Code/GitHub/Firefox importers (connectors-and-sites.md) |
+| `pyhelper` | Runs `connectors/python/dockly_import.py` and the bundled Python (connectors-and-sites.md, python-integration.md) |
+| `webcleanup` | Web link check and cleanup; runs `dockly_linkcheck.py` (connectors-and-sites.md) |
+| `guard*` (`guardengine`, `guardexec`, `guardledger`, `guardstartup`, `guardstore`, `*_win.cpp`) | Process Guard: dry-run engine, executor, recovery ledger, startup management (guard-dryrun.md, guard-enforcement.md) |
+| `procinspect` | Stage 2 read-only process discovery (process-inspection.md) |
+| `nativebridge`, `rustflow`, `rusttext` | Loader and wrappers for `dockly_native.dll` (only with `DOCKLY_NATIVE`; `rustflow`/`rusttext` are used by the core) |
+| `httpfetch`, `browserdiscovery` | Shared HTTP GET helper; discovery of installed browsers |
 | `dockguard` | Edge-dock behaviour engine: fullscreen detection, pointer-intent scoring, click-through, idle hide, "calm apps", lifting the dock above topmost windows. Supports a second window/zones for a bent or split dock |
 | `runningapps` | Polls top-level windows (about every 2 s, only when enabled); maps exe path to item ids; `focus(id)` brings a window forward |
 | `perfmonitor` | Samples CPU/RAM/GPU (PDH); drives Lite mode (manual or auto with per-resource thresholds, a few seconds hot/cool hysteresis) |

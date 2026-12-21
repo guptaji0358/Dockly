@@ -48,3 +48,4 @@ Last full pass: 2026-11-19 (initial analysis; not every `.qml` file was read lin
 2026-11-27: dead-code cleanup (build-test-workflow.md lists what is kept on purpose).
 2026-11-27: optional Rust native layer added (architecture.md).
 2026-11-28: native layer gained device lists, device events, memory snapshot (ABI 2).
+2026-12-21: connectors, python, qml, core and data notes checked against source (Firefox is the only Python importer; effects live in `components/`, not `fx/`; no native video-memory flag exists).
