@@ -15,6 +15,8 @@ pub const PROBLEM: u32 = 2;
 pub const REMOVABLE: u32 = 4;
 pub const REMOTE: u32 = 8;
 pub const HAS_SIZE: u32 = 16;
+/// DISPLAY only: `total_bytes` is the adapter's dedicated video memory (DXGI). `free_bytes` stays 0.
+pub const VIDEO_MEMORY: u32 = 32;
 
 pub const NAME_LEN: usize = 256;
 pub const ID_LEN: usize = 512;
@@ -134,6 +136,25 @@ mod tests {
         assert_eq!(hex_after(r"USB\ROOT_HUB30\4&1", "VID_"), 0);
         assert_eq!(hex_after("VID_04", "VID_"), 0); // truncated
         assert_eq!(hex_after("VID_ZZZZ", "VID_"), 0);
+    }
+
+    #[test]
+    fn reads_pci_vendor_and_device_ids() {
+        let id = r"PCI\VEN_10de&DEV_2684&SUBSYS_00000000&REV_a1\4&1";
+        assert_eq!((hex_after(id, "VEN_"), hex_after(id, "DEV_")), (0x10DE, 0x2684));
+    }
+
+    #[cfg(windows)]
+    #[test]
+    fn display_adapters_report_video_memory() {
+        let displays = list(DISPLAY).expect("displays");
+        for d in displays.iter().filter(|d| d.flags & VIDEO_MEMORY != 0) {
+            assert!(d.total_bytes > 0);
+            assert_eq!(d.flags & HAS_SIZE, 0, "video memory is not a volume size");
+        }
+        // a machine with a display adapter should give at least one with memory; print for review
+        let with_memory = displays.iter().filter(|d| d.flags & VIDEO_MEMORY != 0).count();
+        eprintln!("display devices: {}, with video memory: {with_memory}", displays.len());
     }
 
     #[cfg(windows)]

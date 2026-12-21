@@ -6,7 +6,7 @@ Status as of 2026-11-19 (initial analysis). Nothing here was fixed; these are ob
 
 | Where | Doc says | Code says |
 |---|---|---|
-| `.claude/CLAUDE.md` | `build.bat` does a clean rebuild | `build.bat` is incremental; only `build.bat clean` wipes `out/dist/` (with `out/dist/build/`) |
+| `.claude/CLAUDE.md` (resolved 2026-12-21) | Was: `build.bat` does a clean rebuild | Resolved: `build.bat` is incremental (`build.bat:2-5`, `build.ps1:2`); only `build.bat clean` deletes `out\dist` (`build.bat:22-23`). CLAUDE.md now says so |
 | `Main.qml` tabs | 9 tabs | `Ctrl+1..N` Repeater has `model: 8`, so Settings has no shortcut |
 | README "Flowchart -> code" | Hubs listed, flowchart-based | Heading is historical; do not treat as a spec |
 

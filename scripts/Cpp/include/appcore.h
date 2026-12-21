@@ -187,11 +187,14 @@ public:
     Q_INVOKABLE bool updateDeckTab(const QString &id, const QString &name, const QString &icon, int types);
     Q_INVOKABLE void reorderDeckTabs(const QStringList &order);
     Q_INVOKABLE void deleteDeckTab(const QString &id);                               // resources return to their categories
+    Q_INVOKABLE QStringList iconNames() const;                                       // built-in icon names, sorted
+    Q_INVOKABLE QStringList deckIconLibrary() const;                                 // uploaded Deck tab icon files
+    Q_INVOKABLE QString importDeckIcon(const QString &imagePath);                    // copies an upload into customicons
     Q_INVOKABLE QVariantMap placeItems(const QStringList &itemIds, const QString &tabId); // {placed, skipped}
     Q_INVOKABLE void unplaceItem(const QString &itemId);
     Q_INVOKABLE QString placementTab(const QString &itemId) const;                    // tab id or ""
     Q_INVOKABLE QStringList placedIn(const QString &tabId) const;                     // item ids in tab order
-    Q_INVOKABLE bool isPlaceable(const QString &itemId) const;                        // false for site-grouped links
+    Q_INVOKABLE bool isPlaceable(const QString &itemId) const;                        // site-grouped links only if their site allows it
     Q_INVOKABLE QVariantList placementCandidates() const;                             // picker rows, see Database
 
     // --- software catalog (hidden backend; never shown unless the user picks) ---
@@ -227,6 +230,7 @@ public:
     Q_INVOKABLE QString pickColor(const QString &initial);
 
     static LH::Status computeStatus(const Item &it);
+    void notifyItemsChanged() { changed(); } // for Sites: a rule removal changes what the collections are
     QString createSiteGroup(const QString &name);       // a collection Dockly manages for a site
     static LH::Status quickStatus(const Item &it);      // never waits on a network share
     static bool isNetworkTarget(const QString &target); // UNC path or mapped network drive

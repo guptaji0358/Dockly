@@ -17,6 +17,7 @@
 #include "browserdiscovery.h"
 #include "pyhelper.h"
 #include "hotkey.h"
+#include "dockguard.h"
 #include "tray.h"
 #include "soundmanager.h"
 #include <QMenu>
@@ -1003,6 +1004,24 @@ private slots:
 #endif
     }
 
+    // R-27: the pointer poll must stop while the dock is off and restart when it is turned on
+    void dockGuardPollsOnlyWhileDockIsOn()
+    {
+        DockGuard g;
+        QVERIFY(g.polling()); // default: a dock that has not been told otherwise is polled
+        QSignalSpy spy(&g, &DockGuard::pollingChanged);
+        g.setPolling(false);
+        QVERIFY(!g.polling());
+        QCOMPARE(spy.count(), 1);
+        g.setPolling(false); // no change, no signal
+        QCOMPARE(spy.count(), 1);
+        g.setPolling(true);
+        QVERIFY(g.polling());
+        QCOMPARE(spy.count(), 2);
+        g.setPolling(true);
+        QCOMPARE(spy.count(), 2);
+    }
+
     void droppedOnCollectionLandsInIt()
     {
         const QString col = core->createCollection("Drop target");
@@ -1016,6 +1035,75 @@ private slots:
         QCOMPARE(core->addDroppedTo(col, drop), 2); // already-known items are still (re)filed, no duplicates
         QCOMPARE(core->queryIds(LH::ModeMembers, LH::AllCategories, {}, col).size(), 2);
         QCOMPARE(core->addDroppedTo(m_realFile.fileName(), drop), 0); // not a collection
+    }
+
+    void deckSiteLinksFollowTheSiteFlag()
+    {
+        // a site-group link is greyed out in the picker until its site allows placing its links
+        Sites *s = core->sites();
+        QVERIFY(s->saveSite({{"name", "Deck site"}, {"hosts", "deck-site.example"}, {"groupBy", "none"}}));
+        auto siteRow = [&]() {
+            for (const QVariant &v : s->list())
+                if (v.toMap().value("name").toString() == "Deck site")
+                    return v.toMap();
+            return QVariantMap();
+        };
+        const QString siteId = siteRow().value("id").toString();
+        QVERIFY(!siteId.isEmpty());
+        QVERIFY(!siteRow().value("placeLinks").toBool()); // the flag is off by default
+
+        const QString a = core->addItem(LH::Web, "deck site a", "https://deck-site.example/a");
+        const QString b = core->addItem(LH::Web, "deck site b", "https://deck-site.example/b");
+        const QString col = core->createCollection("Deck site group");
+        core->addToCollection(col, {a, b});
+        const QString tab = core->createDeckTab("Site tab", "", 0);
+        QVERIFY(!tab.isEmpty());
+        auto row = [&](const QString &id) {
+            for (const QVariant &v : core->placementCandidates())
+                if (v.toMap().value("id").toString() == id)
+                    return v.toMap();
+            return QVariantMap();
+        };
+
+        // flag off: greyed, listed under its site, and refused by placeItems
+        QVERIFY(!core->isPlaceable(a));
+        QVERIFY(row(a).value("grouped").toBool());
+        QCOMPARE(row(a).value("siteId").toString(), siteId);
+        QCOMPARE(row(a).value("site").toString(), QString("Deck site"));
+        QCOMPARE(core->placeItems({a}, tab).value("placed").toInt(), 0);
+        QCOMPARE(core->placementTab(a), QString());
+
+        // flag on: the links become placeable, one by one; the site and its group are never placed
+        QVERIFY(s->saveSite({{"id", siteId}, {"name", "Deck site"}, {"hosts", "deck-site.example"},
+                             {"groupBy", "none"}, {"placeLinks", true}}));
+        QVERIFY(siteRow().value("placeLinks").toBool());
+        QVERIFY(core->isPlaceable(a));
+        QVERIFY(core->isPlaceable(b));
+        QVERIFY(!row(a).value("grouped").toBool());
+        QCOMPARE(row(a).value("siteId").toString(), siteId);
+        QCOMPARE(core->placeItems({a, b}, tab).value("placed").toInt(), 2);
+        QCOMPARE(core->placementTab(a), tab);
+        QCOMPARE(core->placedIn(tab).size(), 2);
+        QVERIFY(!core->isPlaceable(col));
+        // placed links leave their site's view: they show only in the Deck tab
+        QVERIFY(s->viewIds(siteIndex(s, siteId), {}).isEmpty());
+        QVERIFY(s->groups(siteIndex(s, siteId)).isEmpty()); // groups left empty disappear from the site
+
+        // un-placing returns the link to its site's view and groups
+        core->unplaceItem(a);
+        QVERIFY(s->viewIds(siteIndex(s, siteId), {}).contains(a));
+        QCOMPARE(core->placementTab(a), QString());
+        QCOMPARE(core->placeItems({a}, tab).value("placed").toInt(), 1);
+        QVERIFY(s->viewIds(siteIndex(s, siteId), {}).isEmpty());
+
+        // the rule is read back per site: turning the flag off greys the links again
+        QVERIFY(s->saveSite({{"id", siteId}, {"name", "Deck site"}, {"hosts", "deck-site.example"},
+                             {"groupBy", "none"}, {"placeLinks", false}}));
+        QVERIFY(!core->isPlaceable(b));
+        QVERIFY(row(b).value("grouped").toBool());
+
+        core->deleteDeckTab(tab);
+        s->removeSite(siteId);
     }
 
     void deckTabPlacements()
@@ -1426,6 +1514,40 @@ private slots:
         QCOMPARE(m.count(), 0); // '_' is literal, not a wildcard
     }
 
+    void nonAsciiSearchIgnoresCase()
+    {
+        const QString cyr = core->addItem(LH::Web, "Привет Мир", "https://cyr.example");
+        const QString acc = core->addItem(LH::Web, "Élan Café", "https://acc.example");
+        QVERIFY(!cyr.isEmpty() && !acc.isEmpty());
+        auto found = [&](const char *needle) {
+            return core->queryIds(LH::ModeCategory, LH::Web, QString::fromUtf8(needle), {});
+        };
+        QVERIFY(found("привет").contains(cyr));          // lower-case query, capitalised name
+        QVERIFY(found("ПРИВЕТ МИР").contains(cyr));       // upper-case query
+        QVERIFY(found("мир").contains(cyr));
+        QVERIFY(found("élan").contains(acc));             // accented capital vs lower-case query
+        QVERIFY(found("CAFÉ").contains(acc));
+        QVERIFY(found("cyr.example").contains(cyr));      // ASCII still works
+        QVERIFY(!found("привет").contains(acc));
+        QCOMPARE(found("пока").size(), 0);
+        QCOMPARE(found("*").size(), 0);                    // wildcard characters stay literal
+        QCOMPARE(found("[").size(), 0);
+    }
+
+    void urlsWithSpacesAndBracesAreValid()
+    {
+        const QString spaced = core->addItem(LH::Web, "spaced", "https://example.com/my page");
+        const QString braces = core->addItem(LH::Web, "braces", "https://example.com/a{b}?q=[1]&x=\"y\"");
+        const QString unicode = core->addItem(LH::Web, "unicode", "https://example.com/Привет");
+        const QString badHost = core->addItem(LH::Web, "bad host", "https://exa mple.com/path");
+        QVERIFY(!spaced.isEmpty() && !braces.isEmpty() && !unicode.isEmpty() && !badHost.isEmpty());
+        QCOMPARE(core->item(spaced).status, LH::Normal);
+        QCOMPARE(core->item(braces).status, LH::Normal);
+        QCOMPARE(core->item(unicode).status, LH::Normal);
+        QCOMPARE(core->item(badHost).status, LH::Warning); // the host itself is still checked strictly
+        QCOMPARE(core->item(spaced).target, QString("https://example.com/my page")); // stored text is unchanged
+    }
+
     // ---- audit regressions --------------------------------------------------------------
 
     void removingACardNeverDeletesForeignFiles()
@@ -1675,22 +1797,56 @@ private slots:
         QVERIFY(!cn->bridgeRunning());
     }
 
+    // Chromium: every profile is read (not only Default), through the Python helper
     void bookmarksAreParsedFromChromeFormat()
     {
-        QTemporaryFile f;
-        QVERIFY(f.open());
-        f.write("{\"roots\":{\"bookmark_bar\":{\"name\":\"Bookmarks bar\",\"type\":\"folder\",\"children\":["
-                "{\"name\":\"Qt\",\"type\":\"url\",\"url\":\"https://qt.io\"},"
-                "{\"name\":\"Dev\",\"type\":\"folder\",\"children\":["
-                "{\"name\":\"Docs\",\"type\":\"url\",\"url\":\"https://doc.qt.io\"},"
-                "{\"name\":\"Bad\",\"type\":\"url\",\"url\":\"javascript:alert(1)\"}]}]},"
-                "\"other\":{\"name\":\"Other\",\"type\":\"folder\",\"children\":[]}}}");
-        f.flush();
-        const QVariantList list = core->connectors()->bookmarksFromFile(f.fileName());
-        QCOMPARE(list.size(), 2); // the javascript: bookmark is dropped
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine");
+
+        QTemporaryDir localApp;
+        const QString data = localApp.path() + "/Google/Chrome/User Data";
+        QVERIFY(QDir().mkpath(data + "/Default"));
+        QVERIFY(QDir().mkpath(data + "/Profile 1"));
+        QVERIFY(QDir().mkpath(data + "/Guest Profile")); // not a profile folder: ignored
+        const auto writeFile = [](const QString &path, const QByteArray &bytes) {
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size();
+        };
+        QVERIFY(writeFile(data + "/Default/Bookmarks",
+                          "{\"roots\":{\"bookmark_bar\":{\"name\":\"Bookmarks bar\",\"type\":\"folder\",\"children\":["
+                          "{\"name\":\"Qt\",\"type\":\"url\",\"url\":\"https://qt.io\"},"
+                          "{\"name\":\"Dev\",\"type\":\"folder\",\"children\":["
+                          "{\"name\":\"Docs\",\"type\":\"url\",\"url\":\"https://doc.qt.io\"},"
+                          "{\"name\":\"Bad\",\"type\":\"url\",\"url\":\"javascript:alert(1)\"}]}]},"
+                          "\"other\":{\"name\":\"Other\",\"type\":\"folder\",\"children\":[]}}}"));
+        QVERIFY(writeFile(data + "/Profile 1/Bookmarks",
+                          "{\"roots\":{\"bookmark_bar\":{\"name\":\"Bookmarks bar\",\"type\":\"folder\",\"children\":["
+                          "{\"name\":\"Work\",\"type\":\"url\",\"url\":\"https://work.example\"}]}}}"));
+        QVERIFY(writeFile(data + "/Local State",
+                          "{\"profile\":{\"info_cache\":{\"Profile 1\":{\"name\":\"Work\"}}}}"));
+        QVERIFY(writeFile(data + "/Guest Profile/Bookmarks", "{\"roots\":{}}"));
+
+        const QByteArray before = qgetenv("LOCALAPPDATA");
+        const auto restore = qScopeGuard([before] { qputenv("LOCALAPPDATA", before); });
+        qputenv("LOCALAPPDATA", localApp.path().toLocal8Bit());
+
+        Connectors *cn = core->connectors();
+        QVERIFY(cn->installedBrowsers().contains("chrome"));
+        QSignalSpy spy(cn, &Connectors::browserReady);
+        cn->fetchBrowser("chrome");
+        QVERIFY(!spy.isEmpty() || spy.wait(30000));
+
+        QCOMPARE(spy.first().at(0).toString(), QString("chrome"));
+        QCOMPARE(spy.first().at(2).toString(), QString());
+        const QVariantList list = spy.first().at(1).toList();
+        QCOMPARE(list.size(), 3); // the javascript: bookmark is dropped; the profile folder is read
         QCOMPARE(list[0].toMap()["target"].toString(), QString("https://qt.io"));
-        QCOMPARE(list[1].toMap()["sub"].toString(), QString("Bookmarks bar / Dev"));
-        QCOMPARE(core->connectors()->addEntries(list), 2);
+        QCOMPARE(list[0].toMap()["sub"].toString(), QString("Default / Bookmarks bar"));
+        QCOMPARE(list[1].toMap()["sub"].toString(), QString("Default / Bookmarks bar / Dev"));
+        QCOMPARE(list[2].toMap()["target"].toString(), QString("https://work.example"));
+        QCOMPARE(list[2].toMap()["sub"].toString(), QString("Work / Bookmarks bar"));
+        QCOMPARE(spy.first().at(3).toInt(), 0);
+        QCOMPARE(core->connectors()->addEntries(list), 3);
     }
 
     void helperRepliesAreValidated()
@@ -1958,11 +2114,68 @@ private slots:
         QVERIFY(names.contains("Notes"));
     }
 
+    void siteHostsBelongToOneSiteOnly()
+    {
+        // a host covered by two rules would file its links into the first one only, so both the new
+        // and the edit path refuse a host that another site already covers
+        Sites *s = core->sites();
+        auto idOf = [s](const QString &name) {
+            for (const QVariant &v : s->list())
+                if (v.toMap()["name"].toString() == name)
+                    return v.toMap()["id"].toString();
+            return QString();
+        };
+        QVERIFY(s->saveSite({{"name", "Alpha"}, {"hosts", "alpha-rule.example"}}));
+        QVERIFY(s->saveSite({{"name", "Beta"}, {"hosts", "beta-rule.example"}}));
+        const QString alpha = idOf("Alpha"), beta = idOf("Beta");
+        QVERIFY(!alpha.isEmpty() && !beta.isEmpty());
+
+        // add path
+        QVERIFY(!s->saveSite({{"name", "Gamma"}, {"hosts", "alpha-rule.example"}}));
+        QCOMPARE(idOf("Gamma"), QString());
+        QCOMPARE(s->hostConflict("alpha-rule.example", QString()), QString("Alpha"));
+
+        // edit path: Beta may not take Alpha's host, and keeps its own hosts unchanged
+        QVERIFY(!s->saveSite({{"id", beta}, {"name", "Beta"}, {"hosts", "alpha-rule.example, beta-rule.example"}}));
+        QCOMPARE(s->hostConflict("alpha-rule.example", beta), QString("Alpha"));
+        for (const QVariant &v : s->list())
+            if (v.toMap()["id"].toString() == beta)
+                QCOMPARE(v.toMap()["hostsText"].toString(), QString("beta-rule.example"));
+
+        // a site can still be edited and keep its own host
+        QVERIFY(s->saveSite({{"id", alpha}, {"name", "Alpha"}, {"hosts", "alpha-rule.example"}}));
+        QCOMPARE(s->hostConflict("alpha-rule.example", alpha), QString());
+
+        s->removeSite(alpha);
+        s->removeSite(beta);
+    }
+
+    void removingASiteRefreshesTheModels()
+    {
+        // R-24: removing a rule turns its group into an ordinary collection, so the item model must rebuild too
+        Sites *s = core->sites();
+        QVERIFY(s->saveSite({{"name", "Delta"}, {"hosts", "delta-rule.example"}}));
+        QString delta;
+        for (const QVariant &v : s->list())
+            if (v.toMap()["name"].toString() == "Delta")
+                delta = v.toMap()["id"].toString();
+        QVERIFY(!delta.isEmpty());
+
+        QSignalSpy sitesSpy(s, &Sites::changed);
+        QSignalSpy itemsSpy(core, &AppCore::itemsChanged);
+        s->removeSite(delta);
+        QCOMPARE(sitesSpy.count(), 1);
+        QVERIFY(itemsSpy.count() >= 1);
+        for (const QVariant &v : s->list())
+            QVERIFY(v.toMap()["id"].toString() != delta);
+    }
+
     void importersAreSafeToCall()
     {
         Connectors *cn = core->connectors();
-        cn->vscodeRecent();             // empty when VS Code isn't installed
-        cn->browserBookmarks("nope");   // unknown browser
+        QSignalSpy browserSpy(cn, &Connectors::browserReady);
+        cn->fetchBrowser("nope");       // unknown browser: answered at once, no helper started
+        QCOMPARE(browserSpy.count(), 1);
         QSignalSpy spy(cn, &Connectors::githubReady);
         cn->fetchGithub("not a valid name!");
         QCOMPARE(spy.count(), 1);

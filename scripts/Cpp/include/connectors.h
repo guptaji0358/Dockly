@@ -43,12 +43,12 @@ public:
     Q_INVOKABLE QString extensionFolder() const;
     Q_INVOKABLE void openExtensionFolder();
 
-    Q_INVOKABLE QStringList installedBrowsers() const;                 // "chrome", "edge", "brave"
-    Q_INVOKABLE QVariantList browserBookmarks(const QString &browser) const;
-    Q_INVOKABLE QVariantList bookmarksFromFile(const QString &path) const; // Chrome-format Bookmarks file
-    Q_INVOKABLE QVariantList vscodeRecent() const;
+    Q_INVOKABLE QStringList installedBrowsers() const;                 // "chrome", "edge", "brave" with a profile
     Q_INVOKABLE bool firefoxInstalled() const;
-    Q_INVOKABLE void fetchFirefox();                                   // async -> firefoxReady (Python helper)
+    // Every importer runs in the Python helper; each answer comes back by signal.
+    Q_INVOKABLE void fetchBrowser(const QString &browser);             // async -> browserReady
+    Q_INVOKABLE void fetchFirefox();                                   // async -> firefoxReady
+    Q_INVOKABLE void fetchVscode();                                    // async -> vscodeReady
     Q_INVOKABLE void fetchGithub(const QString &user);                 // async -> githubReady
     Q_INVOKABLE int addEntries(const QVariantList &entries);           // [{name, target}] as web shortcuts
     Q_INVOKABLE int addEntriesToNewCollection(const QVariantList &entries, const QString &name); // same, grouped in a new collection
@@ -57,9 +57,11 @@ signals:
     void bridgeChanged();
     void receivedChanged();
     void busyChanged();
-    void githubReady(const QVariantList &entries, const QString &error);
+    void githubReady(const QVariantList &entries, const QString &error, int skipped);
+    void browserReady(const QString &browser, const QVariantList &entries, const QString &error, int skipped);
+    void vscodeReady(const QVariantList &entries, const QString &error, int skipped);
     void firefoxBusyChanged();
-    void firefoxReady(const QVariantList &entries, const QString &error);
+    void firefoxReady(const QVariantList &entries, const QString &error, int skipped);
 
 private:
     QString tokenPath() const;
@@ -70,7 +72,9 @@ private:
     void respond(QTcpSocket *sock, int status, const QByteArray &json, const QByteArray &origin = {});
     void handle(QTcpSocket *sock, quint32 action, const QByteArray &body, const QByteArray &nonce,
                 const QByteArray &origin); // action: DN_BRIDGE_*
-    int addFromJson(const QVariantMap &o);
+    // 0 = not a web link, 1 = added (*where = the place it was filed), 2 = already in Dockly (nothing changed)
+    int addFromJson(const QVariantMap &o, QString *where = nullptr);
+    void reportSkipped(int skipped, const QString &what) const;
 
     AppCore *m_core;
     QTcpServer m_server;

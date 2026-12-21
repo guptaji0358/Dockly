@@ -1,6 +1,6 @@
 # Motion graphics and sound design: proposed plan
 
-Status: **stages 0 to 2 built** (2026-12-06), stages 3 and 4 not started. Sections 1 to 6 are the
+Status: **stages 0 to 2 built** (2026-12-06). Stage 3 partly built: DrainLine (M4), DropBrackets (M5), ScanLine (M6), HexLattice (M9). Not built: M7 (backup/restore light pass), M8 (Guard marks), M10 (title underline). M1-M3 are EdgeSweep and LaunchPulse. Measurements: see docs/motion-measurement.md. Sections 1 to 6 are the
 original proposal. Differences in what was built:
 
 - Sounds are on at 35%; Windows reduced motion stops only the new effects.

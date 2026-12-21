@@ -12,19 +12,30 @@ Item {
     property string githubError: ""
     property string vscodeNote: ""
     property string firefoxError: ""
+    property string browserError: ""
     readonly property int browserCount: page.cn.installedBrowsers().length + (page.cn.firefoxInstalled() ? 1 : 0)
 
     Connections {
         target: page.cn
-        function onFirefoxReady(entries, error) {
+        function onBrowserReady(browser, entries, error, skipped) {
+            page.browserError = error
+            if (error === "")
+                picker.openWith((browser === "chrome" ? "Chrome" : browser === "edge" ? "Edge" : "Brave") + " bookmarks", entries, "")
+        }
+        function onFirefoxReady(entries, error, skipped) {
             page.firefoxError = error
             if (error === "")
                 picker.openWith("Firefox bookmarks", entries, "")
         }
-        function onGithubReady(entries, error) {
+        function onGithubReady(entries, error, skipped) {
             page.githubError = error
             if (error === "")
                 picker.openWith("GitHub · " + gh.text.trim(), entries, "public repositories", true)
+        }
+        function onVscodeReady(entries, error, skipped) {
+            page.vscodeNote = error
+            if (error === "")
+                picker.openWith("VS Code projects", entries, "opens in VS Code")
         }
     }
 
@@ -202,8 +213,7 @@ Item {
                             delegate: AppButton {
                                 required property string modelData
                                 text: "Import from " + (modelData === "chrome" ? "Chrome" : modelData === "edge" ? "Edge" : "Brave")
-                                onClicked: picker.openWith(text.replace("Import from ", "") + " bookmarks",
-                                                           page.cn.browserBookmarks(modelData), "")
+                                onClicked: { page.browserError = ""; page.cn.fetchBrowser(modelData) }
                             }
                         }
                         AppButton {
@@ -214,6 +224,7 @@ Item {
                         }
                     }
                     Text { textFormat: Text.PlainText; visible: page.firefoxError !== ""; text: page.firefoxError; color: page.th.missing; font.pixelSize: 12 }
+                    Text { textFormat: Text.PlainText; visible: page.browserError !== ""; text: page.browserError; color: page.th.missing; font.pixelSize: 12 }
                 }
 
                 // ---- GitHub --------------------------------------------------------------
@@ -259,12 +270,7 @@ Item {
                         AppButton {
                             iconName: "scan"
                             text: "Find recent projects"
-                            onClicked: {
-                                const list = page.cn.vscodeRecent()
-                                page.vscodeNote = list.length === 0 ? "No recent VS Code projects were found." : ""
-                                if (list.length > 0)
-                                    picker.openWith("VS Code projects", list, "opens in VS Code")
-                            }
+                            onClicked: { page.vscodeNote = ""; page.cn.fetchVscode() }
                         }
                         Text { textFormat: Text.PlainText; visible: page.vscodeNote !== ""; text: page.vscodeNote; color: page.th.subtext; font.pixelSize: 12 }
                     }

@@ -1,9 +1,17 @@
 importScripts("dockly.js");
 
+// ok: true = added, false = failed, "same" = already in Dockly (nothing new stored)
 function flash(ok) {
-  chrome.action.setBadgeBackgroundColor({ color: ok ? "#00b8d9" : "#e5484d" });
-  chrome.action.setBadgeText({ text: ok ? "OK" : "!" });
+  const color = ok === "same" ? "#0891b2" : ok ? "#00b8d9" : "#e5484d";
+  const text = ok === "same" ? "=" : ok ? "OK" : "!";
+  chrome.action.setBadgeBackgroundColor({ color });
+  chrome.action.setBadgeText({ text });
   setTimeout(() => refreshBadge(), 2000);
+}
+
+// Report what Dockly actually stored, not just that the request got through.
+function flashAdd(r) {
+  flash(r && !r.added && r.existing ? "same" : true);
 }
 
 // Toolbar badge for the active tab: a check when the page is already in Dockly, "+" when one of
@@ -46,11 +54,12 @@ async function addTabs(windowId) {
 
 chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   try {
-    if (info.menuItemId === "dockly-tabs") await addTabs(tab.windowId);
-    else await Dockly.add([info.menuItemId === "dockly-link"
+    let r;
+    if (info.menuItemId === "dockly-tabs") r = await addTabs(tab.windowId);
+    else r = await Dockly.add([info.menuItemId === "dockly-link"
       ? { url: info.linkUrl, title: info.selectionText || "" }
       : { url: tab.url, title: tab.title }]);
-    flash(true);
+    flashAdd(r);
   } catch (e) {
     flash(false);
   }
@@ -60,9 +69,10 @@ chrome.contextMenus.onClicked.addListener(async (info, tab) => {
 chrome.commands.onCommand.addListener(async (command) => {
   try {
     const [tab] = await chrome.tabs.query({ active: true, currentWindow: true });
-    if (command === "add-page") await Dockly.add([{ url: tab.url, title: tab.title }]);
-    else if (command === "add-tabs") await addTabs(tab.windowId);
-    flash(true);
+    let r;
+    if (command === "add-page") r = await Dockly.add([{ url: tab.url, title: tab.title }]);
+    else if (command === "add-tabs") r = await addTabs(tab.windowId);
+    flashAdd(r);
   } catch (e) {
     flash(false);
   }

@@ -370,6 +370,8 @@ Window {
     Binding { target: dockGuard; property: "idleAfter"; value: core.settings.values.dockIdleHide > 0 ? Math.max(2, core.settings.values.dockIdleHide) * 1000 : 0 }
     Binding { target: dockGuard; property: "calmApps"; value: String(core.settings.values.dockCalmApps).split(",") }
     Binding { target: dockGuard; property: "enabled"; value: dock.guarded }
+    // the pointer poll only runs while the dock is on (setting dockEnabled, or the diagnostic pin)
+    Binding { target: dockGuard; property: "polling"; value: core.settings.values.dockEnabled || dockPinned }
     Binding { target: dockGuard; property: "window"; value: dock }
     Binding { target: dockGuard; property: "edgeZone"; value: dock.edgeZone }
     Binding { target: dockGuard; property: "dockZone"; value: dock.dockZone }

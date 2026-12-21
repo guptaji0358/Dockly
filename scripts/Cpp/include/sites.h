@@ -3,10 +3,18 @@
 #include <QObject>
 #include <QSet>
 #include <QStringList>
+#include <QVariant>
 #include <QVariantList>
 #include <QVector>
 
 class AppCore;
+
+// What the site rules say about one URL, for the Deck tab picker and placement checks.
+struct SiteRule
+{
+    QString id, name;          // empty when no site matches
+    bool placeLinks = false;   // the site's links may be placed in Deck tabs
+};
 
 // A "site" is a user-editable rule: a name, the hosts it covers (chatgpt.com, github.com, ...), and how
 // its links are grouped. Web shortcuts that match a site are filed into that site's groups
@@ -26,6 +34,7 @@ public:
     // dock / page view of one site: the links of every group, ordered by group name
     QStringList viewIds(int siteIndex, const QString &search) const;
     bool isSiteGroup(const QString &collectionId) const; // a collection holding only links of one site
+    SiteRule ruleFor(const QString &url) const;            // the site a URL belongs to, if any
 
     QVariantList list() const;
     QString findOrCreateGroup(const QString &name);
@@ -34,9 +43,11 @@ public:
     Q_INVOKABLE QVariantList groups(int siteIndex) const; // [{id, name, links: [{id, name, path}]}]
     Q_INVOKABLE QVariantList dockEntries() const;         // sites that have groups: [{name, cat, icon, col}]
 
-    // {id?, name, hosts, groupBy, autoFile, icon, color, pickedImage? (file to copy in), removeImage?}
+    // {id?, name, hosts, groupBy, autoFile, placeLinks, icon, color, pickedImage? (file to copy in), removeImage?}
     Q_INVOKABLE bool saveSite(const QVariantMap &site);
     Q_INVOKABLE void removeSite(const QString &id);
+    // name of another site that already covers one of these hosts ("" when none); selfId is the site being edited
+    Q_INVOKABLE QString hostConflict(const QVariant &hosts, const QString &selfId) const;
 
     // loose web links that match a site but sit in no group yet, and a one-click tidy-up
     Q_INVOKABLE int looseCount() const;
@@ -57,9 +68,11 @@ private:
         QString image; // optional picture of the user's own, shown instead of the icon
         QStringList hosts;
         bool autoFile = true;
+        bool placeLinks = false; // its links can be placed in custom Deck tabs
     };
 
     void save() const;
+    QStringList parseHosts(const QVariant &hosts) const; // typed text or list -> normalized, unique hosts
     void applyImage(Site &s, const QVariantMap &in) const;
     void seedPresets();
     int siteForUrl(const QString &url, QString *matchedHost = nullptr) const;

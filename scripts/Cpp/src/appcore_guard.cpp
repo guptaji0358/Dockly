@@ -86,6 +86,10 @@ QVariantList AppCore::annotateRows(const QString &cardId, const QVariantList &ro
     QHash<quint32, const OpenDecision *> op;
     for (const auto &d : plan) op.insert(d.verdict.proc.pid, &d);
     const bool closed = closedCardsOf(m_lastInsp, {cardId}).contains(cardId);
+    // The allow-lists depend only on the card, so read them once instead of three SQL queries per row.
+    const QSet<QString> allowClosed = m_gstore.allowed(cardId, "closed");
+    const QSet<QString> allowLower = m_gstore.allowed(cardId, "open-lower");
+    const QSet<QString> allowForce = m_gstore.allowed(cardId, "open-force");
     QVariantList out;
     for (QVariant rv : rows) {
         QVariantMap r = rv.toMap();
@@ -106,9 +110,10 @@ QVariantList AppCore::annotateRows(const QString &cardId, const QVariantList &ro
             r["canAllow"] = d->verdict.cls == ProcInspect::Class::CandidateBackground && d->verdict.ambiguousCards.isEmpty()
                             && d->verdict.cardId == cardId && !d->verdict.proc.exePath.isEmpty();
         }
-        r["allowedClosed"] = m_gstore.allowed(cardId, "closed").contains(normPath(r.value("exePath").toString()));
-        r["allowedLower"] = m_gstore.allowed(cardId, "open-lower").contains(normPath(r.value("exePath").toString()));
-        r["allowedForce"] = m_gstore.allowed(cardId, "open-force").contains(normPath(r.value("exePath").toString()));
+        const QString exe = normPath(r.value("exePath").toString());
+        r["allowedClosed"] = allowClosed.contains(exe);
+        r["allowedLower"] = allowLower.contains(exe);
+        r["allowedForce"] = allowForce.contains(exe);
         out << r;
     }
     return out;

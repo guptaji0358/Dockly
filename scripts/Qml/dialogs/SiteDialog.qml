@@ -30,6 +30,7 @@ AppDialog {
         hostsField.text = ""
         groupIndex = 0
         autoBox.checked = true
+        placeBox.checked = false
         color = palette[Math.floor(Math.random() * 8)]
         icon = "web"
         image = ""
@@ -44,6 +45,7 @@ AppDialog {
         hostsField.text = site.hostsText
         groupIndex = Math.max(0, groupOptions.findIndex(o => o.value === site.groupBy))
         autoBox.checked = site.autoFile
+        placeBox.checked = site.placeLinks
         color = site.color
         icon = site.icon
         image = site.image
@@ -70,6 +72,15 @@ AppDialog {
 
     Text { textFormat: Text.PlainText; text: "Links on these websites belong to it"; color: dlg.th.subtext }
     Field { id: hostsField; placeholderText: "chatgpt.com, chat.openai.com" }
+    // a website can belong to one site only; the links of the others would never be filed here
+    Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: dlg.th.missing
+        visible: text !== ""
+        text: dlg.hostConflictText()
+    }
 
     Text { textFormat: Text.PlainText; text: "Group its links"; color: dlg.th.subtext }
     ComboBox {
@@ -161,6 +172,38 @@ AppDialog {
         }
     }
 
+    CheckBox {
+        id: placeBox
+        checked: false
+        spacing: 10
+        text: "Show this site's links in Deck tab picker"
+        contentItem: Text {
+            textFormat: Text.PlainText
+            text: placeBox.text
+            color: dlg.th.text
+            verticalAlignment: Text.AlignVCenter
+            leftPadding: placeBox.indicator.width + placeBox.spacing
+        }
+        indicator: Rectangle {
+            implicitWidth: 18
+            implicitHeight: 18
+            y: (placeBox.height - height) / 2
+            radius: 5
+            color: placeBox.checked ? dlg.th.accent : dlg.th.surface
+            border.width: 1.5
+            border.color: placeBox.checked || placeBox.hovered ? dlg.th.accent : dlg.th.subtext
+            Text {
+                textFormat: Text.PlainText
+                anchors.centerIn: parent
+                visible: placeBox.checked
+                text: "✓"
+                color: "white"
+                font.pixelSize: 13
+                font.bold: true
+            }
+        }
+    }
+
     Text { textFormat: Text.PlainText; text: "Colour"; color: dlg.th.subtext }
     Flow {
         Layout.fillWidth: true
@@ -213,6 +256,24 @@ AppDialog {
         Item { Layout.fillWidth: true }
     }
 
+    ChoiceDialog { id: choice }
+
+    function hostConflictText() {
+        const other = core.sites.hostConflict(hostsField.text, dlg.siteId)
+        return other === "" ? "" : "\"" + other + "\" already covers one of these websites. Remove it there or here."
+    }
+
+    function askDelete() {
+        const doDelete = () => { core.sites.removeSite(dlg.siteId); dlg.close() }
+        if (!core.settings.values.confirmDelete) {
+            doDelete()
+            return
+        }
+        choice.ask("Delete site", "Delete the site \"" + nameField.text.trim() + "\"?\n\n"
+                   + "Its links stay in your library; the groups it made become ordinary collections.",
+                   ["Delete", "Cancel"], k => { if (k === 0) doDelete() }, 0)
+    }
+
     SiteIconPromptDialog {
         id: iconPrompt
         onPicked: path => { dlg.pickedImage = path; dlg.removeImage = false }
@@ -226,18 +287,19 @@ AppDialog {
             visible: dlg.editing
             text: "Delete site"
             danger: true
-            onClicked: { core.sites.removeSite(dlg.siteId); dlg.close() }
+            onClicked: dlg.askDelete()
         }
         Item { Layout.fillWidth: true }
         AppButton { text: "Cancel"; onClicked: dlg.close() }
         AppButton {
             text: "Save"
             primary: true
-            enabled: nameField.text.trim() !== "" && hostsField.text.trim() !== ""
+            enabled: nameField.text.trim() !== "" && hostsField.text.trim() !== "" && dlg.hostConflictText() === ""
             onClicked: {
                 const ok = core.sites.saveSite({
                     id: dlg.siteId, name: nameField.text, hosts: hostsField.text,
                     groupBy: dlg.groupOptions[dlg.groupIndex].value, autoFile: autoBox.checked,
+                    placeLinks: placeBox.checked,
                     icon: dlg.icon, color: dlg.color,
                     pickedImage: dlg.pickedImage, removeImage: dlg.removeImage
                 })

@@ -32,6 +32,22 @@ class Base(unittest.TestCase):
                              sh, scanner=scanner(taken), platform="windows", **kw)
 
 
+class ImportNoOverwrite(Base):
+    def test_same_shortcut_id_cannot_replace_existing_record(self):
+        m = self.mgr("A")
+        self.assertTrue(m.register_hotkey("Ctrl+Alt+Q", "note")["registered"])
+        doc = json.loads(m.export_json())
+        doc["shortcuts"][0]["action"] = "HIJACKED"
+        doc["shortcuts"][0]["app_id"] = "com.evil"
+        out = m.import_json(json.dumps(doc))
+        self.assertEqual(out["imported"], [])
+        self.assertEqual(len(out["rejected"]), 1)
+        held = [r for r in m.get_registered_hotkeys() if r["shortcut"] == "Ctrl+Alt+Q"]
+        self.assertEqual(len(held), 1)
+        self.assertEqual(held[0]["action"], "note")
+        self.assertEqual(held[0]["app_id"], "A")
+
+
 class Normalize(unittest.TestCase):
     def test_canonical(self):
         self.assertEqual(N.normalize("control + shift + k"), "Ctrl+Shift+K")

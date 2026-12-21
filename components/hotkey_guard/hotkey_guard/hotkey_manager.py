@@ -171,6 +171,12 @@ class HotkeyManager:
                              "reason": "duplicate_inside_import"})
                 continue
             seen[k] = rec
+            held = self.registry.find(rec.shortcut, rec.platform)
+            if held:
+                # Any existing holder wins, even one with the same shortcut_id: never overwrite.
+                rejected.append({"shortcut": rec.shortcut,
+                                 "errors": [f"already assigned to {held[0].app_id}:{held[0].action}"]})
+                continue
             res = self.detector.check(rec.shortcut, ignore_shortcut_id=rec.shortcut_id)
             if res.status not in self.policy.allow:
                 rejected.append({"shortcut": rec.shortcut, "errors": [f"status {res.status.value}"]})

@@ -105,6 +105,7 @@ void Sites::load(const QString &dir)
             s.icon = o["icon"].toString(QStringLiteral("web"));
             s.color = o["color"].toString(QStringLiteral("#4C8DFF"));
             s.autoFile = o["autoFile"].toBool(true);
+            s.placeLinks = o["placeLinks"].toBool(false);
             s.image = o["image"].toString();
             if (!s.image.isEmpty() && !QFile::exists(s.image))
                 s.image.clear();
@@ -141,6 +142,7 @@ void Sites::save() const
         o["icon"] = s.icon;
         o["color"] = s.color;
         o["autoFile"] = s.autoFile;
+        o["placeLinks"] = s.placeLinks;
         o["image"] = s.image;
         arr.append(o);
     }
@@ -263,6 +265,8 @@ QVariantList Sites::groups(int siteIndex) const
     for (const G &g : found) {
         QVariantList links;
         for (const QString &id : m_core->queryIds(LH::ModeMembers, LH::AllCategories, QString(), g.id)) {
+            if (!m_core->placementTab(id).isEmpty()) // placed in a Deck tab: shown only there
+                continue;
             const Item it = m_core->item(id);
             const QUrl u(it.target);
             QString path = u.path();
@@ -270,6 +274,8 @@ QVariantList Sites::groups(int siteIndex) const
                 path.remove(0, 1);
             links.append(QVariantMap{{"id", id}, {"name", it.name}, {"path", byPath ? path : u.host() + u.path()}});
         }
+        if (links.isEmpty())
+            continue; // every link of this group is in a Deck tab: the group disappears from the site
         out.append(QVariantMap{{"id", g.id}, {"name", g.name}, {"links", links}});
     }
     return out;
@@ -301,6 +307,14 @@ QStringList Sites::viewIds(int siteIndex, const QString &search) const
 // Listing and editing rules
 // ---------------------------------------------------------------------------
 
+SiteRule Sites::ruleFor(const QString &url) const
+{
+    const int i = siteForUrl(url);
+    if (i < 0)
+        return {};
+    return {m_sites[i].id, m_sites[i].name, m_sites[i].placeLinks};
+}
+
 QVariantList Sites::list() const
 {
     QVector<int> groupCount(m_sites.size(), 0), linkCount(m_sites.size(), 0);
@@ -315,7 +329,7 @@ QVariantList Sites::list() const
         const Site &s = m_sites[i];
         out.append(QVariantMap{{"index", i}, {"id", s.id}, {"name", s.name}, {"hosts", s.hosts},
                                {"hostsText", s.hosts.join(QStringLiteral(", "))}, {"groupBy", s.groupBy},
-                               {"autoFile", s.autoFile}, {"icon", s.icon}, {"color", s.color},
+                               {"autoFile", s.autoFile}, {"placeLinks", s.placeLinks}, {"icon", s.icon}, {"color", s.color},
                                {"image", fileUrl(s.image)}, {"groups", groupCount[i]}, {"links", linkCount[i]}});
     }
     return out;
@@ -389,28 +403,53 @@ void Sites::applyImage(Site &s, const QVariantMap &in) const
         s.image = dest;
 }
 
+QStringList Sites::parseHosts(const QVariant &h) const
+{
+    const QStringList raw = h.typeId() == QMetaType::QString ? h.toString().split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts)
+                                                              : h.toStringList();
+    QStringList out;
+    for (const QString &x : raw) {
+        const QString n = normalizeHost(x);
+        if (!n.isEmpty() && !out.contains(n))
+            out << n;
+    }
+    return out;
+}
+
+QString Sites::hostConflict(const QVariant &hosts, const QString &selfId) const
+{
+    const QStringList mine = parseHosts(hosts);
+    for (const Site &other : m_sites) {
+        if (!selfId.isEmpty() && other.id == selfId)
+            continue;
+        for (const QString &theirs : other.hosts)
+            for (const QString &h : mine)
+                // same rule as siteForUrl: a host covers its subdomains, so either one covering the other clashes
+                if (dn_site_host_matches(Rust::units(h), Rust::length(h), Rust::units(theirs), Rust::length(theirs)) == 1
+                    || dn_site_host_matches(Rust::units(theirs), Rust::length(theirs), Rust::units(h), Rust::length(h)) == 1)
+                    return other.name;
+    }
+    return {};
+}
+
 bool Sites::saveSite(const QVariantMap &in)
 {
     Site s;
     s.name = in.value("name").toString().trimmed();
-    const QVariant h = in.value("hosts");
-    const QStringList raw = h.typeId() == QMetaType::QString ? h.toString().split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts)
-                                                              : h.toStringList();
-    for (const QString &x : raw) {
-        const QString n = normalizeHost(x);
-        if (!n.isEmpty() && !s.hosts.contains(n))
-            s.hosts << n;
-    }
+    s.hosts = parseHosts(in.value("hosts"));
     if (s.name.isEmpty() || s.hosts.isEmpty())
         return false;
+    s.id = in.value("id").toString();
+    if (!hostConflict(QVariant::fromValue(s.hosts), s.id).isEmpty())
+        return false; // the dialog shows which site already has the host
     const QString gb = in.value("groupBy").toString();
     s.groupBy = (gb == QLatin1String("path") || gb == QLatin1String("subdomain")) ? gb : QStringLiteral("none");
     s.autoFile = in.value("autoFile", true).toBool();
+    s.placeLinks = in.value("placeLinks", false).toBool();
     s.icon = in.value("icon", QStringLiteral("web")).toString();
     if (s.icon.isEmpty())
         s.icon = QStringLiteral("web");
     s.color = in.value("color", QStringLiteral("#4C8DFF")).toString();
-    s.id = in.value("id").toString();
 
     bool replaced = false;
     for (Site &old : m_sites)
@@ -442,6 +481,7 @@ void Sites::removeSite(const QString &id)
             break;
         }
     save();
+    m_core->notifyItemsChanged(); // its group is an ordinary collection now: the item model must rebuild
     emit changed();
 }
 

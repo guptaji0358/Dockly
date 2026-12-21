@@ -61,7 +61,25 @@ QString normalizeUrl(const QString &raw) // native/src/add_item.rs
 
 bool isValidWebUrl(const QString &target)
 {
-    const QUrl u(target, QUrl::StrictMode);
+    // Browsers accept spaces, braces, quotes and non-ASCII letters after the host and percent-encode them,
+    // but QUrl StrictMode rejects them. Encode only the part after the host, so a bad host still fails.
+    QString t = target.trimmed();
+    const int schemeEnd = t.indexOf(QLatin1String("://"));
+    if (schemeEnd >= 0) {
+        int tail = schemeEnd + 3;
+        while (tail < t.size() && !QStringLiteral("/?#").contains(t.at(tail)))
+            ++tail;
+        static const QByteArray unsafe("\"<>\\^`{|}");
+        QString encoded;
+        for (const unsigned char b : t.mid(tail).toUtf8()) {
+            if (b <= 0x20 || b >= 0x7F || unsafe.contains(char(b)))
+                encoded += QStringLiteral("%%1").arg(int(b), 2, 16, QLatin1Char('0')).toUpper();
+            else
+                encoded += QChar(b);
+        }
+        t = t.left(tail) + encoded;
+    }
+    const QUrl u(t, QUrl::StrictMode);
     const QString scheme = u.scheme().toLower();
     return u.isValid() && !u.host().isEmpty()
            && (scheme == "http" || scheme == "https" || scheme == "ftp" || scheme == "vscode");
@@ -188,6 +206,7 @@ AppCore::AppCore(QObject *parent)
     , m_perf(new PerfMonitor(this))
 {
     connect(m_perf, &PerfMonitor::liteChanged, this, &AppCore::applyLite);
+    m_db.setSiteRules([this](const QString &url) { return m_sites->ruleFor(url); });
     // programs list changes in bursts (every launch touches it): look at it once things settle
     m_runningSync.setSingleShot(true);
     m_runningSync.setInterval(500);
@@ -1567,6 +1586,40 @@ void AppCore::deleteDeckTab(const QString &id)
         return;
     m_db.deleteDeckTab(id);
     changed();
+}
+
+// The built-in icon names for the Deck tab icon dropdown, sorted.
+QStringList AppCore::iconNames() const
+{
+    QStringList names = IconPack::names();
+    names.sort();
+    return names;
+}
+
+// Own uploaded Deck tab icons (customicons/deckicon_*), newest last. Each is a file path that a tab
+// can use as its icon, the same way a card keeps its custom picture.
+QStringList AppCore::deckIconLibrary() const
+{
+    QStringList out;
+    const QDir dir(m_dataDir + "/customicons");
+    for (const QFileInfo &e : dir.entryInfoList({QStringLiteral("deckicon_*")}, QDir::Files, QDir::Time | QDir::Reversed))
+        out << e.absoluteFilePath();
+    return out;
+}
+
+// Copies an uploaded picture into Dockly's own customicons folder, the same place card icons live,
+// and returns the stored path ("" when the file is not a readable image).
+QString AppCore::importDeckIcon(const QString &imagePath)
+{
+    if (m_closed || !QImageReader(imagePath).canRead())
+        return {};
+    const QString dir = m_dataDir + "/customicons";
+    QDir().mkpath(dir);
+    const QString dest = QStringLiteral("%1/deckicon_%2.%3")
+                             .arg(dir)
+                             .arg(QDateTime::currentMSecsSinceEpoch())
+                             .arg(QFileInfo(imagePath).suffix().toLower());
+    return QFile::copy(imagePath, dest) ? dest : QString();
 }
 
 QVariantMap AppCore::placeItems(const QStringList &itemIds, const QString &tabId)

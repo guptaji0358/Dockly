@@ -144,11 +144,29 @@ bool Database::open(const QString &dir)
     return true;
 }
 
-QString Database::likePattern(const QString &s)
+// SQLite's LIKE folds case for ASCII letters only, so "привет" never found "Привет". GLOB is case-sensitive
+// but has character classes, so every letter with a case variant becomes "[xX]" and matches both cases.
+// Returns the needle as a GLOB body with its wildcards escaped; callers add the surrounding '*'.
+QString Database::globText(const QString &s)
 {
-    QString e = s;
-    e.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-    return '%' + e + '%';
+    QString out;
+    for (const QChar c : s) {
+        if (c == QLatin1Char('*') || c == QLatin1Char('?') || c == QLatin1Char('[')) {
+            out += QLatin1Char('[') + c + QLatin1Char(']');
+            continue;
+        }
+        const QChar lo = c.toLower(), up = c.toUpper();
+        if (lo == c && up == c) {
+            out += c;
+            continue;
+        }
+        QString cls;
+        for (const QChar v : {c, lo, up})
+            if (!cls.contains(v))
+                cls += v;
+        out += QLatin1Char('[') + cls + QLatin1Char(']');
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,15 +217,14 @@ QStringList Database::queryIds(int mode, int category, const QString &search, co
     const QString wantTag = tag.trimmed().toLower();
     auto addSearch = [&](const QString &prefix) {
         if (!wantTag.isEmpty()) { // tags are stored as "a,b,c": match the whole tag between commas
-            where += QStringLiteral(" AND (',' || %1tags || ',') LIKE ? ESCAPE '\\'").arg(prefix);
-            QString e = wantTag;
-            e.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-            binds << QStringLiteral("%,") + e + QStringLiteral(",%");
+            where += QStringLiteral(" AND (',' || %1tags || ',') GLOB ?").arg(prefix);
+            binds << QStringLiteral("*,") + globText(wantTag) + QStringLiteral(",*");
         }
         if (needle.isEmpty())
             return;
-        where += QStringLiteral(" AND (%1name LIKE ? ESCAPE '\\' OR %1target LIKE ? ESCAPE '\\' OR %1tags LIKE ? ESCAPE '\\')").arg(prefix);
-        binds << likePattern(needle) << likePattern(needle) << likePattern(needle);
+        where += QStringLiteral(" AND (%1name GLOB ? OR %1target GLOB ? OR %1tags GLOB ?)").arg(prefix);
+        const QString pat = QLatin1Char('*') + globText(needle) + QLatin1Char('*');
+        binds << pat << pat << pat;
     };
 
     switch (mode) {
@@ -607,11 +624,13 @@ bool Database::isPlaceable(const QString &itemId) const
     // only the built-in lists that custom tabs take resources from: Software, Browsers and Web
     if (it.category != LH::Software && it.category != LH::Browser && it.category != LH::Web)
         return false;
-    if (it.category == LH::Web) { // site-grouped links are not placeable: they belong to their site group
+    if (it.category == LH::Web) { // a site-grouped link is placeable only when its site allows it
         QSqlQuery q(lib());
         q.prepare("SELECT COUNT(*) FROM members WHERE item_id=?");
         q.addBindValue(itemId);
-        if (!q.exec() || !q.next() || q.value(0).toInt() > 0)
+        if (!q.exec() || !q.next())
+            return false;
+        if (q.value(0).toInt() > 0 && !siteRuleOf(it.target).placeLinks)
             return false;
     }
     return true;
@@ -663,17 +682,22 @@ QVariantList Database::placementCandidates() const
     QVariantList out;
     if (!q.exec("SELECT i.id,i.name,i.category,i.browser_type,"
                 " (SELECT p.tab_id FROM deck_placements p WHERE p.item_id=i.id),"
-                " EXISTS(SELECT 1 FROM members m WHERE m.item_id=i.id)"
+                " EXISTS(SELECT 1 FROM members m WHERE m.item_id=i.id), i.target"
                 " FROM items i WHERE i.category IN (0,3,5) ORDER BY i.name COLLATE NOCASE"))
         return out;
     while (q.next()) {
         // a legacy browser saved as software (category 0 with browser_type) returns to the Browsers list
         const int cat = q.value(2).toInt();
         const bool browser = cat == LH::Browser || (cat == LH::Software && !q.value(3).toString().isEmpty());
+        // a site-group link: greyed out unless its site allows placing its links; grouped under its site
+        const bool member = q.value(5).toInt() != 0 && cat == LH::Web;
+        const SiteRule rule = member ? siteRuleOf(q.value(6).toString()) : SiteRule{};
         out.append(QVariantMap{{"id", q.value(0)}, {"name", q.value(1)},
                                {"cat", browser ? int(LH::Browser) : cat == LH::Web ? int(LH::Web) : int(LH::Software)},
-                               {"grouped", q.value(5).toInt() != 0 && cat == LH::Web},
-                               {"tabId", q.value(4).toString()}});
+                               {"grouped", member && !rule.placeLinks},
+                               {"tabId", q.value(4).toString()},
+                               {"site", member ? rule.name : QString()},
+                               {"siteId", member ? rule.id : QString()}});
     }
     return out;
 }
@@ -827,9 +851,10 @@ QVariantList Database::catalog(const QString &search, int limit) const
         q.prepare("SELECT name,target,publisher,version,install_dir,sources,args FROM apps ORDER BY name COLLATE NOCASE LIMIT ?");
     } else {
         q.prepare("SELECT name,target,publisher,version,install_dir,sources,args FROM apps"
-                  " WHERE name LIKE ? ESCAPE '\\' OR publisher LIKE ? ESCAPE '\\' ORDER BY name COLLATE NOCASE LIMIT ?");
-        q.addBindValue(likePattern(needle));
-        q.addBindValue(likePattern(needle));
+                  " WHERE name GLOB ? OR publisher GLOB ? ORDER BY name COLLATE NOCASE LIMIT ?");
+        const QString pat = QLatin1Char('*') + globText(needle) + QLatin1Char('*');
+        q.addBindValue(pat);
+        q.addBindValue(pat);
     }
     q.addBindValue(limit);
     return runCatalogQuery(q);
@@ -966,18 +991,14 @@ bool Database::importAll(const QJsonObject &data)
     QSet<QString> placed;
     QSqlQuery placeIns(db);
     placeIns.prepare("INSERT INTO deck_placements(item_id,tab_id,pos) VALUES(?,?,?)");
-    QSqlQuery memberOf(db);
-    memberOf.prepare("SELECT COUNT(*) FROM members WHERE item_id=?");
     for (const QJsonValue &v : deck["placements"].toArray()) {
         const QJsonObject pl = v.toObject();
         const QString item = pl["item"].toString();
         const QString tab = pl["tab"].toString();
         if (!ids.contains(item) || !tabIds.contains(tab) || placed.contains(item))
             continue;
-        // same rule as placeItem: site-grouped web links are not placeable
-        memberOf.addBindValue(item);
-        const bool grouped = memberOf.exec() && memberOf.next() && memberOf.value(0).toInt() > 0;
-        if (grouped)
+        // same rule as placeItem (a site-group link needs its site's placeLinks flag)
+        if (!isPlaceable(item))
             continue;
         placed.insert(item);
         placeIns.addBindValue(item);

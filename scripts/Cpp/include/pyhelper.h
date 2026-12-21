@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QJsonObject>
 #include <QString>
 #include <QVariantList>
 #include <functional>
@@ -14,16 +15,20 @@ namespace PyHelper {
 struct Result {
     QVariantList entries; // {name, target, sub}
     QString error;        // empty on success
+    int skipped = 0;      // entries the helper or this side left out (over the entry limit); reported, not silent
 };
 
 // DOCKLY_PYTHON, else Dockly's own copy (scripts/get-python.ps1); Python installed on the PC is not used.
 QString interpreter();
 QString script();
 
-// Keeps only http(s) entries, drops duplicates and cuts over-long text.
+// Keeps only http(s) entries, drops duplicates and cuts over-long text. Entries past the limit are
+// counted in Result::skipped.
 Result parse(const QByteArray &reply);
 
-// Starts the helper; `done` is called exactly once on `owner`'s thread (not if `owner` dies first).
-void run(QObject *owner, const QString &source, std::function<void(const Result &)> done);
+// Starts the helper; `args` is sent as the request's "args" object (for example {"user": "..."}).
+// `done` is called exactly once on `owner`'s thread (not if `owner` dies first).
+void run(QObject *owner, const QString &source, std::function<void(const Result &)> done,
+         const QJsonObject &args = {});
 
 } // namespace PyHelper

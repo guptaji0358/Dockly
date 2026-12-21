@@ -14,12 +14,36 @@ AppDialog {
 
     title: mode === "create" ? "New Deck Tab" : mode === "rename" ? "Rename Deck Tab" : "Delete Deck Tab"
 
+    // The icon dropdown: "" (the default), the built-in icons, then uploaded pictures; a value that is
+    // in none of those (an old or missing file) is still listed so that it is not lost on save.
+    function setIcon(v) {
+        const list = [""].concat(core.iconNames(), core.deckIconLibrary())
+        if (v !== "" && list.indexOf(v) < 0) list.push(v)
+        iconPick.model = list
+        iconPick.currentIndex = list.indexOf(v)
+    }
+    function selectedIcon() {
+        return iconPick.currentIndex >= 0 ? iconPick.model[iconPick.currentIndex] : ""
+    }
+    function labelFor(v) {
+        if (v === "") return "Default icon"
+        if (v.indexOf("/") >= 0 || v.indexOf("\\") >= 0) return "Own icon: " + v.split(/[\\\/]/).pop()
+        return v
+    }
+    // Uploading copies the picture into the app's own icon folder at once, so it is in the list.
+    function uploadIcon() {
+        const f = core.pickFiles("Choose icon image", core.imageFilter(), false)
+        if (f.length === 0) return
+        const stored = core.importDeckIcon(f[0])
+        if (stored !== "") setIcon(stored)
+    }
+
     function openCreate() {
-        mode = "create"; tabId = ""; tabName = ""; nameField.text = ""; iconField.text = ""
+        mode = "create"; tabId = ""; tabName = ""; nameField.text = ""; setIcon("")
         open()
     }
     function openRename(id, name, icon) {
-        mode = "rename"; tabId = id; tabName = name; nameField.text = name; iconField.text = icon
+        mode = "rename"; tabId = id; tabName = name; nameField.text = name; setIcon(icon)
         open()
     }
     function openDelete(id, name, count) {
@@ -31,9 +55,9 @@ AppDialog {
         const name = nameField.text.trim()
         if (name === "") return
         if (mode === "create") {
-            const id = core.createDeckTab(name, iconField.text.trim(), 0)
+            const id = core.createDeckTab(name, selectedIcon(), 0)
             if (id !== "") finished(id)
-        } else if (core.updateDeckTab(tabId, name, iconField.text.trim(), 0)) {
+        } else if (core.updateDeckTab(tabId, name, selectedIcon(), 0)) {
             finished(tabId)
         }
         close()
@@ -99,16 +123,82 @@ AppDialog {
         Layout.fillWidth: true
         spacing: 6
         Section { iconName: "palette"; label: "Icon (optional)" }
-        Field {
-            id: iconField
-            maximumLength: 32
-            placeholderText: "collections"
+        RowLayout {
+            Layout.fillWidth: true
+            spacing: 8
+            ComboBox {
+                id: iconPick
+                Layout.fillWidth: true
+                implicitHeight: 38
+                model: []
+                background: Rectangle {
+                    radius: 8
+                    color: dlg.th.bg
+                    border.color: iconPick.activeFocus ? dlg.th.accent : dlg.th.border
+                }
+                contentItem: RowLayout {
+                    anchors.fill: parent
+                    anchors.leftMargin: 10
+                    anchors.rightMargin: 30
+                    spacing: 10
+                    Icon {
+                        Layout.preferredWidth: 18
+                        Layout.preferredHeight: 18
+                        Layout.alignment: Qt.AlignVCenter
+                        name: iconPick.currentIndex >= 0 && iconPick.model[iconPick.currentIndex] !== ""
+                              ? iconPick.model[iconPick.currentIndex] : "collections"
+                        color: dlg.th.text
+                        size: 18
+                    }
+                    Text {
+                        Layout.fillWidth: true
+                        Layout.alignment: Qt.AlignVCenter
+                        textFormat: Text.PlainText
+                        text: dlg.labelFor(dlg.selectedIcon())
+                        color: dlg.th.text
+                        elide: Text.ElideRight
+                        verticalAlignment: Text.AlignVCenter
+                    }
+                }
+                delegate: ItemDelegate {
+                    required property string modelData
+                    required property int index
+                    width: iconPick.width
+                    highlighted: iconPick.highlightedIndex === index
+                    contentItem: RowLayout {
+                        anchors.fill: parent
+                        spacing: 10
+                        Icon {
+                            Layout.preferredWidth: 18
+                            Layout.preferredHeight: 18
+                            Layout.alignment: Qt.AlignVCenter
+                            name: modelData !== "" ? modelData : "collections"
+                            color: dlg.th.text
+                            size: 18
+                        }
+                        Text {
+                            Layout.fillWidth: true
+                            Layout.alignment: Qt.AlignVCenter
+                            textFormat: Text.PlainText
+                            text: dlg.labelFor(modelData)
+                            color: dlg.th.text
+                            elide: Text.ElideRight
+                            verticalAlignment: Text.AlignVCenter
+                        }
+                    }
+                }
+            }
+            AppButton {
+                text: "Upload..."
+                iconName: "upload"
+                onClicked: dlg.uploadIcon()
+            }
         }
         Text {
             Layout.fillWidth: true
             textFormat: Text.PlainText
             wrapMode: Text.Wrap
-            text: "A name from the app's icon set, such as collections or star."
+            text: "Pick one of the app's icons, or upload your own picture. Uploaded icons stay in this list."
             color: dlg.th.subtext
             font.pixelSize: 11
         }

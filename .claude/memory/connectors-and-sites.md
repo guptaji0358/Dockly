@@ -23,16 +23,19 @@ Sources: `scripts/Cpp/include/connectors.h`, `sites.h`, `scripts/Cpp/src/connect
 
 ## Importers (all return plain `{name, target, sub}` entries; UI lets the user choose)
 
-- Browser bookmarks: `installedBrowsers()` ("chrome", "edge", "brave"), `browserBookmarks(browser)`,
-  `bookmarksFromFile(path)` (Chrome-format JSON).
-- VS Code: `vscodeRecent()` - folders/workspaces opened via `vscode://`.
-- GitHub: `fetchGithub(user)` async -> `githubReady(entries, error)`; public repos, no sign-in.
+- Chromium bookmarks (C++, `connectors.cpp`): `installedBrowsers()` ("chrome", "edge", "brave"; line 437),
+  `browserBookmarks(browser)`, `bookmarksFromFile(path)` (Chrome-format JSON). Only each browser's
+  `Default` profile is read (`bookmarksFile`, lines 55-59). Not Python yet.
+- VS Code (C++): `vscodeRecent()` (line 466) - folders/workspaces opened via `vscode://`.
+- GitHub (C++): `fetchGithub(user)` (line 528) -> `githubReady(entries, error)`; public repos, no sign-in.
+  One request with `per_page=100` (line 539); no paging, so at most 100 repos.
+- None of these report a skipped count. Only Firefox has a Python helper (below).
 
 ## Python import helper (added 2026-12-03)
 
-- Firefox bookmarks: `firefoxInstalled()`, `fetchFirefox()` async -> `firefoxReady(entries, error)`,
+- Firefox bookmarks: `firefoxInstalled()` (line 508), `fetchFirefox()` (line 514) async -> `firefoxReady(entries, error)`,
   `firefoxBusy`. Only `%APPDATA%\Mozilla\Firefox` is read (not the Microsoft Store Firefox);
-  all profiles.
+  all profiles. Unreadable profiles are skipped silently; entries past 20000 are dropped silently.
 - `PyHelper` (`pyhelper.h/.cpp`) runs `scripts/Connectors/python/dockly_import.py` (stdlib only) with
   `-I -B`: JSON `{v, source}` in, `{v, ok, entries|error}` out, 30 s and 32 MB limits (the helper keeps replies under 30 MB).
   `PyHelper::parse` keeps only http(s), unique, length-limited entries.
@@ -45,7 +48,7 @@ Sources: `scripts/Cpp/include/connectors.h`, `sites.h`, `scripts/Cpp/src/connect
 - Tests: `helperRepliesAreValidated`, `firefoxBookmarksComeThroughThePythonHelper` (synthetic
   profile; skips without Python).
 
-## Browser extension (`scripts/Connectors/browser`, MV3, v1.2.0)
+## Browser extension (`scripts/Connectors/browser`, MV3, v1.3.0)
 
 Files: `manifest.json`, `background.js` (69 lines), `dockly.js` (API client: `ping`, `match`,
 `addSite`, `add`), `popup.html/.css/.js` (258 lines). Permissions: activeTab, contextMenus, storage,
@@ -60,9 +63,15 @@ Placement values sent to `/add`: `""` follow site rules, `"__none__"` leave loos
 - A Site = {id, name, hosts[], groupBy (one group | first folder | subdomain), autoFile, icon,
   color, optional own image}. Presets are seeded on first run (GitHub is one; README also names
   ChatGPT, Claude, YouTube).
+- Site flag `placeLinks` (default off, sites.json key `placeLinks`): when on, its group links are placeable
+  in custom Deck tabs (`Database::setSiteRules` -> `Sites::ruleFor`). The picker groups site links under one header per site.
 - New web shortcuts matching a site are filed into a **group** (an ordinary collection, see
   `isSiteGroup`) by `autoFile(itemId)`. Disable per site (`autoFile`) or globally via
   `AppCore::setAutoFile(false)`.
+- Deck-placed links: `Sites::groups(siteIndex)` (`sites.cpp:248`) skips any link whose
+  `AppCore::placementTab(id)` is non-empty (`sites.cpp:268-269`), so it shows only in its Deck tab. A group
+  left with no links is dropped from the site (`sites.cpp:277-278`). Placing or unplacing a link does not
+  change the link itself.
 - Views: `viewIds(siteIndex, search)` lists links of all groups for a site (category value
   `LH::SiteViewBase + n`); `dockEntries()` gives sites that have groups, each shown as a dock icon.
 - Housekeeping: `looseCount()` / `organizeAll()` file loose links; `suggestions()` offers to create a

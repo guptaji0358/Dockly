@@ -13,5 +13,9 @@ Image {
     fillMode: Image.PreserveAspectFit
     smooth: true
     // QColor's hex string is #rrggbb or #aarrggbb; the provider wants it without the '#'.
-    source: name === "" ? "" : "image://icon/" + name + "?c=" + color.toString().substring(1)
+    // a name with a path separator is an uploaded picture (a Deck tab's own icon), shown as it is
+    readonly property bool isFile: name.indexOf("/") >= 0 || name.indexOf("\\") >= 0
+    source: name === "" ? ""
+        : isFile ? "file:///" + name.split("\\").join("/")
+        : "image://icon/" + name + "?c=" + color.toString().substring(1)
 }

@@ -197,6 +197,8 @@ QJsonObject deviceJson(const dn_device &d)
         o["totalBytes"] = number(d.total_bytes);
         o["freeBytes"] = number(d.free_bytes);
     }
+    if (d.flags & DN_FLAG_VIDEO_MEMORY)
+        o["videoMemoryBytes"] = number(d.total_bytes);
     if (d.vendor_id || d.product_id) {
         o["vendorId"] = QStringLiteral("%1").arg(d.vendor_id, 4, 16, QLatin1Char('0'));
         o["productId"] = QStringLiteral("%1").arg(d.product_id, 4, 16, QLatin1Char('0'));

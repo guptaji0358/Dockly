@@ -19,6 +19,8 @@ class DockGuard : public QObject
 {
     Q_OBJECT
     Q_PROPERTY(bool enabled READ enabled WRITE setEnabled NOTIFY enabledChanged)
+    // false while the dock is off: the pointer poll timer is stopped and nothing is tracked
+    Q_PROPERTY(bool polling READ polling WRITE setPolling NOTIFY pollingChanged)
     Q_PROPERTY(QWindow *window READ window WRITE setWindow NOTIFY windowChanged)
     Q_PROPERTY(QRectF edgeZone READ edgeZone WRITE setEdgeZone NOTIFY zonesChanged)
     Q_PROPERTY(QRectF dockZone READ dockZone WRITE setDockZone NOTIFY zonesChanged)
@@ -53,6 +55,8 @@ public:
 
     bool enabled() const { return m_enabled; }
     void setEnabled(bool on);
+    bool polling() const { return m_timer.isActive(); }
+    void setPolling(bool on);
     QWindow *window() const { return m_window; }
     void setWindow(QWindow *w);
     QRectF edgeZone() const { return m_edge; }
@@ -78,6 +82,7 @@ public:
 
 signals:
     void enabledChanged();
+    void pollingChanged();
     void windowChanged();
     void zonesChanged();
     void clickThroughChanged();
