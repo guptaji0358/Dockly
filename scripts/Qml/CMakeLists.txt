@@ -65,6 +65,10 @@ qt_add_qml_module(DocklyApp
         components/StatusMark.qml
         components/EdgeSweep.qml
         components/LaunchPulse.qml
+        components/fx/DrainLine.qml
+        components/fx/DropBrackets.qml
+        components/fx/ScanLine.qml
+        components/fx/HexLattice.qml
 )
 
 # GPU effects: compiled to .qsb for every graphics API at build time.
