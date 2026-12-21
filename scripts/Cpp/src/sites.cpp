@@ -265,6 +265,8 @@ QVariantList Sites::groups(int siteIndex) const
     for (const G &g : found) {
         QVariantList links;
         for (const QString &id : m_core->queryIds(LH::ModeMembers, LH::AllCategories, QString(), g.id)) {
+            if (!m_core->placementTab(id).isEmpty()) // placed in a Deck tab: shown only there
+                continue;
             const Item it = m_core->item(id);
             const QUrl u(it.target);
             QString path = u.path();
@@ -272,6 +274,8 @@ QVariantList Sites::groups(int siteIndex) const
                 path.remove(0, 1);
             links.append(QVariantMap{{"id", id}, {"name", it.name}, {"path", byPath ? path : u.host() + u.path()}});
         }
+        if (links.isEmpty())
+            continue; // every link of this group is in a Deck tab: the group disappears from the site
         out.append(QVariantMap{{"id", g.id}, {"name", g.name}, {"links", links}});
     }
     return out;
