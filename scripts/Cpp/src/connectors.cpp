@@ -287,7 +287,7 @@ void Connectors::handle(QTcpSocket *sock, quint32 action, const QByteArray &body
         const QVariantMap asked = o.toVariantMap();
         if (!m_core->sites()->saveSite({{"name", asked.value("name")}, {"hosts", asked.value("hosts")},
                                         {"groupBy", asked.value("groupBy")}})) {
-            respond(sock, 400, R"({"ok":false,"error":"a site needs a name and a host"})", origin);
+            respond(sock, 400, R"({"ok":false,"error":"a site needs a name and a host that no other site covers"})", origin);
             return;
         }
         const int organized = m_core->sites()->organizeAll();

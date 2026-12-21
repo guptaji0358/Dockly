@@ -2046,6 +2046,62 @@ private slots:
         QVERIFY(names.contains("Notes"));
     }
 
+    void siteHostsBelongToOneSiteOnly()
+    {
+        // a host covered by two rules would file its links into the first one only, so both the new
+        // and the edit path refuse a host that another site already covers
+        Sites *s = core->sites();
+        auto idOf = [s](const QString &name) {
+            for (const QVariant &v : s->list())
+                if (v.toMap()["name"].toString() == name)
+                    return v.toMap()["id"].toString();
+            return QString();
+        };
+        QVERIFY(s->saveSite({{"name", "Alpha"}, {"hosts", "alpha-rule.example"}}));
+        QVERIFY(s->saveSite({{"name", "Beta"}, {"hosts", "beta-rule.example"}}));
+        const QString alpha = idOf("Alpha"), beta = idOf("Beta");
+        QVERIFY(!alpha.isEmpty() && !beta.isEmpty());
+
+        // add path
+        QVERIFY(!s->saveSite({{"name", "Gamma"}, {"hosts", "alpha-rule.example"}}));
+        QCOMPARE(idOf("Gamma"), QString());
+        QCOMPARE(s->hostConflict("alpha-rule.example", QString()), QString("Alpha"));
+
+        // edit path: Beta may not take Alpha's host, and keeps its own hosts unchanged
+        QVERIFY(!s->saveSite({{"id", beta}, {"name", "Beta"}, {"hosts", "alpha-rule.example, beta-rule.example"}}));
+        QCOMPARE(s->hostConflict("alpha-rule.example", beta), QString("Alpha"));
+        for (const QVariant &v : s->list())
+            if (v.toMap()["id"].toString() == beta)
+                QCOMPARE(v.toMap()["hostsText"].toString(), QString("beta-rule.example"));
+
+        // a site can still be edited and keep its own host
+        QVERIFY(s->saveSite({{"id", alpha}, {"name", "Alpha"}, {"hosts", "alpha-rule.example"}}));
+        QCOMPARE(s->hostConflict("alpha-rule.example", alpha), QString());
+
+        s->removeSite(alpha);
+        s->removeSite(beta);
+    }
+
+    void removingASiteRefreshesTheModels()
+    {
+        // R-24: removing a rule turns its group into an ordinary collection, so the item model must rebuild too
+        Sites *s = core->sites();
+        QVERIFY(s->saveSite({{"name", "Delta"}, {"hosts", "delta-rule.example"}}));
+        QString delta;
+        for (const QVariant &v : s->list())
+            if (v.toMap()["name"].toString() == "Delta")
+                delta = v.toMap()["id"].toString();
+        QVERIFY(!delta.isEmpty());
+
+        QSignalSpy sitesSpy(s, &Sites::changed);
+        QSignalSpy itemsSpy(core, &AppCore::itemsChanged);
+        s->removeSite(delta);
+        QCOMPARE(sitesSpy.count(), 1);
+        QVERIFY(itemsSpy.count() >= 1);
+        for (const QVariant &v : s->list())
+            QVERIFY(v.toMap()["id"].toString() != delta);
+    }
+
     void importersAreSafeToCall()
     {
         Connectors *cn = core->connectors();

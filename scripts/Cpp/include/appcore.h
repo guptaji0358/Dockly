@@ -230,6 +230,7 @@ public:
     Q_INVOKABLE QString pickColor(const QString &initial);
 
     static LH::Status computeStatus(const Item &it);
+    void notifyItemsChanged() { changed(); } // for Sites: a rule removal changes what the collections are
     QString createSiteGroup(const QString &name);       // a collection Dockly manages for a site
     static LH::Status quickStatus(const Item &it);      // never waits on a network share
     static bool isNetworkTarget(const QString &target); // UNC path or mapped network drive

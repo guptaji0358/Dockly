@@ -72,6 +72,15 @@ AppDialog {
 
     Text { textFormat: Text.PlainText; text: "Links on these websites belong to it"; color: dlg.th.subtext }
     Field { id: hostsField; placeholderText: "chatgpt.com, chat.openai.com" }
+    // a website can belong to one site only; the links of the others would never be filed here
+    Text {
+        Layout.fillWidth: true
+        textFormat: Text.PlainText
+        wrapMode: Text.Wrap
+        color: dlg.th.missing
+        visible: text !== ""
+        text: dlg.hostConflictText()
+    }
 
     Text { textFormat: Text.PlainText; text: "Group its links"; color: dlg.th.subtext }
     ComboBox {
@@ -247,6 +256,24 @@ AppDialog {
         Item { Layout.fillWidth: true }
     }
 
+    ChoiceDialog { id: choice }
+
+    function hostConflictText() {
+        const other = core.sites.hostConflict(hostsField.text, dlg.siteId)
+        return other === "" ? "" : "\"" + other + "\" already covers one of these websites. Remove it there or here."
+    }
+
+    function askDelete() {
+        const doDelete = () => { core.sites.removeSite(dlg.siteId); dlg.close() }
+        if (!core.settings.values.confirmDelete) {
+            doDelete()
+            return
+        }
+        choice.ask("Delete site", "Delete the site \"" + nameField.text.trim() + "\"?\n\n"
+                   + "Its links stay in your library; the groups it made become ordinary collections.",
+                   ["Delete", "Cancel"], k => { if (k === 0) doDelete() }, 0)
+    }
+
     SiteIconPromptDialog {
         id: iconPrompt
         onPicked: path => { dlg.pickedImage = path; dlg.removeImage = false }
@@ -260,14 +287,14 @@ AppDialog {
             visible: dlg.editing
             text: "Delete site"
             danger: true
-            onClicked: { core.sites.removeSite(dlg.siteId); dlg.close() }
+            onClicked: dlg.askDelete()
         }
         Item { Layout.fillWidth: true }
         AppButton { text: "Cancel"; onClicked: dlg.close() }
         AppButton {
             text: "Save"
             primary: true
-            enabled: nameField.text.trim() !== "" && hostsField.text.trim() !== ""
+            enabled: nameField.text.trim() !== "" && hostsField.text.trim() !== "" && dlg.hostConflictText() === ""
             onClicked: {
                 const ok = core.sites.saveSite({
                     id: dlg.siteId, name: nameField.text, hosts: hostsField.text,
