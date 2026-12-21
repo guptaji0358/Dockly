@@ -61,7 +61,25 @@ QString normalizeUrl(const QString &raw) // native/src/add_item.rs
 
 bool isValidWebUrl(const QString &target)
 {
-    const QUrl u(target, QUrl::StrictMode);
+    // Browsers accept spaces, braces, quotes and non-ASCII letters after the host and percent-encode them,
+    // but QUrl StrictMode rejects them. Encode only the part after the host, so a bad host still fails.
+    QString t = target.trimmed();
+    const int schemeEnd = t.indexOf(QLatin1String("://"));
+    if (schemeEnd >= 0) {
+        int tail = schemeEnd + 3;
+        while (tail < t.size() && !QStringLiteral("/?#").contains(t.at(tail)))
+            ++tail;
+        static const QByteArray unsafe("\"<>\\^`{|}");
+        QString encoded;
+        for (const unsigned char b : t.mid(tail).toUtf8()) {
+            if (b <= 0x20 || b >= 0x7F || unsafe.contains(char(b)))
+                encoded += QStringLiteral("%%1").arg(int(b), 2, 16, QLatin1Char('0')).toUpper();
+            else
+                encoded += QChar(b);
+        }
+        t = t.left(tail) + encoded;
+    }
+    const QUrl u(t, QUrl::StrictMode);
     const QString scheme = u.scheme().toLower();
     return u.isValid() && !u.host().isEmpty()
            && (scheme == "http" || scheme == "https" || scheme == "ftp" || scheme == "vscode");

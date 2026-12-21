@@ -88,7 +88,7 @@ public:
 private:
     QSqlDatabase lib() const { return QSqlDatabase::database(m_libConn); }
     QSqlDatabase cat() const { return QSqlDatabase::database(m_catConn); }
-    static QString likePattern(const QString &s);
+    static QString globText(const QString &s);
     static QVariantList runCatalogQuery(QSqlQuery &q);
 
     // one connection pair per instance, so several databases (e.g. tests) never share a connection name

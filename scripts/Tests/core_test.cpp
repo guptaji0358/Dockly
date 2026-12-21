@@ -1514,6 +1514,40 @@ private slots:
         QCOMPARE(m.count(), 0); // '_' is literal, not a wildcard
     }
 
+    void nonAsciiSearchIgnoresCase()
+    {
+        const QString cyr = core->addItem(LH::Web, "Привет Мир", "https://cyr.example");
+        const QString acc = core->addItem(LH::Web, "Élan Café", "https://acc.example");
+        QVERIFY(!cyr.isEmpty() && !acc.isEmpty());
+        auto found = [&](const char *needle) {
+            return core->queryIds(LH::ModeCategory, LH::Web, QString::fromUtf8(needle), {});
+        };
+        QVERIFY(found("привет").contains(cyr));          // lower-case query, capitalised name
+        QVERIFY(found("ПРИВЕТ МИР").contains(cyr));       // upper-case query
+        QVERIFY(found("мир").contains(cyr));
+        QVERIFY(found("élan").contains(acc));             // accented capital vs lower-case query
+        QVERIFY(found("CAFÉ").contains(acc));
+        QVERIFY(found("cyr.example").contains(cyr));      // ASCII still works
+        QVERIFY(!found("привет").contains(acc));
+        QCOMPARE(found("пока").size(), 0);
+        QCOMPARE(found("*").size(), 0);                    // wildcard characters stay literal
+        QCOMPARE(found("[").size(), 0);
+    }
+
+    void urlsWithSpacesAndBracesAreValid()
+    {
+        const QString spaced = core->addItem(LH::Web, "spaced", "https://example.com/my page");
+        const QString braces = core->addItem(LH::Web, "braces", "https://example.com/a{b}?q=[1]&x=\"y\"");
+        const QString unicode = core->addItem(LH::Web, "unicode", "https://example.com/Привет");
+        const QString badHost = core->addItem(LH::Web, "bad host", "https://exa mple.com/path");
+        QVERIFY(!spaced.isEmpty() && !braces.isEmpty() && !unicode.isEmpty() && !badHost.isEmpty());
+        QCOMPARE(core->item(spaced).status, LH::Normal);
+        QCOMPARE(core->item(braces).status, LH::Normal);
+        QCOMPARE(core->item(unicode).status, LH::Normal);
+        QCOMPARE(core->item(badHost).status, LH::Warning); // the host itself is still checked strictly
+        QCOMPARE(core->item(spaced).target, QString("https://example.com/my page")); // stored text is unchanged
+    }
+
     // ---- audit regressions --------------------------------------------------------------
 
     void removingACardNeverDeletesForeignFiles()
