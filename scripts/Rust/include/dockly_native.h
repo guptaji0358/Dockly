@@ -86,6 +86,7 @@ typedef struct dn_memory_info {
 #define DN_FLAG_REMOVABLE 4u /* removable or optical drive */
 #define DN_FLAG_REMOTE 8u    /* network drive; not queried further */
 #define DN_FLAG_HAS_SIZE 16u /* total_bytes and free_bytes are valid */
+#define DN_FLAG_VIDEO_MEMORY 32u /* DISPLAY: total_bytes is dedicated video memory (DXGI); free_bytes is 0 */
 
 #define DN_NAME_LEN 256
 #define DN_ID_LEN 512

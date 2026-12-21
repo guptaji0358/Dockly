@@ -87,7 +87,7 @@ mod os {
         fn CM_Unregister_Notification(handle: isize) -> u32;
     }
 
-    unsafe extern "system" fn on_event(_: isize, context: *const Counters, action: u32, _: *const u8, _: u32) -> u32 {
+    pub(super) unsafe extern "system" fn on_event(_: isize, context: *const Counters, action: u32, _: *const u8, _: u32) -> u32 {
         // SAFETY: `context` is the boxed `Counters` of a live `Watch`: unregistering, which waits
         // for running callbacks, happens before the box is freed. Only atomics are touched.
         if let Some(counters) = unsafe { context.as_ref() } {
@@ -208,6 +208,22 @@ mod tests {
         let c = Counters::default();
         for action in [7, 8, 8, 9, 0, 42] {
             c.record(action);
+        }
+        assert_eq!((c.arrivals.load(Relaxed), c.removals.load(Relaxed)), (2, 1));
+    }
+
+    /// Drives the real Windows callback with the action codes Windows sends, as the registration
+    /// would. This tests the counting path only; it does not prove that Windows delivers an event.
+    #[cfg(windows)]
+    #[test]
+    fn windows_callback_counts_arrivals_and_removals() {
+        let c = Counters::default();
+        // SAFETY: `c` outlives the call, and the callback only reads the context and touches atomics.
+        unsafe {
+            for action in [8, 8, 9, 0] {
+                os::on_event(0, &c, action, std::ptr::null(), 0);
+            }
+            os::on_event(0, std::ptr::null(), 8, std::ptr::null(), 0); // null context is ignored
         }
         assert_eq!((c.arrivals.load(Relaxed), c.removals.load(Relaxed)), (2, 1));
     }

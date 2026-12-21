@@ -1,5 +1,7 @@
 //! The Windows calls behind the device inventory: volume APIs and the Configuration Manager.
 
+use std::ffi::c_void;
+
 use super::*;
 use crate::ffi::{ERR_ARG, ERR_OS};
 
@@ -51,6 +53,94 @@ extern "system" {
     ) -> i32;
     fn GetDiskFreeSpaceExW(root: *const u16, available: *mut u64, total: *mut u64, free: *mut u64) -> i32;
     fn SetThreadErrorMode(mode: u32, old: *mut u32) -> i32;
+}
+
+#[link(name = "dxgi")]
+extern "system" {
+    fn CreateDXGIFactory1(riid: *const Guid, factory: *mut *mut c_void) -> i32;
+}
+
+/// `GUID` in memory order.
+#[repr(C)]
+struct Guid {
+    data1: u32,
+    data2: u16,
+    data3: u16,
+    data4: [u8; 8],
+}
+
+/// IID_IDXGIFactory1 {770aae78-f26f-4dba-a829-253c83d1b387}.
+const IID_FACTORY1: Guid =
+    Guid { data1: 0x770a_ae78, data2: 0xf26f, data3: 0x4dba, data4: [0xa8, 0x29, 0x25, 0x3c, 0x83, 0xd1, 0xb3, 0x87] };
+const DXGI_ERROR_NOT_FOUND: i32 = 0x887A_0002_u32 as i32;
+const DXGI_ADAPTER_FLAG_SOFTWARE: u32 = 2;
+
+/// `DXGI_ADAPTER_DESC1`, x64 layout. Only the fields read below are used.
+#[repr(C)]
+struct AdapterDesc1 {
+    description: [u16; 128],
+    vendor_id: u32,
+    device_id: u32,
+    sub_sys_id: u32,
+    revision: u32,
+    dedicated_video_memory: usize,
+    dedicated_system_memory: usize,
+    shared_system_memory: usize,
+    luid: [u32; 2],
+    flags: u32,
+}
+const _: () = assert!(std::mem::size_of::<AdapterDesc1>() == 312);
+
+/// Calls a COM method by its vtable slot. Every slot used here takes `this` as its first argument.
+///
+/// # Safety
+/// `object` must be a live COM interface pointer whose vtable has the method at `slot`, and `F`
+/// must match that method's signature.
+unsafe fn com<F: Copy>(object: *mut c_void, slot: usize) -> F {
+    // SAFETY: a COM object starts with its vtable pointer, and the caller guarantees `slot` exists.
+    unsafe {
+        let vtable = *(object as *const *const *const c_void);
+        std::mem::transmute_copy::<*const c_void, F>(&*vtable.add(slot))
+    }
+}
+
+/// (vendor id, device id, dedicated video memory) of each hardware adapter. Software adapters
+/// (the basic render driver) are left out. An empty list when DXGI is unavailable.
+fn dxgi_adapters() -> Vec<(u16, u16, u64)> {
+    type Factory = *mut c_void;
+    type Enum = unsafe extern "system" fn(*mut c_void, u32, *mut *mut c_void) -> i32;
+    type Desc = unsafe extern "system" fn(*mut c_void, *mut AdapterDesc1) -> i32;
+    type Release = unsafe extern "system" fn(*mut c_void) -> u32;
+
+    let mut adapters = Vec::new();
+    let mut factory: Factory = std::ptr::null_mut();
+    // SAFETY: the IID is a constant and the out-pointer is writable.
+    if unsafe { CreateDXGIFactory1(&IID_FACTORY1, &mut factory) } < 0 || factory.is_null() {
+        return adapters;
+    }
+    for index in 0.. {
+        let mut adapter: *mut c_void = std::ptr::null_mut();
+        // SAFETY: slot 12 is IDXGIFactory1::EnumAdapters1, a live factory, a writable out-pointer.
+        let status = unsafe { com::<Enum>(factory, 12)(factory, index, &mut adapter) };
+        if status == DXGI_ERROR_NOT_FOUND || status < 0 || adapter.is_null() {
+            break; // past the last adapter, or an error: keep what was read
+        }
+        let mut desc = std::mem::MaybeUninit::<AdapterDesc1>::zeroed();
+        // SAFETY: slot 10 is IDXGIAdapter1::GetDesc1, which writes one AdapterDesc1.
+        let ok = unsafe { com::<Desc>(adapter, 10)(adapter, desc.as_mut_ptr()) } >= 0;
+        if ok {
+            // SAFETY: GetDesc1 succeeded, so the struct is fully written.
+            let desc = unsafe { desc.assume_init() };
+            if desc.flags & DXGI_ADAPTER_FLAG_SOFTWARE == 0 {
+                adapters.push((desc.vendor_id as u16, desc.device_id as u16, desc.dedicated_video_memory as u64));
+            }
+        }
+        // SAFETY: slot 2 is IUnknown::Release; the adapter reference returned above is released once.
+        unsafe { com::<Release>(adapter, 2)(adapter) };
+    }
+    // SAFETY: slot 2 is IUnknown::Release; the factory reference is released once.
+    unsafe { com::<Release>(factory, 2)(factory) };
+    adapters
 }
 
 fn wide(text: &str) -> Vec<u16> {
@@ -166,6 +256,8 @@ fn property(node: u32, which: u32) -> String {
 
 fn present(kind: u32, filter: &str, how: u32) -> Result<Vec<Device>, i32> {
     let ids = id_list(&wide(filter), how | FILTER_PRESENT)?;
+    // display adapters are matched to DXGI by PCI vendor and device id; empty when DXGI is missing
+    let mut adapters = if kind == DISPLAY { dxgi_adapters() } else { Vec::new() };
     let mut found = Vec::new();
     for id in split_wide_list(&ids) {
         let terminated: Vec<u16> = id.iter().copied().chain([0]).collect();
@@ -184,8 +276,10 @@ fn present(kind: u32, filter: &str, how: u32) -> Result<Vec<Device>, i32> {
         }
         let text = from_wide(id);
         let mut device = Device::new(kind);
-        device.vendor_id = hex_after(&text, "VID_");
-        device.product_id = hex_after(&text, "PID_");
+        // display ids are PCI\VEN_xxxx&DEV_xxxx, not USB\VID_ and PID_
+        let (vendor, product) = if kind == DISPLAY { ("VEN_", "DEV_") } else { ("VID_", "PID_") };
+        device.vendor_id = hex_after(&text, vendor);
+        device.product_id = hex_after(&text, product);
         let (mut status, mut problem) = (0, 0);
         // SAFETY: two writable u32s.
         if unsafe { CM_Get_DevNode_Status(&mut status, &mut problem, node, 0) } == CR_SUCCESS {
@@ -195,6 +289,13 @@ fn present(kind: u32, filter: &str, how: u32) -> Result<Vec<Device>, i32> {
             if status & DN_HAS_PROBLEM != 0 {
                 device.flags |= PROBLEM;
                 device.problem = problem;
+            }
+        }
+        if kind == DISPLAY {
+            if let Some(at) = adapters.iter().position(|a| a.0 == device.vendor_id && a.1 == device.product_id) {
+                let (_, _, memory) = adapters.remove(at);
+                device.flags |= VIDEO_MEMORY;
+                device.total_bytes = memory;
             }
         }
         put(&mut device.id, &text);
