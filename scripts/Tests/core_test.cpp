@@ -17,6 +17,7 @@
 #include "browserdiscovery.h"
 #include "pyhelper.h"
 #include "hotkey.h"
+#include "dockguard.h"
 #include "tray.h"
 #include "soundmanager.h"
 #include <QMenu>
@@ -1003,6 +1004,24 @@ private slots:
 #endif
     }
 
+    // R-27: the pointer poll must stop while the dock is off and restart when it is turned on
+    void dockGuardPollsOnlyWhileDockIsOn()
+    {
+        DockGuard g;
+        QVERIFY(g.polling()); // default: a dock that has not been told otherwise is polled
+        QSignalSpy spy(&g, &DockGuard::pollingChanged);
+        g.setPolling(false);
+        QVERIFY(!g.polling());
+        QCOMPARE(spy.count(), 1);
+        g.setPolling(false); // no change, no signal
+        QCOMPARE(spy.count(), 1);
+        g.setPolling(true);
+        QVERIFY(g.polling());
+        QCOMPARE(spy.count(), 2);
+        g.setPolling(true);
+        QCOMPARE(spy.count(), 2);
+    }
+
     void droppedOnCollectionLandsInIt()
     {
         const QString col = core->createCollection("Drop target");
@@ -1493,6 +1512,40 @@ private slots:
         QCOMPARE(m.count(), 1);
         m.setSearch("e_a");
         QCOMPARE(m.count(), 0); // '_' is literal, not a wildcard
+    }
+
+    void nonAsciiSearchIgnoresCase()
+    {
+        const QString cyr = core->addItem(LH::Web, "Привет Мир", "https://cyr.example");
+        const QString acc = core->addItem(LH::Web, "Élan Café", "https://acc.example");
+        QVERIFY(!cyr.isEmpty() && !acc.isEmpty());
+        auto found = [&](const char *needle) {
+            return core->queryIds(LH::ModeCategory, LH::Web, QString::fromUtf8(needle), {});
+        };
+        QVERIFY(found("привет").contains(cyr));          // lower-case query, capitalised name
+        QVERIFY(found("ПРИВЕТ МИР").contains(cyr));       // upper-case query
+        QVERIFY(found("мир").contains(cyr));
+        QVERIFY(found("élan").contains(acc));             // accented capital vs lower-case query
+        QVERIFY(found("CAFÉ").contains(acc));
+        QVERIFY(found("cyr.example").contains(cyr));      // ASCII still works
+        QVERIFY(!found("привет").contains(acc));
+        QCOMPARE(found("пока").size(), 0);
+        QCOMPARE(found("*").size(), 0);                    // wildcard characters stay literal
+        QCOMPARE(found("[").size(), 0);
+    }
+
+    void urlsWithSpacesAndBracesAreValid()
+    {
+        const QString spaced = core->addItem(LH::Web, "spaced", "https://example.com/my page");
+        const QString braces = core->addItem(LH::Web, "braces", "https://example.com/a{b}?q=[1]&x=\"y\"");
+        const QString unicode = core->addItem(LH::Web, "unicode", "https://example.com/Привет");
+        const QString badHost = core->addItem(LH::Web, "bad host", "https://exa mple.com/path");
+        QVERIFY(!spaced.isEmpty() && !braces.isEmpty() && !unicode.isEmpty() && !badHost.isEmpty());
+        QCOMPARE(core->item(spaced).status, LH::Normal);
+        QCOMPARE(core->item(braces).status, LH::Normal);
+        QCOMPARE(core->item(unicode).status, LH::Normal);
+        QCOMPARE(core->item(badHost).status, LH::Warning); // the host itself is still checked strictly
+        QCOMPARE(core->item(spaced).target, QString("https://example.com/my page")); // stored text is unchanged
     }
 
     // ---- audit regressions --------------------------------------------------------------
@@ -2025,6 +2078,62 @@ private slots:
         for (const QString &id : core->queryIds(LH::ModeCategory, LH::Collection, {}, {}))
             names << core->item(id).name;
         QVERIFY(names.contains("Notes"));
+    }
+
+    void siteHostsBelongToOneSiteOnly()
+    {
+        // a host covered by two rules would file its links into the first one only, so both the new
+        // and the edit path refuse a host that another site already covers
+        Sites *s = core->sites();
+        auto idOf = [s](const QString &name) {
+            for (const QVariant &v : s->list())
+                if (v.toMap()["name"].toString() == name)
+                    return v.toMap()["id"].toString();
+            return QString();
+        };
+        QVERIFY(s->saveSite({{"name", "Alpha"}, {"hosts", "alpha-rule.example"}}));
+        QVERIFY(s->saveSite({{"name", "Beta"}, {"hosts", "beta-rule.example"}}));
+        const QString alpha = idOf("Alpha"), beta = idOf("Beta");
+        QVERIFY(!alpha.isEmpty() && !beta.isEmpty());
+
+        // add path
+        QVERIFY(!s->saveSite({{"name", "Gamma"}, {"hosts", "alpha-rule.example"}}));
+        QCOMPARE(idOf("Gamma"), QString());
+        QCOMPARE(s->hostConflict("alpha-rule.example", QString()), QString("Alpha"));
+
+        // edit path: Beta may not take Alpha's host, and keeps its own hosts unchanged
+        QVERIFY(!s->saveSite({{"id", beta}, {"name", "Beta"}, {"hosts", "alpha-rule.example, beta-rule.example"}}));
+        QCOMPARE(s->hostConflict("alpha-rule.example", beta), QString("Alpha"));
+        for (const QVariant &v : s->list())
+            if (v.toMap()["id"].toString() == beta)
+                QCOMPARE(v.toMap()["hostsText"].toString(), QString("beta-rule.example"));
+
+        // a site can still be edited and keep its own host
+        QVERIFY(s->saveSite({{"id", alpha}, {"name", "Alpha"}, {"hosts", "alpha-rule.example"}}));
+        QCOMPARE(s->hostConflict("alpha-rule.example", alpha), QString());
+
+        s->removeSite(alpha);
+        s->removeSite(beta);
+    }
+
+    void removingASiteRefreshesTheModels()
+    {
+        // R-24: removing a rule turns its group into an ordinary collection, so the item model must rebuild too
+        Sites *s = core->sites();
+        QVERIFY(s->saveSite({{"name", "Delta"}, {"hosts", "delta-rule.example"}}));
+        QString delta;
+        for (const QVariant &v : s->list())
+            if (v.toMap()["name"].toString() == "Delta")
+                delta = v.toMap()["id"].toString();
+        QVERIFY(!delta.isEmpty());
+
+        QSignalSpy sitesSpy(s, &Sites::changed);
+        QSignalSpy itemsSpy(core, &AppCore::itemsChanged);
+        s->removeSite(delta);
+        QCOMPARE(sitesSpy.count(), 1);
+        QVERIFY(itemsSpy.count() >= 1);
+        for (const QVariant &v : s->list())
+            QVERIFY(v.toMap()["id"].toString() != delta);
     }
 
     void importersAreSafeToCall()

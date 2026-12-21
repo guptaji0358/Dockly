@@ -144,11 +144,29 @@ bool Database::open(const QString &dir)
     return true;
 }
 
-QString Database::likePattern(const QString &s)
+// SQLite's LIKE folds case for ASCII letters only, so "привет" never found "Привет". GLOB is case-sensitive
+// but has character classes, so every letter with a case variant becomes "[xX]" and matches both cases.
+// Returns the needle as a GLOB body with its wildcards escaped; callers add the surrounding '*'.
+QString Database::globText(const QString &s)
 {
-    QString e = s;
-    e.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-    return '%' + e + '%';
+    QString out;
+    for (const QChar c : s) {
+        if (c == QLatin1Char('*') || c == QLatin1Char('?') || c == QLatin1Char('[')) {
+            out += QLatin1Char('[') + c + QLatin1Char(']');
+            continue;
+        }
+        const QChar lo = c.toLower(), up = c.toUpper();
+        if (lo == c && up == c) {
+            out += c;
+            continue;
+        }
+        QString cls;
+        for (const QChar v : {c, lo, up})
+            if (!cls.contains(v))
+                cls += v;
+        out += QLatin1Char('[') + cls + QLatin1Char(']');
+    }
+    return out;
 }
 
 // ---------------------------------------------------------------------------
@@ -199,15 +217,14 @@ QStringList Database::queryIds(int mode, int category, const QString &search, co
     const QString wantTag = tag.trimmed().toLower();
     auto addSearch = [&](const QString &prefix) {
         if (!wantTag.isEmpty()) { // tags are stored as "a,b,c": match the whole tag between commas
-            where += QStringLiteral(" AND (',' || %1tags || ',') LIKE ? ESCAPE '\\'").arg(prefix);
-            QString e = wantTag;
-            e.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_");
-            binds << QStringLiteral("%,") + e + QStringLiteral(",%");
+            where += QStringLiteral(" AND (',' || %1tags || ',') GLOB ?").arg(prefix);
+            binds << QStringLiteral("*,") + globText(wantTag) + QStringLiteral(",*");
         }
         if (needle.isEmpty())
             return;
-        where += QStringLiteral(" AND (%1name LIKE ? ESCAPE '\\' OR %1target LIKE ? ESCAPE '\\' OR %1tags LIKE ? ESCAPE '\\')").arg(prefix);
-        binds << likePattern(needle) << likePattern(needle) << likePattern(needle);
+        where += QStringLiteral(" AND (%1name GLOB ? OR %1target GLOB ? OR %1tags GLOB ?)").arg(prefix);
+        const QString pat = QLatin1Char('*') + globText(needle) + QLatin1Char('*');
+        binds << pat << pat << pat;
     };
 
     switch (mode) {
@@ -834,9 +851,10 @@ QVariantList Database::catalog(const QString &search, int limit) const
         q.prepare("SELECT name,target,publisher,version,install_dir,sources,args FROM apps ORDER BY name COLLATE NOCASE LIMIT ?");
     } else {
         q.prepare("SELECT name,target,publisher,version,install_dir,sources,args FROM apps"
-                  " WHERE name LIKE ? ESCAPE '\\' OR publisher LIKE ? ESCAPE '\\' ORDER BY name COLLATE NOCASE LIMIT ?");
-        q.addBindValue(likePattern(needle));
-        q.addBindValue(likePattern(needle));
+                  " WHERE name GLOB ? OR publisher GLOB ? ORDER BY name COLLATE NOCASE LIMIT ?");
+        const QString pat = QLatin1Char('*') + globText(needle) + QLatin1Char('*');
+        q.addBindValue(pat);
+        q.addBindValue(pat);
     }
     q.addBindValue(limit);
     return runCatalogQuery(q);

@@ -82,6 +82,24 @@ void DockGuard::setEnabled(bool on)
     emit enabledChanged();
 }
 
+// The dock is off: stop the 100 ms pointer poll. Turning it back on restarts the poll from the current pointer
+// position, so the first tick does not read the time spent off as a fast pointer movement.
+void DockGuard::setPolling(bool on)
+{
+    if (polling() == on)
+        return;
+    if (on) {
+        m_last = QCursor::pos();
+        m_idlePos = m_last;
+        m_lastMs = m_clock.elapsed();
+        m_timer.start();
+    } else {
+        m_timer.stop();
+        update(false, false);
+    }
+    emit pollingChanged();
+}
+
 void DockGuard::setWindow(QWindow *w)
 {
     if (m_window == w)

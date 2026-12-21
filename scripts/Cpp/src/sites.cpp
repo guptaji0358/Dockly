@@ -403,20 +403,45 @@ void Sites::applyImage(Site &s, const QVariantMap &in) const
         s.image = dest;
 }
 
+QStringList Sites::parseHosts(const QVariant &h) const
+{
+    const QStringList raw = h.typeId() == QMetaType::QString ? h.toString().split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts)
+                                                              : h.toStringList();
+    QStringList out;
+    for (const QString &x : raw) {
+        const QString n = normalizeHost(x);
+        if (!n.isEmpty() && !out.contains(n))
+            out << n;
+    }
+    return out;
+}
+
+QString Sites::hostConflict(const QVariant &hosts, const QString &selfId) const
+{
+    const QStringList mine = parseHosts(hosts);
+    for (const Site &other : m_sites) {
+        if (!selfId.isEmpty() && other.id == selfId)
+            continue;
+        for (const QString &theirs : other.hosts)
+            for (const QString &h : mine)
+                // same rule as siteForUrl: a host covers its subdomains, so either one covering the other clashes
+                if (dn_site_host_matches(Rust::units(h), Rust::length(h), Rust::units(theirs), Rust::length(theirs)) == 1
+                    || dn_site_host_matches(Rust::units(theirs), Rust::length(theirs), Rust::units(h), Rust::length(h)) == 1)
+                    return other.name;
+    }
+    return {};
+}
+
 bool Sites::saveSite(const QVariantMap &in)
 {
     Site s;
     s.name = in.value("name").toString().trimmed();
-    const QVariant h = in.value("hosts");
-    const QStringList raw = h.typeId() == QMetaType::QString ? h.toString().split(QRegularExpression("[,;\\s]+"), Qt::SkipEmptyParts)
-                                                              : h.toStringList();
-    for (const QString &x : raw) {
-        const QString n = normalizeHost(x);
-        if (!n.isEmpty() && !s.hosts.contains(n))
-            s.hosts << n;
-    }
+    s.hosts = parseHosts(in.value("hosts"));
     if (s.name.isEmpty() || s.hosts.isEmpty())
         return false;
+    s.id = in.value("id").toString();
+    if (!hostConflict(QVariant::fromValue(s.hosts), s.id).isEmpty())
+        return false; // the dialog shows which site already has the host
     const QString gb = in.value("groupBy").toString();
     s.groupBy = (gb == QLatin1String("path") || gb == QLatin1String("subdomain")) ? gb : QStringLiteral("none");
     s.autoFile = in.value("autoFile", true).toBool();
@@ -425,7 +450,6 @@ bool Sites::saveSite(const QVariantMap &in)
     if (s.icon.isEmpty())
         s.icon = QStringLiteral("web");
     s.color = in.value("color", QStringLiteral("#4C8DFF")).toString();
-    s.id = in.value("id").toString();
 
     bool replaced = false;
     for (Site &old : m_sites)
@@ -457,6 +481,7 @@ void Sites::removeSite(const QString &id)
             break;
         }
     save();
+    m_core->notifyItemsChanged(); // its group is an ordinary collection now: the item model must rebuild
     emit changed();
 }
 
