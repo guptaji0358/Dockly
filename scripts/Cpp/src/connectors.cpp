@@ -45,44 +45,19 @@ bool isHttpUrl(const QString &s)
     return u.isValid() && !u.host().isEmpty() && (scheme == "http" || scheme == "https");
 }
 
-QString bookmarksFile(const QString &browser)
+// The Chromium browsers' User Data folder (a profile folder has a Bookmarks file inside it).
+QString chromiumUserData(const QString &browser)
 {
     const QString local = qEnvironmentVariable("LOCALAPPDATA");
     if (local.isEmpty())
         return {};
-    QString rel;
     if (browser == "chrome")
-        rel = "/Google/Chrome/User Data/Default/Bookmarks";
-    else if (browser == "edge")
-        rel = "/Microsoft/Edge/User Data/Default/Bookmarks";
-    else if (browser == "brave")
-        rel = "/BraveSoftware/Brave-Browser/User Data/Default/Bookmarks";
-    else
-        return {};
-    return local + rel;
-}
-
-void walkBookmarks(const QJsonObject &node, const QString &folder, QVariantList &out)
-{
-    if (node.value("type").toString() == "url") {
-        const QString url = node.value("url").toString();
-        if (isHttpUrl(url))
-            out.append(entry(node.value("name").toString(), url, folder));
-        return;
-    }
-    const QString name = node.value("name").toString();
-    const QString here = folder.isEmpty() ? name : folder + " / " + name;
-    for (const QJsonValue &c : node.value("children").toArray())
-        walkBookmarks(c.toObject(), here, out);
-}
-
-// "file:///c%3A/Users/me/proj" -> "C:/Users/me/proj"
-QString localPathFromUri(const QString &uri)
-{
-    const QUrl u(uri);
-    if (u.scheme() != "file")
-        return {};
-    return u.toLocalFile();
+        return local + "/Google/Chrome/User Data";
+    if (browser == "edge")
+        return local + "/Microsoft/Edge/User Data";
+    if (browser == "brave")
+        return local + "/BraveSoftware/Brave-Browser/User Data";
+    return {};
 }
 } // namespace
 
@@ -398,71 +373,19 @@ void Connectors::openExtensionFolder()
 
 QStringList Connectors::installedBrowsers() const
 {
+    // only whether a profile with bookmarks exists; the Python helper reads them
     QStringList out;
-    for (const QString &b : {"chrome", "edge", "brave"})
-        if (QFile::exists(bookmarksFile(b)))
-            out << b;
-    return out;
-}
-
-QVariantList Connectors::browserBookmarks(const QString &browser) const
-{
-    return bookmarksFromFile(bookmarksFile(browser));
-}
-
-QVariantList Connectors::bookmarksFromFile(const QString &path) const
-{
-    QVariantList out;
-    if (path.isEmpty())
-        return out;
-    QFile f(path);
-    if (!f.open(QIODevice::ReadOnly))
-        return out;
-    const QJsonObject roots = QJsonDocument::fromJson(f.readAll()).object().value("roots").toObject();
-    for (const QString &key : {"bookmark_bar", "other", "synced"})
-        if (roots.contains(key))
-            walkBookmarks(roots.value(key).toObject(), {}, out);
-    return out;
-}
-
-QVariantList Connectors::vscodeRecent() const
-{
-    QVariantList out;
-    const QString db = qEnvironmentVariable("APPDATA") + "/Code/User/globalStorage/state.vscdb";
-    if (!QFile::exists(db))
-        return out;
-    // work on a copy: VS Code may be running and holding the file
-    const QString tmp = QStandardPaths::writableLocation(QStandardPaths::TempLocation) + "/dockly_vscode.vscdb";
-    QFile::remove(tmp);
-    if (!QFile::copy(db, tmp))
-        return out;
-
-    QString json;
-    {
-        QSqlDatabase conn = QSqlDatabase::addDatabase("QSQLITE", "dockly_vscode");
-        conn.setDatabaseName(tmp);
-        conn.setConnectOptions("QSQLITE_OPEN_READONLY");
-        if (conn.open()) {
-            QSqlQuery q(conn);
-            q.exec("SELECT value FROM ItemTable WHERE key='history.recentlyOpenedPathsList'");
-            if (q.next())
-                json = q.value(0).toString();
-        }
-    }
-    QSqlDatabase::removeDatabase("dockly_vscode");
-    QFile::remove(tmp);
-
-    for (const QJsonValue &v : QJsonDocument::fromJson(json.toUtf8()).object().value("entries").toArray()) {
-        const QJsonObject e = v.toObject();
-        QString path = localPathFromUri(e.value("folderUri").toString());
-        if (path.isEmpty())
-            path = localPathFromUri(e.value("workspace").toObject().value("configPath").toString());
-        if (path.isEmpty())
+    for (const QString &b : {"chrome", "edge", "brave"}) {
+        const QString data = chromiumUserData(b);
+        if (data.isEmpty())
             continue;
-        const QFileInfo fi(path);
-        const QString name = path.endsWith(".code-workspace") ? fi.completeBaseName() : (fi.fileName().isEmpty() ? path : fi.fileName());
-        // vscode://file/<path> opens the folder / workspace in VS Code itself
-        out.append(entry(name, "vscode://file/" + path, QDir::toNativeSeparators(path)));
+        // Default and Profile N folders (the same rule the Python helper uses)
+        const QStringList folders = QDir(data).entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+        for (const QString &p : folders)
+            if ((p == "Default" || p.startsWith("Profile ")) && QFile::exists(data + "/" + p + "/Bookmarks")) {
+                out << b;
+                break;
+            }
     }
     return out;
 }
@@ -471,6 +394,28 @@ bool Connectors::firefoxInstalled() const
 {
     const QString appData = qEnvironmentVariable("APPDATA");
     return !appData.isEmpty() && QFile::exists(appData + "/Mozilla/Firefox/profiles.ini");
+}
+
+void Connectors::reportSkipped(int skipped, const QString &what) const
+{
+    // the count is shown to the user; entries past the limit are never imported silently
+    if (skipped > 0)
+        m_core->message(QStringLiteral("%1: %2 more were left out, because one import keeps at most 20000.")
+                            .arg(what).arg(skipped));
+}
+
+void Connectors::fetchBrowser(const QString &browser)
+{
+    if (chromiumUserData(browser).isEmpty()) {
+        emit browserReady(browser, {}, QStringLiteral("Unknown browser."), 0);
+        return;
+    }
+    PyHelper::run(this, browser, [this, browser](const PyHelper::Result &result) {
+        const bool none = result.error.isEmpty() && result.entries.isEmpty();
+        reportSkipped(result.skipped, browser + " bookmarks");
+        emit browserReady(browser, result.entries,
+                          none ? QStringLiteral("No bookmarks were found.") : result.error, result.skipped);
+    });
 }
 
 void Connectors::fetchFirefox()
@@ -483,7 +428,19 @@ void Connectors::fetchFirefox()
         m_firefoxBusy = false;
         emit firefoxBusyChanged();
         const bool none = result.error.isEmpty() && result.entries.isEmpty();
-        emit firefoxReady(result.entries, none ? QStringLiteral("No Firefox bookmarks were found.") : result.error);
+        reportSkipped(result.skipped, QStringLiteral("Firefox bookmarks"));
+        emit firefoxReady(result.entries, none ? QStringLiteral("No Firefox bookmarks were found.") : result.error,
+                          result.skipped);
+    });
+}
+
+void Connectors::fetchVscode()
+{
+    PyHelper::run(this, QStringLiteral("vscode"), [this](const PyHelper::Result &result) {
+        const bool none = result.error.isEmpty() && result.entries.isEmpty();
+        reportSkipped(result.skipped, QStringLiteral("VS Code projects"));
+        emit vscodeReady(result.entries, none ? QStringLiteral("No recent VS Code projects were found.") : result.error,
+                         result.skipped);
     });
 }
 
@@ -492,36 +449,18 @@ void Connectors::fetchGithub(const QString &userIn)
     const QString user = userIn.trimmed();
     static const QRegularExpression valid("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$");
     if (!valid.match(user).hasMatch()) {
-        emit githubReady({}, QStringLiteral("That doesn't look like a GitHub username."));
+        emit githubReady({}, QStringLiteral("That doesn't look like a GitHub username."), 0);
         return;
     }
     m_busy = true;
     emit busyChanged();
-
-    const QUrl url(QStringLiteral("https://api.github.com/users/%1/repos?per_page=100&sort=updated").arg(user));
-    httpGet(url, QStringLiteral("Dockly/%1").arg(m_core->version()), this, [this, user](const HttpResult &r) {
+    // the Python helper pages through every public repository (up to 10000) and reports its own errors
+    PyHelper::run(this, QStringLiteral("github"), [this, user](const PyHelper::Result &result) {
         m_busy = false;
         emit busyChanged();
-        if (r.status == 404) {
-            emit githubReady({}, QStringLiteral("No GitHub user called \"%1\".").arg(user));
-            return;
-        }
-        if (!r.ok() || r.truncated) {
-            emit githubReady({}, r.status == 403 ? QStringLiteral("GitHub rate limit reached - try again later.")
-                                                 : QStringLiteral("Couldn't reach GitHub."));
-            return;
-        }
-        QVariantList out;
-        for (const QJsonValue &v : QJsonDocument::fromJson(r.body).array()) {
-            const QJsonObject repo = v.toObject();
-            const QString url = repo.value("html_url").toString();
-            if (!isHttpUrl(url))
-                continue;
-            const QString desc = repo.value("description").toString();
-            out.append(entry(repo.value("name").toString(), url, desc.isEmpty() ? user + " / " + repo.value("name").toString() : desc));
-        }
-        emit githubReady(out, out.isEmpty() ? QStringLiteral("\"%1\" has no public repositories.").arg(user) : QString());
-    }, "application/vnd.github+json");
+        reportSkipped(result.skipped, QStringLiteral("GitHub repositories"));
+        emit githubReady(result.entries, result.error, result.skipped);
+    }, QJsonObject{{"user", user}});
 }
 
 int Connectors::addEntries(const QVariantList &entries)
