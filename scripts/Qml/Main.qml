@@ -220,8 +220,7 @@ ApplicationWindow {
             toastTimer.restart()
             if (Fx.effects) {
                 toastMark.replay()
-                if (Fx.motion)
-                    drain.restart()
+                toastDrain.restart()
             }
         }
     }
@@ -229,6 +228,8 @@ ApplicationWindow {
     // ---- layout -----------------------------------------------------------
 
     Nebula { id: nebula; anchors.fill: parent }
+    HexLattice { anchors.fill: parent; z: -3 }   // faint static echo of the tile shapes (M9)
+    ScanLine { id: scanLine; scanning: core.scanning; y: 0; z: 60 } // travels down the top edge during a scan (M6)
 
     // pointer position feeds the star-field parallax
     HoverHandler {
@@ -699,17 +700,13 @@ ApplicationWindow {
             color: win.th.subtext
             elide: Text.ElideRight
         }
-        Rectangle {
-            id: drainLine
-            property real remaining: 1 // share of the display time still to go
-            visible: drain.running
+        DrainLine {
+            id: toastDrain
             x: toastText.x
             y: toast.height + 4
-            width: Math.min(toastText.implicitWidth, toastText.width) * remaining
-            height: 1
-            color: toastMark.color
-            opacity: 0.7
-            NumberAnimation { id: drain; target: drainLine; property: "remaining"; from: 1; to: 0; duration: toastTimer.interval }
+            length: Math.min(toastText.implicitWidth, toastText.width)
+            tone: toastMark.color
+            duration: toastTimer.interval
         }
         Timer { id: toastTimer; interval: 5000; onTriggered: toast.text = "" }
     }
@@ -754,6 +751,12 @@ ApplicationWindow {
             const hints = [-1, LH.Software, -1, LH.Document, LH.Entertainment, LH.Web, -1, -1, -1, -1, -1]
             core.addDropped(items, hints[win.tab])
         }
+    }
+    DropBrackets {
+        anchors.fill: parent
+        anchors.margins: 12
+        z: 100
+        active: windowDrop.containsDrag
     }
     Rectangle {
         anchors.fill: parent
