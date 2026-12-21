@@ -8,16 +8,17 @@ singleton (`QT_QML_SINGLETON_TYPE`). QML imports `LH` for enums and `ItemModel`.
 
 | File | Window | Notes |
 |---|---|---|
-| `Main.qml` (~890 lines) | `ApplicationWindow`, frameless, 1240x780, min 900x560 | Tab list, search box with `#tag` filters, `StackLayout` of lazily loaded pages, radial `Ring`, DropArea, dialogs. Exposes `edit(id)` and `launch(id)` invoked from C++ |
-| `DockWindow.qml` (~1140 lines) | frameless edge strip | Collapsed = thin accent line; slides open on hover/hotkey. Modes: categories (hover a category for a grid) or favorites strip. Bends into an L in a top corner (second window) or splits left+right. Drag grip to reposition; ghost strips show the snap spot. Exposes `reveal()` and `toggle()` |
-| `QuickLauncher.qml` (~430 lines) | type-to-launch box | `toggle()`, `openWith(text)`; uses `core.quickSearch` |
+| `Main.qml` (~1040 lines) | `ApplicationWindow`, frameless, 1240x780, min 900x560 | Tab list, search box with `#tag` filters, `StackLayout` of lazily loaded pages, radial `Ring`, DropArea, dialogs. Exposes `edit(id)` and `launch(id)` invoked from C++ |
+| `DockWindow.qml` (~1450 lines) | frameless edge strip | Collapsed = thin accent line; slides open on hover/hotkey. Modes: categories (hover a category for a grid) or favorites strip. Bends into an L in a top corner (second window) or splits left+right. Drag grip to reposition; ghost strips show the snap spot. Exposes `reveal()` and `toggle()` |
+| `QuickLauncher.qml` (~440 lines) | type-to-launch box | `toggle()`, `openWith(text)`; uses `core.quickSearch` |
 
 If fewer than three root objects load, startup fails with a message pointing to `dockly.log`.
 
 ## Pages (`scripts/Qml/pages/`)
 
 `HomePage` (favorites, recents, global search), `CategoryPage` (Software/Documents/Entertainment/
-Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage`, `SettingsPage`.
+Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage`, `DeckTabsPage`, `SettingsPage`.
+Root-level `EditWindow.qml` also exists (not listed in the window table above).
 
 ## Components (`scripts/Qml/components/`)
 
@@ -44,7 +45,7 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
 
 `ItemDialog`, `AppDialog`, `PickDialog`, `PickSoftwareDialog` (searchable catalog picker),
 `ChoiceDialog`, `ArgsDialog` (run with arguments), `SiteDialog`, `SiteIconPromptDialog`,
-`ConnectorPicker`.
+`ConnectorPicker`, `DeckPickDialog`, `DeckTabDialog`, `InspectDialog`, `WebCleanupDialog`.
 
 ## Effects and Lite mode (`Fx.qml`)
 
@@ -57,8 +58,10 @@ Web, parameterised by category), `CollectionsPage`, `SitesPage`, `ConnectorsPage
 
 ## Outcome effects (2026-12-06; plan in `docs/motion-and-sound-plan.md`, stages 0-2 built)
 
-- `StatusMark` (toast), `EdgeSweep` (dock edge), `LaunchPulse` (Card, Tile). Plain rectangles / Shapes, so they
-  draw with the software renderer. Gate on `Fx.effects` (setting) and `Fx.motion` (movement), never `Fx.live`.
+- Files: `components/EdgeSweep.qml`, `components/LaunchPulse.qml`, `components/StatusMark.qml` (there is no
+  `components/fx/` folder). Used by: `DockWindow.qml`, `Main.qml`, `Card.qml`, `Tile.qml`.
+- `StatusMark` (a check, cross or exclamation drawn stroke by stroke, beside status messages), `EdgeSweep` (a light runs along the dock edge on a launch; warning colour on failure), `LaunchPulse` (an outline in the card's shape opens and fades on launch). Plain rectangles / Shapes, so they
+  Plain rectangles / Shapes, so they draw with the software renderer. Gate on `Fx.effects` (setting) and `Fx.motion` (movement), never `Fx.live`.
 - `Item.left` and friends are FINAL: a property of that name fails the whole window at load. Unit tests do not
   load QML, so run the app after QML edits.
 

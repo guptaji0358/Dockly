@@ -9,7 +9,7 @@ is best and brings improvements.
 |---|---|
 | Helper process (JSON both ways) with Firefox bookmarks | done 2026-12-04 |
 | Ship Dockly's own Python | done 2026-12-04. User: independent and project-level, never a global install |
-| Move bookmarks, VS Code and GitHub importers from `connectors.cpp` to Python | open, ask first |
+| Move Chromium bookmarks, VS Code and GitHub importers from `connectors.cpp` to Python | open, ask first (still C++ in source, verified 2026-12-21) |
 | User plugins on the same interface (full user rights: explicit opt-in, last) | open |
 
 - C: nothing worth replacing. Keep it for the launcher and the test stub.
@@ -35,7 +35,14 @@ is best and brings improvements.
 - The download path of `get-python.ps1` has not been run; `third_party\python` was filled by hand
   with the same file.
 - The importer move has no measurable speed gain ([performance-audit.md](performance-audit.md)).
-- Seen, not changed: only each Chromium browser's `Default` profile is read; GitHub import stops at
-  100 repos (no paging).
+- Verified 2026-12-21 in source: `dockly_import.py` has only `SOURCES = {"firefox": ...}`. Chromium
+  (`connectors.cpp:55-59`) reads only each browser's `Default` profile; GitHub (`connectors.cpp:539`)
+  makes one request with `per_page=100` and does not page. Neither reports a skipped count; the helper
+  reply carries only `v`, `ok`, `entries`, `error`. Firefox skips unreadable profiles silently and drops
+  entries past 20000 silently.
+- Second helper: `scripts/Connectors/python/dockly_linkcheck.py` (web link check, run by `WebCleanup`;
+  see connectors-and-sites.md).
+- Interpreter lookup (`pyhelper.cpp:41-46`): `DOCKLY_PYTHON` env var, then `resources\python\python.exe`,
+  then `third_party\python` above the app. No `PATH` lookup.
 - No LIAS commit automation here: ask before using plain git. `build.bat` commits and pushes if
   `commit.txt` exists.
