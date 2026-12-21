@@ -68,10 +68,9 @@ Result parse(const QByteArray &reply)
         return failure(broken);
 
     Result out;
+    out.skipped = root.value("skipped").toInt(); // the helper's own count of entries it left out
     QSet<QString> seen;
     for (const QJsonValue &v : root.value("entries").toArray()) {
-        if (out.entries.size() >= kMaxEntries)
-            break;
         const QJsonObject e = v.toObject();
         const QString target = e.value("target").toString();
         const QUrl url(target, QUrl::StrictMode);
@@ -80,6 +79,10 @@ Result parse(const QByteArray &reply)
             || (scheme != "http" && scheme != "https") || seen.contains(target))
             continue;
         seen.insert(target);
+        if (out.entries.size() >= kMaxEntries) {
+            ++out.skipped; // counted and reported by the caller, never dropped without a word
+            continue;
+        }
         out.entries.append(QVariantMap{{"name", e.value("name").toString().left(kMaxText)},
                                        {"target", target},
                                        {"sub", e.value("sub").toString().left(kMaxText)}});
@@ -87,7 +90,7 @@ Result parse(const QByteArray &reply)
     return out;
 }
 
-void run(QObject *owner, const QString &source, std::function<void(const Result &)> done)
+void run(QObject *owner, const QString &source, std::function<void(const Result &)> done, const QJsonObject &args)
 {
     const QString python = interpreter();
     if (python.isEmpty()) {
@@ -129,7 +132,8 @@ void run(QObject *owner, const QString &source, std::function<void(const Result 
     // -I: no PYTHON* variables, user site-packages or current folder on the import path. -B: no .pyc files.
     process->setStandardErrorFile(QProcess::nullDevice());
     process->start(python, {"-I", "-B", helper});
-    process->write(QJsonDocument(QJsonObject{{"v", kProtocol}, {"source", source}}).toJson(QJsonDocument::Compact));
+    process->write(QJsonDocument(QJsonObject{{"v", kProtocol}, {"source", source}, {"args", args}})
+                       .toJson(QJsonDocument::Compact));
     process->closeWriteChannel();
 }
 

@@ -1797,22 +1797,56 @@ private slots:
         QVERIFY(!cn->bridgeRunning());
     }
 
+    // Chromium: every profile is read (not only Default), through the Python helper
     void bookmarksAreParsedFromChromeFormat()
     {
-        QTemporaryFile f;
-        QVERIFY(f.open());
-        f.write("{\"roots\":{\"bookmark_bar\":{\"name\":\"Bookmarks bar\",\"type\":\"folder\",\"children\":["
-                "{\"name\":\"Qt\",\"type\":\"url\",\"url\":\"https://qt.io\"},"
-                "{\"name\":\"Dev\",\"type\":\"folder\",\"children\":["
-                "{\"name\":\"Docs\",\"type\":\"url\",\"url\":\"https://doc.qt.io\"},"
-                "{\"name\":\"Bad\",\"type\":\"url\",\"url\":\"javascript:alert(1)\"}]}]},"
-                "\"other\":{\"name\":\"Other\",\"type\":\"folder\",\"children\":[]}}}");
-        f.flush();
-        const QVariantList list = core->connectors()->bookmarksFromFile(f.fileName());
-        QCOMPARE(list.size(), 2); // the javascript: bookmark is dropped
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine");
+
+        QTemporaryDir localApp;
+        const QString data = localApp.path() + "/Google/Chrome/User Data";
+        QVERIFY(QDir().mkpath(data + "/Default"));
+        QVERIFY(QDir().mkpath(data + "/Profile 1"));
+        QVERIFY(QDir().mkpath(data + "/Guest Profile")); // not a profile folder: ignored
+        const auto writeFile = [](const QString &path, const QByteArray &bytes) {
+            QFile f(path);
+            return f.open(QIODevice::WriteOnly) && f.write(bytes) == bytes.size();
+        };
+        QVERIFY(writeFile(data + "/Default/Bookmarks",
+                          "{\"roots\":{\"bookmark_bar\":{\"name\":\"Bookmarks bar\",\"type\":\"folder\",\"children\":["
+                          "{\"name\":\"Qt\",\"type\":\"url\",\"url\":\"https://qt.io\"},"
+                          "{\"name\":\"Dev\",\"type\":\"folder\",\"children\":["
+                          "{\"name\":\"Docs\",\"type\":\"url\",\"url\":\"https://doc.qt.io\"},"
+                          "{\"name\":\"Bad\",\"type\":\"url\",\"url\":\"javascript:alert(1)\"}]}]},"
+                          "\"other\":{\"name\":\"Other\",\"type\":\"folder\",\"children\":[]}}}"));
+        QVERIFY(writeFile(data + "/Profile 1/Bookmarks",
+                          "{\"roots\":{\"bookmark_bar\":{\"name\":\"Bookmarks bar\",\"type\":\"folder\",\"children\":["
+                          "{\"name\":\"Work\",\"type\":\"url\",\"url\":\"https://work.example\"}]}}}"));
+        QVERIFY(writeFile(data + "/Local State",
+                          "{\"profile\":{\"info_cache\":{\"Profile 1\":{\"name\":\"Work\"}}}}"));
+        QVERIFY(writeFile(data + "/Guest Profile/Bookmarks", "{\"roots\":{}}"));
+
+        const QByteArray before = qgetenv("LOCALAPPDATA");
+        const auto restore = qScopeGuard([before] { qputenv("LOCALAPPDATA", before); });
+        qputenv("LOCALAPPDATA", localApp.path().toLocal8Bit());
+
+        Connectors *cn = core->connectors();
+        QVERIFY(cn->installedBrowsers().contains("chrome"));
+        QSignalSpy spy(cn, &Connectors::browserReady);
+        cn->fetchBrowser("chrome");
+        QVERIFY(!spy.isEmpty() || spy.wait(30000));
+
+        QCOMPARE(spy.first().at(0).toString(), QString("chrome"));
+        QCOMPARE(spy.first().at(2).toString(), QString());
+        const QVariantList list = spy.first().at(1).toList();
+        QCOMPARE(list.size(), 3); // the javascript: bookmark is dropped; the profile folder is read
         QCOMPARE(list[0].toMap()["target"].toString(), QString("https://qt.io"));
-        QCOMPARE(list[1].toMap()["sub"].toString(), QString("Bookmarks bar / Dev"));
-        QCOMPARE(core->connectors()->addEntries(list), 2);
+        QCOMPARE(list[0].toMap()["sub"].toString(), QString("Default / Bookmarks bar"));
+        QCOMPARE(list[1].toMap()["sub"].toString(), QString("Default / Bookmarks bar / Dev"));
+        QCOMPARE(list[2].toMap()["target"].toString(), QString("https://work.example"));
+        QCOMPARE(list[2].toMap()["sub"].toString(), QString("Work / Bookmarks bar"));
+        QCOMPARE(spy.first().at(3).toInt(), 0);
+        QCOMPARE(core->connectors()->addEntries(list), 3);
     }
 
     void helperRepliesAreValidated()
@@ -2139,8 +2173,9 @@ private slots:
     void importersAreSafeToCall()
     {
         Connectors *cn = core->connectors();
-        cn->vscodeRecent();             // empty when VS Code isn't installed
-        cn->browserBookmarks("nope");   // unknown browser
+        QSignalSpy browserSpy(cn, &Connectors::browserReady);
+        cn->fetchBrowser("nope");       // unknown browser: answered at once, no helper started
+        QCOMPARE(browserSpy.count(), 1);
         QSignalSpy spy(cn, &Connectors::githubReady);
         cn->fetchGithub("not a valid name!");
         QCOMPARE(spy.count(), 1);

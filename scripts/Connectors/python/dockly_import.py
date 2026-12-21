@@ -11,14 +11,30 @@ Standard library only. Dockly validates everything printed here.
 import configparser
 import json
 import os
+import re
 import shutil
 import sqlite3
 import sys
 import tempfile
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
 from pathlib import Path
 
 PROTOCOL = 1
 MAX_ENTRIES = 20000
+GITHUB_API = "https://api.github.com"
+GITHUB_PAGE = 100            # repositories per page (GitHub's maximum)
+GITHUB_MAX_PAGES = 100       # at most 10000 repositories
+GITHUB_BUDGET_S = 20         # stop paging after this many seconds (the helper is killed at 30)
+GITHUB_USER = re.compile(r"^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$")
+# Chromium-based browsers: their User Data folder, relative to %LOCALAPPDATA%
+CHROMIUM = {
+    "chrome": "Google/Chrome/User Data",
+    "edge": "Microsoft/Edge/User Data",
+    "brave": "BraveSoftware/Brave-Browser/User Data",
+}
 MAX_REPLY = 30 * 1024 * 1024  # bytes; safely below kMaxReply in pyhelper.cpp
 TEXT_LIMITS = (300, 200, 120, 60)  # name and folder length, tried in turn; Dockly shows at most 300
 
@@ -107,12 +123,29 @@ def read_places(places):
     return out
 
 
-def import_firefox():
+class Collector:
+    """Collects unique http(s) entries up to MAX_ENTRIES and counts what was left out."""
+
+    def __init__(self):
+        self.entries = []
+        self.urls = set()
+        self.skipped = 0
+
+    def add(self, name, url, sub):
+        if url in self.urls:
+            return
+        self.urls.add(url)
+        if len(self.entries) >= MAX_ENTRIES:
+            self.skipped += 1
+            return
+        self.entries.append({"name": name or "", "target": url, "sub": sub or ""})
+
+
+def import_firefox(_args):
     profiles = firefox_profiles()
     if not profiles:
         raise ImportFailed("No Firefox profile with bookmarks was found.")
-    entries = []
-    urls = set()
+    out = Collector()
     readable = 0
     for profile, places in profiles:
         try:
@@ -121,18 +154,196 @@ def import_firefox():
             continue  # one damaged or locked profile must not hide the others
         readable += 1
         for title, url, folder in bookmarks:
-            if url in urls or len(entries) >= MAX_ENTRIES:
-                continue
-            urls.add(url)
             if len(profiles) > 1:
                 folder = f"{profile} / {folder}" if folder else profile
-            entries.append({"name": title, "target": url, "sub": folder})
+            out.add(title, url, folder)
     if not readable:
         raise ImportFailed("Firefox bookmarks could not be read. Try again with Firefox closed.")
-    return entries
+    return out
 
 
-SOURCES = {"firefox": import_firefox}
+def chromium_profiles(browser):
+    """Return [(profile name, Bookmarks path)] for every profile of a Chromium browser."""
+    local = os.environ.get("LOCALAPPDATA")
+    if not local:
+        return []
+    data = Path(local) / CHROMIUM[browser]
+    if not data.is_dir():
+        return []
+    names = {}
+    try:
+        state = json.loads((data / "Local State").read_text(encoding="utf-8"))
+        names = {k: v.get("name", "") for k, v in state.get("profile", {}).get("info_cache", {}).items()
+                 if isinstance(v, dict)}
+    except (OSError, ValueError, AttributeError):
+        pass  # no readable Local State: folders are named after their folder
+    found = []
+    for folder in sorted(data.iterdir()):
+        if not folder.is_dir() or not (folder.name == "Default" or folder.name.startswith("Profile ")):
+            continue
+        bookmarks = folder / "Bookmarks"
+        if bookmarks.is_file():
+            found.append((names.get(folder.name) or folder.name, bookmarks))
+    return found
+
+
+def read_chromium(path):
+    """Return [(title, url, folder)] from one Chromium Bookmarks file, in the order the browser keeps them."""
+    roots = json.loads(path.read_bytes().decode("utf-8")).get("roots", {})
+    out = []
+    # explicit stack: folder depth comes from user data
+    stack = [(roots[key], "") for key in ("bookmark_bar", "other", "synced") if isinstance(roots.get(key), dict)]
+    stack.reverse()
+    while stack:
+        node, folder = stack.pop()
+        if node.get("type") == "url":
+            url = node.get("url", "")
+            if is_http(url):
+                out.append((node.get("name", ""), url, folder))
+            continue
+        name = node.get("name", "")
+        here = f"{folder} / {name}" if folder else name
+        children = node.get("children", [])
+        if isinstance(children, list):
+            stack.extend((c, here) for c in reversed(children) if isinstance(c, dict))
+    return out
+
+
+def import_chromium(browser):
+    def run(_args):
+        profiles = chromium_profiles(browser)
+        if not profiles:
+            raise ImportFailed(f"No {browser.capitalize()} bookmarks were found.")
+        out = Collector()
+        readable = 0
+        for profile, path in profiles:
+            try:
+                bookmarks = read_chromium(path)
+            except (OSError, ValueError, UnicodeDecodeError):
+                continue  # one damaged profile must not hide the others
+            readable += 1
+            for title, url, folder in bookmarks:
+                if len(profiles) > 1:
+                    folder = f"{profile} / {folder}" if folder else profile
+                out.add(title, url, folder)
+        if not readable:
+            raise ImportFailed(f"{browser.capitalize()} bookmarks could not be read. Try again with it closed.")
+        return out
+    return run
+
+
+def is_http(url):
+    parts = urllib.parse.urlsplit(url)
+    return parts.scheme.lower() in ("http", "https") and bool(parts.hostname)
+
+
+def local_path_from_uri(uri):
+    """'file:///c%3A/Users/me/proj' -> 'c:/Users/me/proj' (empty when not a file address)."""
+    parts = urllib.parse.urlsplit(uri)
+    if parts.scheme.lower() != "file":
+        return ""
+    path = urllib.parse.unquote(parts.path)
+    if re.match(r"^/[A-Za-z]:", path):
+        path = path[1:]  # drop the slash before the drive letter
+    return path
+
+
+def import_vscode(_args):
+    appdata = os.environ.get("APPDATA")
+    if not appdata:
+        raise ImportFailed("No recent VS Code projects were found.")
+    db = Path(appdata) / "Code" / "User" / "globalStorage" / "state.vscdb"
+    if not db.is_file():
+        raise ImportFailed("No recent VS Code projects were found.")
+    # work on a copy: VS Code may be running and holding the file
+    with tempfile.TemporaryDirectory(prefix="dockly_vscode_") as tmp:
+        copy = Path(tmp) / "state.vscdb"
+        shutil.copyfile(db, copy)
+        conn = sqlite3.connect(copy)
+        try:
+            row = conn.execute("SELECT value FROM ItemTable WHERE key='history.recentlyOpenedPathsList'").fetchone()
+        except sqlite3.Error:
+            row = None
+        finally:
+            conn.close()
+    try:
+        data = json.loads(row[0]) if row and row[0] else {}
+    except (TypeError, ValueError):
+        data = {}
+    out = Collector()
+    for e in data.get("entries", []) if isinstance(data, dict) else []:
+        if not isinstance(e, dict):
+            continue
+        path = local_path_from_uri(str(e.get("folderUri", "")))
+        if not path:
+            ws = e.get("workspace") if isinstance(e.get("workspace"), dict) else {}
+            path = local_path_from_uri(str(ws.get("configPath", "")))
+        if not path:
+            continue
+        leaf = path.rstrip("/").rsplit("/", 1)[-1]
+        name = leaf.rsplit(".code-workspace", 1)[0] if path.endswith(".code-workspace") else (leaf or path)
+        native = path.replace("/", "\\") if os.name == "nt" else path
+        # vscode://file/<path> opens the folder or workspace in VS Code itself
+        out.add(name, "vscode://file/" + path, native)
+    if not out.entries:
+        raise ImportFailed("No recent VS Code projects were found.")
+    return out
+
+
+def github_get(url):
+    """One GitHub API call: (parsed JSON, next-page flag). Raises ImportFailed with the message to show."""
+    request = urllib.request.Request(url, headers={
+        "Accept": "application/vnd.github+json",
+        "User-Agent": "Dockly-import",
+    })
+    try:
+        with urllib.request.urlopen(request, timeout=10) as reply:
+            return json.loads(reply.read(4 * 1024 * 1024).decode("utf-8"))
+    except urllib.error.HTTPError as error:
+        if error.code == 404:
+            raise ImportFailed("No GitHub user called that.")
+        if error.code == 403:
+            raise ImportFailed("GitHub rate limit reached - try again later.")
+        raise ImportFailed("Couldn't reach GitHub.")
+    except (urllib.error.URLError, OSError, ValueError):
+        raise ImportFailed("Couldn't reach GitHub.")
+
+
+def import_github(args):
+    user = str(args.get("user", "")).strip()
+    if not GITHUB_USER.match(user):
+        raise ImportFailed("That doesn't look like a GitHub username.")
+    out = Collector()
+    started = time.monotonic()
+    for page in range(1, GITHUB_MAX_PAGES + 1):
+        url = (f"{GITHUB_API}/users/{urllib.parse.quote(user)}/repos"
+               f"?per_page={GITHUB_PAGE}&sort=updated&page={page}")
+        repos = github_get(url)
+        if not isinstance(repos, list):
+            raise ImportFailed("Couldn't reach GitHub.")
+        for repo in repos:
+            if not isinstance(repo, dict):
+                continue
+            html = str(repo.get("html_url", ""))
+            name = str(repo.get("name", ""))
+            if not is_http(html):
+                continue
+            desc = str(repo.get("description") or "")
+            out.add(name, html, desc or f"{user} / {name}")
+        if len(repos) < GITHUB_PAGE or time.monotonic() - started > GITHUB_BUDGET_S:
+            break
+    if not out.entries and not out.skipped:
+        raise ImportFailed(f'"{user}" has no public repositories.')
+    return out
+
+
+SOURCES = {
+    "firefox": import_firefox,
+    "vscode": import_vscode,
+    "github": import_github,
+}
+for _browser in CHROMIUM:
+    SOURCES[_browser] = import_chromium(_browser)
 
 
 def answer(raw):
@@ -143,7 +354,9 @@ def answer(raw):
         source = SOURCES.get(request.get("source"))
         if source is None:
             raise ImportFailed("Unknown import source.")
-        return {"v": PROTOCOL, "ok": True, "entries": source()}
+        args = request.get("args")
+        collected = source(args if isinstance(args, dict) else {})
+        return {"v": PROTOCOL, "ok": True, "entries": collected.entries, "skipped": collected.skipped}
     except ImportFailed as error:
         return {"v": PROTOCOL, "ok": False, "error": str(error)}
 

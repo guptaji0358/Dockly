@@ -9,7 +9,7 @@ is best and brings improvements.
 |---|---|
 | Helper process (JSON both ways) with Firefox bookmarks | done 2026-12-04 |
 | Ship Dockly's own Python | done 2026-12-04. User: independent and project-level, never a global install |
-| Move bookmarks, VS Code and GitHub importers from `connectors.cpp` to Python | open, ask first |
+| Move bookmarks, VS Code and GitHub importers from `connectors.cpp` to Python | done in worktree (uncommitted): all Chromium profiles, GitHub paging to 10000 repos, skipped count reported; `scripts/Tests/import_test.py` (10 tests) and core_test 89 passed |
 | User plugins on the same interface (full user rights: explicit opt-in, last) | open |
 
 - C: nothing worth replacing. Keep it for the launcher and the test stub.
