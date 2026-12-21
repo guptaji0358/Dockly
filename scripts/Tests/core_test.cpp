@@ -17,6 +17,7 @@
 #include "browserdiscovery.h"
 #include "pyhelper.h"
 #include "hotkey.h"
+#include "dockguard.h"
 #include "tray.h"
 #include "soundmanager.h"
 #include <QMenu>
@@ -1001,6 +1002,24 @@ private slots:
         r.setEnabled(false);
         QVERIFY(!r.isRunning("x"));
 #endif
+    }
+
+    // R-27: the pointer poll must stop while the dock is off and restart when it is turned on
+    void dockGuardPollsOnlyWhileDockIsOn()
+    {
+        DockGuard g;
+        QVERIFY(g.polling()); // default: a dock that has not been told otherwise is polled
+        QSignalSpy spy(&g, &DockGuard::pollingChanged);
+        g.setPolling(false);
+        QVERIFY(!g.polling());
+        QCOMPARE(spy.count(), 1);
+        g.setPolling(false); // no change, no signal
+        QCOMPARE(spy.count(), 1);
+        g.setPolling(true);
+        QVERIFY(g.polling());
+        QCOMPARE(spy.count(), 2);
+        g.setPolling(true);
+        QCOMPARE(spy.count(), 2);
     }
 
     void droppedOnCollectionLandsInIt()
