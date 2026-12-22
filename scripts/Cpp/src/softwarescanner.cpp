@@ -1,6 +1,7 @@
 #include "softwarescanner.h"
 #include "rusttext.h"
 
+#include <atomic>
 #include <vector>
 
 #include <QDir>
@@ -20,6 +21,10 @@
 #endif
 
 namespace {
+// set at quit so a scan running on a worker thread stops at its next step instead of holding the exit
+std::atomic<bool> gScanCancelled{false};
+bool scanCancelled() { return gScanCancelled.load(); }
+
 QString squash(QString s)
 {
     s = s.toLower().trimmed();
@@ -591,6 +596,8 @@ void collectStartMenu(QVector<RawRecord> &out, QVector<Rejection> &rej)
     for (const QString &root : std::as_const(roots)) {
         QDirIterator it(root, {"*.lnk"}, QDir::Files, QDirIterator::Subdirectories);
         while (it.hasNext()) {
+            if (scanCancelled())
+                return;
             const QFileInfo link(it.next());
             const QString name = link.completeBaseName();
             const LinkInfo li = resolveShortcut(link.absoluteFilePath());
@@ -680,6 +687,8 @@ void collectUninstall(QVector<RawRecord> &out, QVector<Rejection> &rej)
         for (const QString &root : roots) {
             QSettings reg(root, view);
             for (const QString &sub : reg.childGroups()) {
+                if (scanCancelled())
+                    return;
                 reg.beginGroup(sub);
                 const QString display = reg.value("DisplayName").toString().trimmed();
                 // Updates and patches are registered as children of the product they update.
@@ -720,6 +729,8 @@ void collectAppPaths(QVector<RawRecord> &out, QVector<Rejection> &rej)
         for (const QString &root : roots) {
             QSettings reg(root, view);
             for (const QString &sub : reg.childGroups()) {
+                if (scanCancelled())
+                    return;
                 reg.beginGroup(sub);
                 addRegistryExe(out, rej, QFileInfo(sub).completeBaseName(), exeFromRegistryValue(reg.value("Default").toString()),
                                AppSource::AppPaths);
@@ -813,7 +824,7 @@ void collectAppsFolder(QVector<RawRecord> &out, QVector<Rejection> &rej, int &en
     if (SUCCEEDED(folder->BindToHandler(nullptr, kEnumItems, IID_PPV_ARGS(&items))) && items) {
         IShellItem *item = nullptr;
         ULONG got = 0;
-        while (items->Next(1, &item, &got) == S_OK && item) {
+        while (!scanCancelled() && items->Next(1, &item, &got) == S_OK && item) {
             PWSTR name = nullptr, parse = nullptr;
             item->GetDisplayName(SIGDN_NORMALDISPLAY, &name);
             item->GetDisplayName(SIGDN_DESKTOPABSOLUTEPARSING, &parse);
@@ -978,6 +989,11 @@ QString ScanReport::toText() const
     return t;
 }
 
+void setSoftwareScanCancelled(bool cancelled)
+{
+    gScanCancelled.store(cancelled);
+}
+
 ScanReport scanInstalledSoftwareReport()
 {
     QElapsedTimer timer;
@@ -988,17 +1004,25 @@ ScanReport scanInstalledSoftwareReport()
     QVector<RawRecord> records;
     auto mark = [&](AppSource s, int before) { rep.seenBySource[int(s)] += int(records.size()) - before; };
     int before = int(records.size());
-    collectAppsFolder(records, rep.rejected, rep.shellEntries);
+    if (!scanCancelled())
+        collectAppsFolder(records, rep.rejected, rep.shellEntries);
     mark(AppSource::AppsFolder, before);
     before = int(records.size());
-    collectStartMenu(records, rep.rejected);
+    if (!scanCancelled())
+        collectStartMenu(records, rep.rejected);
     mark(AppSource::StartMenu, before);
     before = int(records.size());
-    collectUninstall(records, rep.rejected);
+    if (!scanCancelled())
+        collectUninstall(records, rep.rejected);
     mark(AppSource::Uninstall, before);
     before = int(records.size());
-    collectAppPaths(records, rep.rejected);
+    if (!scanCancelled())
+        collectAppPaths(records, rep.rejected);
     mark(AppSource::AppPaths, before);
+    if (scanCancelled()) { // quitting: the partial result is discarded by the caller
+        rep.elapsedMs = timer.elapsed();
+        return rep;
+    }
     rep.apps = mergeRecords(records, true, &rep.rejected);
     for (const ScannedApp &a : rep.apps) {
         for (int i = 0; i < 5; ++i)

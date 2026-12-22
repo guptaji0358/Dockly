@@ -227,6 +227,7 @@ AppCore::AppCore(QObject *parent)
     m_saveTimer.setInterval(400);
     connect(&m_saveTimer, &QTimer::timeout, this, &AppCore::saveNow);
     connect(qApp, &QCoreApplication::aboutToQuit, this, [this] {
+        setSoftwareScanCancelled(true); // a running software scan stops at its next step, so quit never waits for it
         shutdownGuard();
         saveNow();
         m_closed = true; // no more database access (late signals from watchers etc.)
