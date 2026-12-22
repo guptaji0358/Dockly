@@ -43,4 +43,12 @@ struct HotkeyCheck {
 HotkeyCheck parseHotkeyCheck(const QByteArray &reply);
 void checkHotkey(QObject *owner, const QString &shortcut, std::function<void(const HotkeyCheck &)> done);
 
+// User plugins: <dataFolder>/plugins/<name>.py, each defining entries() (see dockly_import.py).
+// Runs only when `enabled` (the user's "pluginsEnabled" setting) is true; otherwise `done` is called
+// at once with an error and nothing is started. The helper gets the folder from here and never reads
+// the working directory. Errors (bad name, missing file, exception, timeout) come back in Result::error.
+QString pluginsFolder(const QString &dataFolder);
+void runPlugin(QObject *owner, const QString &dataFolder, bool enabled, const QString &name,
+               std::function<void(const Result &)> done);
+
 } // namespace PyHelper

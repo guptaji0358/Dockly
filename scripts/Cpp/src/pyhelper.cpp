@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
 #include <QUrl>
@@ -191,6 +192,35 @@ void checkHotkey(QObject *owner, const QString &shortcut, std::function<void(con
                   }
                   done(parseHotkeyCheck(reply));
               });
+}
+
+QString pluginsFolder(const QString &dataFolder)
+{
+    if (dataFolder.isEmpty())
+        return {};
+    return QDir(QDir::cleanPath(dataFolder)).absoluteFilePath(QStringLiteral("plugins"));
+}
+
+void runPlugin(QObject *owner, const QString &dataFolder, bool enabled, const QString &name,
+               std::function<void(const Result &)> done)
+{
+    if (!enabled) {
+        done(failure(QStringLiteral("User plugins are turned off. Turn them on in Dockly's settings first.")));
+        return;
+    }
+    static const QRegularExpression rule(QStringLiteral("^[a-z0-9][a-z0-9_-]{0,39}$"));
+    const QString folder = pluginsFolder(dataFolder);
+    if (folder.isEmpty()) {
+        done(failure(QStringLiteral("Dockly's data folder is not known, so plugins can't run.")));
+        return;
+    }
+    if (!rule.match(name).hasMatch()) {
+        done(failure(QStringLiteral("That plugin name isn't valid. Use lower-case letters, digits, - and _.")));
+        return;
+    }
+    // The helper checks the same rules again; the request carries the switch so it can refuse on its own too.
+    run(owner, QStringLiteral("plugin"), std::move(done),
+        QJsonObject{{"enabled", true}, {"dir", folder}, {"name", name}});
 }
 
 } // namespace PyHelper
