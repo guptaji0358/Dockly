@@ -180,6 +180,8 @@ public:
     Q_INVOKABLE void addToCollection(const QString &collectionId, const QStringList &itemIds);
     Q_INVOKABLE void removeFromCollection(const QString &collectionId, const QString &itemId);
     Q_INVOKABLE QVariantList collectionsList() const;
+    QVariantList membershipRows() const; // every collection member at once, for Sites: [{collection, id, name, target}]
+    QStringList placedItemIds() const;   // every id placed in a Deck tab
     Q_INVOKABLE QVariantList addableItems(const QString &collectionId) const;
     // custom Deck tabs: placements only; the resources themselves are never changed, copied or deleted
     Q_INVOKABLE QVariantList deckTabs() const;                                       // [{id,name,icon,pos,types}]

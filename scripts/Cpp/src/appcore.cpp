@@ -553,7 +553,10 @@ QStringList AppCore::queryIds(int mode, int category, const QString &search, con
     const int recentCap = m_settings->boolean("recentEnabled") ? m_settings->integer("maxRecent") : 0;
     QStringList ids = m_db.queryIds(mode, category, search, collectionId, recentCap, tag, hidePlaced);
     if (mode == LH::ModeCategory && category == LH::Collection) // site groups live on their site's page
-        ids.removeIf([this](const QString &id) { return m_sites->isSiteGroup(id); });
+        if (!ids.isEmpty()) {
+            const QSet<QString> siteGroups = m_sites->siteGroupIds(); // one pass for the whole list
+            ids.removeIf([&](const QString &id) { return siteGroups.contains(id); });
+        }
     return ids;
 }
 
@@ -1339,9 +1342,17 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
         std::stable_sort(ids.begin(), ids.end(), [&](const QString &a, const QString &b) { return score.value(a) < score.value(b); });
     }
     QVariantList out;
+    QSet<QString> siteGroups; // filled once, and only when a collection is among the hits
+    bool siteGroupsKnown = false;
     for (const QString &id : ids) {
         const Item it = item(id);
-        if (it.id.isEmpty() || m_sites->isSiteGroup(id))
+        if (it.id.isEmpty())
+            continue;
+        if (it.category == LH::Collection && !siteGroupsKnown) {
+            siteGroups = m_sites->siteGroupIds();
+            siteGroupsKnown = true;
+        }
+        if (siteGroups.contains(id))
             continue;
         out.append(QVariantMap{
             {"id", it.id},
@@ -1529,6 +1540,10 @@ void AppCore::removeFromCollection(const QString &collectionId, const QString &i
 }
 
 QVariantList AppCore::collectionsList() const { return m_closed ? QVariantList() : m_db.collections(); }
+
+QVariantList AppCore::membershipRows() const { return m_closed ? QVariantList() : m_db.allMembers(); }
+
+QStringList AppCore::placedItemIds() const { return m_closed ? QStringList() : m_db.placedItemIds(); }
 
 QVariantList AppCore::addableItems(const QString &collectionId) const
 {
