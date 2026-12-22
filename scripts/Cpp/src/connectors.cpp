@@ -456,6 +456,17 @@ void Connectors::fetchBrowser(const QString &browser)
     });
 }
 
+void Connectors::importPlugin(const QString &name)
+{
+    const bool enabled = m_core->settings()->boolean("pluginsEnabled");
+    PyHelper::runPlugin(this, m_core->dataFolder(), enabled, name, [this](const PyHelper::Result &result) {
+        if (!result.error.isEmpty())
+            m_core->message(QStringLiteral("Plugin: %1").arg(result.error));
+        reportSkipped(result.skipped, QStringLiteral("Plugin entries"));
+        emit pluginReady(result.entries, result.error, result.skipped);
+    });
+}
+
 void Connectors::fetchFirefox()
 {
     if (m_firefoxBusy)

@@ -23,6 +23,8 @@
 #include "soundmanager.h"
 #include <QMenu>
 #include <QDir>
+#include <QEventLoop>
+#include <QTimer>
 
 #include <QApplication>
 #include <QClipboard>
@@ -1880,6 +1882,64 @@ private slots:
         QCOMPARE(list[2].toMap()["sub"].toString(), QString("Work / Bookmarks bar"));
         QCOMPARE(spy.first().at(3).toInt(), 0);
         QCOMPARE(core->connectors()->addEntries(list), 3);
+    }
+
+    void userPluginsAreOffByDefaultAndStayInTheDataFolder()
+    {
+        QVERIFY(!core->settings()->boolean("pluginsEnabled"));
+        QCOMPARE(PyHelper::pluginsFolder(QStringLiteral("C:/data/Dockly")), QString("C:/data/Dockly/plugins"));
+        QCOMPARE(PyHelper::pluginsFolder(QString()), QString());
+
+        // Gate: with the setting off nothing is started and the answer is immediate.
+        QString gateError;
+        bool gateCalled = false;
+        PyHelper::runPlugin(this, QStringLiteral("C:/data/Dockly"), false, QStringLiteral("demo"),
+                            [&](const PyHelper::Result &r) { gateCalled = true; gateError = r.error; });
+        QVERIFY(gateCalled);
+        QVERIFY(gateError.contains("turned off"));
+
+        // Names are checked before anything runs, so "../" cannot reach another folder.
+        for (const char *bad : {"../evil", "a/b", "", "Upper", ".hidden"}) {
+            QString error;
+            bool called = false;
+            PyHelper::runPlugin(this, QStringLiteral("C:/data/Dockly"), true, QString::fromUtf8(bad),
+                                [&](const PyHelper::Result &r) { called = true; error = r.error; });
+            QVERIFY2(called, bad);
+            QVERIFY2(error.contains("isn't valid"), bad);
+        }
+        QString noFolder;
+        PyHelper::runPlugin(this, QString(), true, QStringLiteral("demo"),
+                            [&](const PyHelper::Result &r) { noFolder = r.error; });
+        QVERIFY(noFolder.contains("data folder"));
+
+        // A real plugin from <data>/plugins runs through the helper, with the same JSON as the importers.
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine");
+        QTemporaryDir data;
+        QVERIFY(QDir().mkpath(data.path() + "/plugins"));
+        QFile plugin(data.path() + "/plugins/demo.py");
+        QVERIFY(plugin.open(QIODevice::WriteOnly | QIODevice::Text));
+        plugin.write("def entries():\n"
+                     "    return [{'name': 'Qt', 'target': 'https://qt.io', 'sub': 'Plugin'},\n"
+                     "            {'name': 'Js', 'target': 'javascript:alert(1)'}]\n");
+        plugin.close();
+
+        QEventLoop loop;
+        PyHelper::Result got;
+        bool finished = false;
+        PyHelper::runPlugin(this, data.path(), true, QStringLiteral("demo"), [&](const PyHelper::Result &r) {
+            got = r;
+            finished = true;
+            loop.quit();
+        });
+        if (!finished)
+            QTimer::singleShot(30000, &loop, &QEventLoop::quit);
+        loop.exec();
+        QVERIFY(finished);
+        QVERIFY2(got.error.isEmpty(), qPrintable(got.error));
+        QCOMPARE(got.entries.size(), 1);
+        QCOMPARE(got.entries[0].toMap()["target"].toString(), QString("https://qt.io"));
+        QCOMPARE(got.entries[0].toMap()["sub"].toString(), QString("Plugin"));
     }
 
     void helperRepliesAreValidated()

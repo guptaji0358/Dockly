@@ -4,11 +4,15 @@ Dockly starts this once per import:  python -I -B dockly_import.py
 stdin:   {"v": 1, "source": "firefox"}
 stdout:  {"v": 1, "ok": true, "entries": [{"name", "target", "sub"}]}
     or   {"v": 1, "ok": false, "error": "text for the user"}
+User plugins: source "plugin", args {"enabled": true, "dir": "<data>/plugins", "name": "demo"} runs
+<dir>/demo.py (only with enabled true). See load_plugin / import_plugin below.
 
 Standard library only. Dockly validates everything printed here.
 """
 
 import configparser
+import importlib.util
+import io
 import json
 import os
 import re
@@ -16,6 +20,7 @@ import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
 import time
 import urllib.error
 import urllib.parse
@@ -337,10 +342,96 @@ def import_github(args):
     return out
 
 
+# --- user plugins ------------------------------------------------------------
+# A plugin is one file, <plugins folder>/<name>.py, that defines
+#     def entries():  ->  list of {"name": str, "target": "http(s) URL", "sub": str}
+# It runs with this helper's full user rights (plain Python, no sandbox), so Dockly only runs it
+# when the user has turned on "pluginsEnabled" and the request says so. The folder comes from Dockly
+# (<data folder>/plugins), never from the working directory: the helper runs with -I.
+PLUGIN_BUDGET_S = 10  # one call gets this long; Dockly kills the helper after 30 s in any case
+PLUGIN_NAME = re.compile(r"^[a-z0-9][a-z0-9_-]{0,39}$")
+
+
+def load_plugin(folder, name):
+    """Return the entries() function of <folder>/<name>.py. Only that exact file is read."""
+    if not isinstance(name, str) or not PLUGIN_NAME.match(name):
+        raise ImportFailed("That plugin name isn't valid. Use lower-case letters, digits, - and _.")
+    if not isinstance(folder, str) or not os.path.isabs(folder):
+        raise ImportFailed("The plugins folder is not set.")
+    base = Path(folder).resolve()
+    if not base.is_dir():
+        raise ImportFailed("The plugins folder was not found.")
+    try:
+        path = (base / (name + ".py")).resolve(strict=True)
+    except OSError:
+        raise ImportFailed(f"Plugin '{name}' was not found in the plugins folder.")
+    # A link inside the folder that points elsewhere is refused: the file must really sit in it.
+    if path.parent != base or not path.is_file():
+        raise ImportFailed(f"Plugin '{name}' is outside the plugins folder and was not loaded.")
+    try:
+        spec = importlib.util.spec_from_file_location("dockly_plugin_" + name, path)
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+    except BaseException as error:  # a plugin may raise anything, including SystemExit
+        raise ImportFailed(plugin_error(name, error))
+    entries_fn = getattr(module, "entries", None)
+    if not callable(entries_fn):
+        raise ImportFailed(f"Plugin '{name}' has no entries() function.")
+    return entries_fn
+
+
+def plugin_error(name, error):
+    text = f"Plugin '{name}' failed: {type(error).__name__}: {error}"
+    return text.replace("\r", " ").replace("\n", " ")[:300]
+
+
+def call_plugin(name, entries_fn):
+    """Call entries() in a thread so a hung plugin cannot hold the helper past PLUGIN_BUDGET_S."""
+    box = {}
+
+    def target():
+        try:
+            box["value"] = entries_fn()
+        except BaseException as error:
+            box["error"] = error
+
+    worker = threading.Thread(target=target, daemon=True)  # a stuck daemon thread does not block exit
+    worker.start()
+    worker.join(PLUGIN_BUDGET_S)
+    if worker.is_alive():
+        raise ImportFailed(f"Plugin '{name}' took too long (over {PLUGIN_BUDGET_S} s) and was stopped.")
+    if "error" in box:
+        raise ImportFailed(plugin_error(name, box["error"]))
+    return box.get("value")
+
+
+def import_plugin(args):
+    # Gate 1 (Dockly): the setting is on. Gate 2 (here): the request says so. Both are needed.
+    if args.get("enabled") is not True:
+        raise ImportFailed("User plugins are turned off. Turn them on in Dockly's settings first.")
+    name = args.get("name")
+    entries_fn = load_plugin(args.get("dir"), name)
+    result = call_plugin(name, entries_fn)
+    if not isinstance(result, list):
+        raise ImportFailed(f"Plugin '{name}' must return a list of entries.")
+    out = Collector()
+    for item in result:
+        if not isinstance(item, dict):
+            continue
+        target = item.get("target")
+        if not isinstance(target, str) or not is_http(target):
+            continue  # only web addresses are imported, as for the built-in importers
+        out.add(str(item.get("name", "")), target, str(item.get("sub", "")))
+    if not out.entries and not out.skipped:
+        raise ImportFailed(f"Plugin '{name}' returned no web addresses.")
+    return out
+
+
 SOURCES = {
     "firefox": import_firefox,
     "vscode": import_vscode,
     "github": import_github,
+    "plugin": import_plugin,
 }
 for _browser in CHROMIUM:
     SOURCES[_browser] = import_chromium(_browser)
@@ -380,7 +471,12 @@ def encode_reply(reply):
 
 
 def main():
-    sys.stdout.buffer.write(encode_reply(answer(sys.stdin.buffer.read())))
+    reply_stream = sys.stdout.buffer
+    # A plugin's print() must not end up in the reply: Python-level output goes to nothing.
+    sys.stdout = io.TextIOWrapper(io.BytesIO(), encoding="utf-8")
+    reply = encode_reply(answer(sys.stdin.buffer.read()))
+    reply_stream.write(reply)
+    reply_stream.flush()
 
 
 if __name__ == "__main__":
