@@ -2705,6 +2705,17 @@ private slots:
             QVERIFY(data.size() <= 44 + 48000 * 2 * 3 / 10); // at most 300 ms of 48 kHz mono
         }
     }
+
+    void quitStopsSoftwareScanAtOnce()
+    {
+        // quit arms the cancel flag: the scan returns at its first step with an empty (discarded) report
+        setSoftwareScanCancelled(true);
+        const ScanReport rep = scanInstalledSoftwareReport();
+        setSoftwareScanCancelled(false);
+        QVERIFY(rep.apps.isEmpty());
+        QCOMPARE(rep.shellEntries, 0);
+        QCOMPARE(rep.rejected.size(), 0);
+    }
 };
 
 QTEST_MAIN(CoreTest)
