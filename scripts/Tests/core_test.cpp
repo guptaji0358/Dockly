@@ -37,6 +37,8 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
+#include <QEventLoop>
+#include <QTimer>
 #include <QTemporaryFile>
 #include <QtTest>
 
@@ -1900,6 +1902,54 @@ private slots:
             QVERIFY(PyHelper::parse(bad).entries.isEmpty());
         }
         QCOMPARE(PyHelper::parse("{\"v\":1,\"ok\":false,\"error\":\"Nope\"}").error, QString("Nope"));
+    }
+
+    void hotkeyCheckRepliesAreValidated()
+    {
+        const auto ok = PyHelper::parseHotkeyCheck(
+            "{\"v\":1,\"ok\":true,\"status\":\"CONFLICT\",\"local\":\"conflict\",\"shared\":\"not_checked\","
+            "\"message\":\"Local check: CONFLICT\"}");
+        QVERIFY(ok.ok);
+        QCOMPARE(ok.status, QString("CONFLICT"));
+        QVERIFY(ok.message.contains("CONFLICT"));
+        // an unknown status, an empty message, another protocol version or junk is refused
+        QVERIFY(!PyHelper::parseHotkeyCheck("{\"v\":1,\"ok\":true,\"status\":\"OWNED\",\"message\":\"x\"}").ok);
+        QVERIFY(!PyHelper::parseHotkeyCheck("{\"v\":1,\"ok\":true,\"status\":\"AVAILABLE\",\"message\":\"\"}").ok);
+        QVERIFY(!PyHelper::parseHotkeyCheck("{\"v\":2,\"ok\":true,\"status\":\"AVAILABLE\",\"message\":\"x\"}").ok);
+        QVERIFY(!PyHelper::parseHotkeyCheck("not json").ok);
+        QCOMPARE(PyHelper::parseHotkeyCheck("{\"v\":1,\"ok\":false,\"error\":\"Nope\"}").error, QString("Nope"));
+        // an overlong message is cut, not rejected
+        const auto cut = PyHelper::parseHotkeyCheck(QByteArray("{\"v\":1,\"ok\":true,\"status\":\"UNKNOWN\",\"message\":\"")
+                                                    + QByteArray(900, 'm') + "\"}");
+        QVERIFY(cut.ok);
+        QCOMPARE(cut.message.size(), 600);
+    }
+
+    // The real helper: Dockly's Python runs components/hotkey_guard (local check only) and returns its verdict.
+    void hotkeyCheckRunsTheLocalGuard()
+    {
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine (set DOCKLY_PYTHON)");
+        QVERIFY(!PyHelper::scriptNamed("dockly_hotkey.py").isEmpty());
+
+        QObject owner;
+        QEventLoop loop;
+        PyHelper::HotkeyCheck got;
+        bool called = false;
+        PyHelper::checkHotkey(&owner, "Ctrl+Alt+Shift+F12", [&](const PyHelper::HotkeyCheck &r) {
+            got = r;
+            called = true;
+            loop.quit();
+        });
+        QTimer::singleShot(40000, &loop, &QEventLoop::quit);
+        loop.exec();
+        QVERIFY2(called, "the hotkey check never answered");
+        QVERIFY2(got.ok, qPrintable(got.error));
+        QVERIFY(got.status == "AVAILABLE" || got.status == "CONFLICT" || got.status == "SYSTEM_RESERVED"
+                || got.status == "POTENTIAL_CONFLICT" || got.status == "UNKNOWN");
+        // the shared registry is off by default: the answer says so, apart from the local verdict
+        QVERIFY(got.message.contains("Shared registry: not checked (off by default)."));
+        QVERIFY(got.message.contains("Local check:"));
     }
 
     void firefoxBookmarksComeThroughThePythonHelper()
