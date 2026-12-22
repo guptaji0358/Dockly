@@ -37,6 +37,7 @@
 #include <QUrl>
 #include <QUuid>
 #include <QtConcurrent>
+#include <QThreadPool>
 #include <array>
 #include <vector>
 
@@ -456,7 +457,7 @@ void AppCore::init()
                    : m_dataDir + "/cache/pix";
     m_pixCache.setMaxCost(4096); // KB
     applyIdleTrim();
-    clearPixCache();             // start clean: shell icons may have changed since last run
+    // The disk icon cache is kept across starts; a stale icon is evicted per item when its target changes.
 
     refreshReducedMotion();
     const bool firstRun = !QFile::exists(settingsPath());
@@ -829,12 +830,47 @@ bool AppCore::updateItem(const QString &id, const QString &name, const QString &
         return false;
     if (it.category != LH::Web && it.category != LH::Collection && onNetwork(it.target))
         checkItems();
-    clearPixCache();
+    evictIcon(id, true); // only this item's icons: the target may have changed
     ++m_iconVersion;
     changed(); // drop the cached row first, or views reload the icon from the old row
     emit iconsChanged();
     return true;
 }
+
+namespace {
+// Walks the likely folders for a file called `wanted` (breadth first, 5 levels, 4 s budget). Only
+// touches the file system, so it is safe on a worker thread. Empty when nothing is found.
+QString findMovedFile(const QStringList &roots, const QString &wanted)
+{
+    QElapsedTimer clock;
+    clock.start();
+    constexpr int kMaxDepth = 5, kBudgetMs = 4000;
+    QSet<QString> seen;
+    for (const QString &root : roots) {
+        if (root.isEmpty() || !QDir(root).exists())
+            continue;
+        QList<QPair<QString, int>> queue{{root, 0}};
+        for (int q = 0; q < queue.size(); ++q) {
+            if (clock.elapsed() > kBudgetMs)
+                return {};
+            const auto [dir, depth] = queue.at(q);
+            const QString key = QDir(dir).canonicalPath().toLower();
+            if (seen.contains(key))
+                continue;
+            seen.insert(key);
+            const QFileInfoList entries = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+            for (const QFileInfo &e : entries)
+                if (e.fileName().compare(wanted, Qt::CaseInsensitive) == 0)
+                    return e.absoluteFilePath();
+            if (depth < kMaxDepth)
+                for (const QFileInfo &e : entries)
+                    if (e.isDir() && !e.isSymLink() && !e.isHidden())
+                        queue.append({e.absoluteFilePath(), depth + 1});
+        }
+    }
+    return {};
+}
+} // namespace
 
 bool AppCore::autoRelocate(const QString &id)
 {
@@ -862,33 +898,19 @@ bool AppCore::autoRelocate(const QString &id)
         roots << qEnvironmentVariable("ProgramFiles") << qEnvironmentVariable("ProgramFiles(x86)")
               << qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/Programs");
 
-    QElapsedTimer clock;
-    clock.start();
-    constexpr int kMaxDepth = 5, kBudgetMs = 4000;
-    QSet<QString> seen;
-    for (const QString &root : std::as_const(roots)) {
-        if (root.isEmpty() || !QDir(root).exists())
-            continue;
-        QList<QPair<QString, int>> queue{{root, 0}};
-        for (int q = 0; q < queue.size(); ++q) {
-            if (clock.elapsed() > kBudgetMs)
-                return false;
-            const auto [dir, depth] = queue.at(q);
-            const QString key = QDir(dir).canonicalPath().toLower();
-            if (seen.contains(key))
-                continue;
-            seen.insert(key);
-            const QFileInfoList entries = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
-            for (const QFileInfo &e : entries)
-                if (e.fileName().compare(wanted, Qt::CaseInsensitive) == 0)
-                    return updateItem(id, it.name, e.absoluteFilePath());
-            if (depth < kMaxDepth)
-                for (const QFileInfo &e : entries)
-                    if (e.isDir() && !e.isSymLink() && !e.isHidden())
-                        queue.append({e.absoluteFilePath(), depth + 1});
-        }
-    }
-    return false;
+    // The walk touches only the disk: it runs on a worker, and the result is applied back here.
+    auto *watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this,
+            [this, watcher, id, name = it.name] {
+                const QString found = watcher->result();
+                watcher->deleteLater();
+                if (m_closed)
+                    return;
+                const bool ok = !found.isEmpty() && updateItem(id, name, found);
+                emit relocateFinished(id, ok);
+            });
+    watcher->setFuture(QtConcurrent::run(findMovedFile, roots, wanted));
+    return true; // the search has started; the outcome comes via relocateFinished
 }
 
 // Deletes a replaced custom icon, but only Dockly's own copy: the stored path comes from the database,
@@ -1943,23 +1965,34 @@ void AppCore::tryIcon(const QUrl &site, const QList<QUrl> &candidates, const QIm
 
 void AppCore::storeIcon(const QString &host, const QImage &img)
 {
-    // A repeat lookup that brings nothing better must not make every icon load again.
-    const QImage old(faviconPath(host));
-    if (!old.isNull() && (img.width() < old.width()
-                          || img.convertToFormat(QImage::Format_ARGB32) == old.convertToFormat(QImage::Format_ARGB32)))
-        return;
-    img.save(faviconPath(host), "PNG");
-    // Redraw only this site's cards: emptying the whole cache redrew every icon on the UI thread,
-    // about half a second for each site that arrived.
-    const QStringList owners = m_pixIndex.uniqueKeys();
-    for (const QString &owner : owners) {
-        const QString id = owner.startsWith(QLatin1String("o:")) ? owner.mid(2) : owner;
-        const Item it = item(id);
-        if (it.category == LH::Web && QUrl(it.target).host() == host)
-            evictIcon(id, true);
-    }
-    ++m_iconVersion;
-    emit iconsChanged();
+    // The compare-and-write touches the disk, so it runs on a worker with a copy of the picture (QImage
+    // is safe to pass across threads). Only the cache eviction and the redraw run here, on the UI thread.
+    const QString path = faviconPath(host);
+    auto *watcher = new QFutureWatcher<bool>(this);
+    connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, host] {
+        const bool saved = watcher->result();
+        watcher->deleteLater();
+        if (!saved || m_closed)
+            return; // a repeat lookup that brings nothing better changes nothing
+        // Redraw only this site's cards: emptying the whole cache redrew every icon on the UI thread.
+        const QStringList owners = m_pixIndex.uniqueKeys();
+        for (const QString &owner : owners) {
+            const QString id = owner.startsWith(QLatin1String("o:")) ? owner.mid(2) : owner;
+            const Item it = item(id);
+            if (it.category == LH::Web && QUrl(it.target).host() == host)
+                evictIcon(id, true);
+        }
+        ++m_iconVersion;
+        emit iconsChanged();
+    });
+    watcher->setFuture(QtConcurrent::run([path, img] {
+        // A repeat lookup that brings nothing better must not make every icon load again.
+        const QImage old(path);
+        if (!old.isNull() && (img.width() < old.width()
+                              || img.convertToFormat(QImage::Format_ARGB32) == old.convertToFormat(QImage::Format_ARGB32)))
+            return false;
+        return img.save(path, "PNG");
+    }));
 }
 
 // Stand-in icon for sites without a (fetched) icon: rounded tile in a colour derived from the
@@ -2012,8 +2045,13 @@ void AppCore::storePixmap(const QString &key, const QPixmap &pm)
     m_pixIndex.insert(owner, key);
     if (m_pixDir.isEmpty())
         return;
-    QDir().mkpath(m_pixDir);
-    pm.save(m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png"), "PNG");
+    // QPixmap is GUI-bound: convert here, write the PNG on a worker.
+    const QString file = m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png");
+    const QString dir = m_pixDir;
+    QThreadPool::globalInstance()->start([dir, file, image = pm.toImage()] {
+        QDir().mkpath(dir);
+        image.save(file, "PNG");
+    });
 }
 
 void AppCore::evictIcon(const QString &id, bool includeOriginal)
@@ -2025,8 +2063,10 @@ void AppCore::evictIcon(const QString &id, bool includeOriginal)
         const QStringList keys = m_pixIndex.values(owner);
         for (const QString &key : keys) {
             m_pixCache.remove(key);
-            if (!m_pixDir.isEmpty())
-                QFile::remove(m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png"));
+            if (!m_pixDir.isEmpty()) {
+                const QString file = m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png");
+                QThreadPool::globalInstance()->start([file] { QFile::remove(file); });
+            }
         }
         m_pixIndex.remove(owner);
     }
