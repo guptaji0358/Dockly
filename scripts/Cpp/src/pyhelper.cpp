@@ -75,14 +75,19 @@ Result parse(const QByteArray &reply)
         const QString target = e.value("target").toString();
         const QUrl url(target, QUrl::StrictMode);
         const QString scheme = url.scheme().toLower();
-        if (target.size() > kMaxUrl || !url.isValid() || url.host().isEmpty()
-            || (scheme != "http" && scheme != "https") || seen.contains(target))
-            continue;
+        const bool usable = target.size() <= kMaxUrl && url.isValid() && !url.host().isEmpty()
+                            && (scheme == "http" || scheme == "https");
+        if (seen.contains(target))
+            continue; // a duplicate is not an entry the user would lose, so it is not counted
         seen.insert(target);
         if (out.entries.size() >= kMaxEntries) {
-            ++out.skipped; // counted and reported by the caller, never dropped without a word
+            // past the limit every new entry is counted, even one this side would reject anyway,
+            // so nothing leaves the list without a count
+            ++out.skipped;
             continue;
         }
+        if (!usable)
+            continue;
         out.entries.append(QVariantMap{{"name", e.value("name").toString().left(kMaxText)},
                                        {"target", target},
                                        {"sub", e.value("sub").toString().left(kMaxText)}});
