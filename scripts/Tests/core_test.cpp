@@ -29,6 +29,7 @@
 #include <QApplication>
 #include <QClipboard>
 #include <QFile>
+#include <QCryptographicHash>
 #include <QScopeGuard>
 #include <QSettings>
 #include <QTcpSocket>
@@ -767,6 +768,80 @@ private slots:
         const int first = lookups;
         QTRY_VERIFY_WITH_TIMEOUT(lookups > first, 25000); // the second try
         core->removeItem(id);
+    }
+
+    // Changing one item's icon evicts only that item's cached pictures (RAM and disk). The other
+    // item's PNG stays where it was: a single change no longer wipes the whole cache.
+    void iconEvictionTouchesOnlyTheChangedItem()
+    {
+        const QString pixDir = m_dir.path() + "/cache/pix";
+        const auto pngFor = [&](const QString &key) {
+            return pixDir + '/' + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + ".png";
+        };
+        QImage red(32, 32, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        const QString png = m_dir.path() + "/evict-red.png";
+        QVERIFY(red.save(png, "PNG"));
+
+        const QString a = core->addItem(LH::Web, "EvictA", "https://evict-a.invalid");
+        const QString b = core->addItem(LH::Web, "EvictB", "https://evict-b.invalid");
+        QVERIFY(core->setItemIcon(a, png));
+        QVERIFY(core->setItemIcon(b, png));
+        QVERIFY(!core->pixmapFor(a, 48).isNull()); // stores "a|48" in RAM and on disk
+        QVERIFY(!core->pixmapFor(b, 48).isNull());
+        QTRY_VERIFY(QFile::exists(pngFor(a + "|48")));
+        QTRY_VERIFY(QFile::exists(pngFor(b + "|48")));
+
+        QVERIFY(core->setItemIcon(a, png)); // only a's entries go
+        QTRY_VERIFY(!QFile::exists(pngFor(a + "|48")));
+        QVERIFY(QFile::exists(pngFor(b + "|48")));
+        QVERIFY(!core->pixmapFor(b, 48).isNull());
+        core->removeItem(a);
+        core->removeItem(b);
+    }
+
+    // "Locate Again" walks the disk off the UI thread and reports through relocateFinished. A file
+    // moved under the item's old parent is found and the item is fixed; a missing file reports false
+    // and leaves the target alone.
+    void locateAgainReportsItsResultBySignal()
+    {
+        const QString wanted = "dockly-relocate-probe.exe";
+        const QString moved = m_dir.path() + "/relocate-moved/" + wanted;
+        QVERIFY(QDir().mkpath(m_dir.path() + "/relocate-moved"));
+        QFile f(moved);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("probe");
+        f.close();
+
+        const QString oldPath = m_dir.path() + "/relocate-old/" + wanted; // the old folder does not exist
+        const QString id = core->addItem(LH::Software, "Probe", oldPath);
+        QVERIFY(!id.isEmpty());
+        QSignalSpy done(core, &AppCore::relocateFinished);
+        QVERIFY(core->autoRelocate(id));
+        QVERIFY(done.wait(15000));
+        QCOMPARE(done.count(), 1);
+        QCOMPARE(done.first().at(0).toString(), id);
+        QVERIFY(done.first().at(1).toBool());
+        QCOMPARE(QFileInfo(core->item(id).target).absoluteFilePath().toLower(),
+                 QFileInfo(moved).absoluteFilePath().toLower());
+
+        const QString missing = m_dir.path() + "/relocate-none/dockly-no-such-probe-zz.exe";
+        const QString gone = core->addItem(LH::Software, "Gone", missing);
+        QVERIFY(!gone.isEmpty());
+        QSignalSpy none(core, &AppCore::relocateFinished);
+        QVERIFY(core->autoRelocate(gone));
+        QVERIFY(none.wait(15000));
+        QCOMPARE(none.count(), 1);
+        QCOMPARE(none.first().at(0).toString(), gone);
+        QVERIFY(!none.first().at(1).toBool());
+        QCOMPARE(QFileInfo(core->item(gone).target).absoluteFilePath().toLower(),
+                 QFileInfo(missing).absoluteFilePath().toLower());
+
+        const QString web = core->addItem(LH::Web, "NoLocate", "https://relocate-web.invalid");
+        QVERIFY(!core->autoRelocate(web)); // web links are never searched for
+        core->removeItem(id);
+        core->removeItem(gone);
+        core->removeItem(web);
     }
 
     // An .ico usually lists its smallest size first; the card wants the largest.
