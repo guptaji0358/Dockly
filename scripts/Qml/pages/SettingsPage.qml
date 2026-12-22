@@ -135,6 +135,23 @@ Item {
                                   {text: "Ctrl + Alt + Space", value: "Ctrl+Alt+Space"}, {text: "Ctrl + Shift + Space", value: "Ctrl+Shift+Space"},
                                   {text: "Win + Space", value: "Meta+Space"}, {text: "None", value: ""}]
                     }
+                    SettingHint {
+                        visible: text !== ""
+                        iconName: "keyboard"
+                        text: core.shortcutChecks.launcherHotkey || ""
+                    }
+                }
+
+                Connections {
+                    target: core.settings
+                    function onValuesChanged() {
+                        core.checkShortcut("launcherHotkey")
+                        core.checkShortcut("dockHotkey")
+                    }
+                }
+                Component.onCompleted: {
+                    core.checkShortcut("launcherHotkey")
+                    core.checkShortcut("dockHotkey")
                 }
 
                 SettingGroup {
@@ -164,6 +181,11 @@ Item {
                         options: [{text: "Ctrl + Alt + D", value: "Ctrl+Alt+D"}, {text: "Ctrl + Alt + Space", value: "Ctrl+Alt+Space"},
                                   {text: "Ctrl + Shift + Space", value: "Ctrl+Shift+Space"}, {text: "Win + Shift + D", value: "Meta+Shift+D"},
                                   {text: "None", value: ""}]
+                    }
+                    SettingHint {
+                        visible: text !== ""
+                        iconName: "keyboard"
+                        text: core.shortcutChecks.dockHotkey || ""
                     }
                     SettingCombo {
                         key: "dockOpacity"; iconName: "droplet"; label: "Background"
