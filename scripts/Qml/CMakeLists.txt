@@ -94,3 +94,6 @@ qt_add_resources(DocklyApp "dockly_sounds"
 # Browser extension (Chrome / Edge) ships next to the executable.
 add_custom_command(TARGET DocklyApp POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/scripts/Connectors $<TARGET_FILE_DIR:DocklyApp>/connectors)
+# Conflict check for shortcuts: the hotkey_guard package sits beside the helper scripts (dockly_hotkey.py).
+add_custom_command(TARGET DocklyApp POST_BUILD
+    COMMAND ${CMAKE_COMMAND} -E copy_directory ${CMAKE_SOURCE_DIR}/components/hotkey_guard/hotkey_guard $<TARGET_FILE_DIR:DocklyApp>/connectors/python/hotkey_guard)

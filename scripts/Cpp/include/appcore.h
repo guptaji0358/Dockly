@@ -52,6 +52,7 @@ class AppCore : public QObject
     Q_PROPERTY(PerfMonitor *perf READ perf CONSTANT)
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged) // Windows "Animation effects" is off
     Q_PROPERTY(QString launcherShortcut READ launcherShortcut NOTIFY shortcutsChanged)
+    Q_PROPERTY(QVariantMap shortcutChecks READ shortcutChecks NOTIFY shortcutChecksChanged) // settings key -> conflict message
 
 public:
     static AppCore *instance();
@@ -90,6 +91,10 @@ public:
     // The system-wide shortcuts that are really registered, for menu labels (empty = none).
     // app_main, which owns the hotkeys, reports them after every (re)registration.
     QString launcherShortcut() const { return m_launcherShortcut; }
+    QVariantMap shortcutChecks() const { return m_shortcutChecks; }
+    // Checks the shortcut stored under `key` ("launcherHotkey" or "dockHotkey") for conflicts (hotkey_guard,
+    // local check only). Advisory: the setting is not changed. Result -> shortcutChecks[key].
+    Q_INVOKABLE void checkShortcut(const QString &key);
     QString dockShortcut() const { return m_dockShortcut; }
     void setActiveShortcuts(const QString &launcher, const QString &dock)
     {
@@ -251,6 +256,7 @@ signals:
     void selectionChanged();
     void launcherRequested();
     void shortcutsChanged();
+    void shortcutChecksChanged();
     void message(const QString &text, int kind = LH::InfoMessage); // kind: LH::MessageKind
     // one card was started (or was not): result is LH::LaunchResult; inWorkspace = part of a collection run
     void launchResult(const QString &id, int result, bool inWorkspace);
@@ -309,6 +315,9 @@ private:
     QString m_selectedId;
     QString m_launcherShortcut;
     QString m_dockShortcut;
+    QVariantMap m_shortcutChecks;
+    QHash<QString, int> m_shortcutCheckSeq; // latest check per key; older answers are dropped
+    QHash<QString, QString> m_checkedShortcut; // the shortcut last checked per key
     QString m_dataDir;
     QTimer m_saveTimer;
     QTimer m_checkTimer;

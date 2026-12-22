@@ -20,7 +20,8 @@ struct Result {
 
 // DOCKLY_PYTHON, else Dockly's own copy (scripts/get-python.ps1); Python installed on the PC is not used.
 QString interpreter();
-QString script();
+QString script();                 // connectors/python/dockly_import.py
+QString scriptNamed(const QString &file); // any helper script in connectors/python
 
 // Keeps only http(s) entries, drops duplicates and cuts over-long text. Entries past the limit are
 // counted in Result::skipped.
@@ -30,5 +31,16 @@ Result parse(const QByteArray &reply);
 // `done` is called exactly once on `owner`'s thread (not if `owner` dies first).
 void run(QObject *owner, const QString &source, std::function<void(const Result &)> done,
          const QJsonObject &args = {});
+
+// Shortcut conflict check (connectors/python/dockly_hotkey.py, which wraps components/hotkey_guard).
+// Only the local check runs; the shared registry is off. `message` is ready to show the user.
+struct HotkeyCheck {
+    bool ok = false;
+    QString status;   // AVAILABLE, CONFLICT, SYSTEM_RESERVED, POTENTIAL_CONFLICT or UNKNOWN
+    QString message;  // local and shared verdicts, one per line
+    QString error;    // set when ok is false
+};
+HotkeyCheck parseHotkeyCheck(const QByteArray &reply);
+void checkHotkey(QObject *owner, const QString &shortcut, std::function<void(const HotkeyCheck &)> done);
 
 } // namespace PyHelper
