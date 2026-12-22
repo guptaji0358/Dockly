@@ -1,5 +1,10 @@
 #include "appcore.h"
 #include "rusttext.h"
+
+#include <algorithm>
+#include <atomic>
+#include <thread>
+#include <vector>
 #include "browserdiscovery.h"
 #include "connectors.h"
 #include "httpfetch.h"
@@ -635,9 +640,24 @@ void AppCore::checkItems()
     for (const Item &it : rows)
         m_checkedTargets.insert(it.id, it.target);
     m_checkWatcher.setFuture(QtConcurrent::run([rows] {
+        // Each item is checked on one of a few threads, so a slow share only holds up its own item.
+        // The result is keyed by id, so the order of the checks does not matter.
+        std::vector<int> statuses(rows.size());
+        std::atomic<qsizetype> next{0};
+        auto worker = [&] {
+            for (qsizetype i = next++; i < rows.size(); i = next++)
+                statuses[size_t(i)] = int(computeStatus(rows[i]));
+        };
+        const int threads = int(std::min<qsizetype>(rows.size(), 8));
+        std::vector<std::thread> pool;
+        for (int t = 1; t < threads; ++t)
+            pool.emplace_back(worker);
+        worker(); // the calling thread takes part too
+        for (std::thread &th : pool)
+            th.join();
         QHash<QString, int> out;
-        for (const Item &it : rows)
-            out.insert(it.id, int(computeStatus(it)));
+        for (qsizetype i = 0; i < rows.size(); ++i)
+            out.insert(rows[i].id, statuses[size_t(i)]);
         return out;
     }));
 }
