@@ -426,8 +426,6 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
         });
     } else if (dockWanted && !diagnostics)
         ; // slim dock only; the tray icon or the dock's gear opens the full window
-    else if (!dockWanted && !diagnostics && tray.isActive())
-        ; // "Run it" is OFF: do nothing; the tray icon opens the full window
     else if (cli.isSet(minimized) && tray.isActive())
         ; // stay hidden; the tray icon brings the window back
     else if (cli.isSet(shot))
