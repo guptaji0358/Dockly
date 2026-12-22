@@ -7,6 +7,7 @@
 #include "appsettings.h"
 #include "database.h"
 #include "softwarescanner.h"
+#include "runningapps.h"
 #include "iconpack.h"
 #include "procinspect.h"
 #include "guardengine.h"
@@ -2693,6 +2694,52 @@ private slots:
         core->setFavorite(gone, true);
         QCOMPARE(pinned.size(), 1);
         core->removeItem(gone);
+    }
+
+    // Item 9: the normalised paths computed once per card must give the same signals as before.
+    void procPathNormalisationIsUnchanged()
+    {
+        using namespace ProcInspect;
+        CardRef a{"a", "Acme", "D:\\Acme\\acme.exe", "D:\\Acme\\", "Acme Inc", {}}; // folder with a trailing separator
+        CardRef b{"b", "Beta", "E:\\Beta\\beta.exe", {}, "Beta Ltd", {}};
+        auto r = attribute({P(30, 1, 100, "d:\\acme\\bin\\x.exe"),        // under a's folder, other spelling
+                            P(31, 1, 101, "D:/Acme/ACME.EXE", true),      // same file as a's exe, other spelling
+                            P(32, 1, 102, "E:\\BETA\\BETA.EXE"),          // same file as b's exe
+                            P(33, 1, 103, "D:\\Acme2\\x.exe")},           // a sibling folder that only shares the prefix
+                           {a, b}, pub("Acme Inc"));
+        QVERIFY(V(r, 30).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Runs from the card's install folder")));
+        QVERIFY(V(r, 31).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Executable path equals")));
+        QVERIFY(V(r, 32).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Executable path equals")));
+        QVERIFY(!V(r, 33).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Runs from the card's install folder")));
+    }
+
+    // Item 7: the poll's matching of items to windows is a pure function and must keep the same answers.
+    void runningAppsMatchIsUnchanged()
+    {
+        const QHash<QString, QString> keys{{"x", "d:\\apps\\a.exe"}, {"y", "d:\\apps\\b.exe"}, {"z", QString()}};
+        const RunningApps::WindowsOfExe windows{{"d:\\apps\\a.exe", {1, 2}}, {"d:\\other\\c.exe", {3}}};
+        const RunningApps::Match m = RunningApps::matchWindows(keys, windows);
+        QCOMPARE(m.running, QSet<QString>{"x"});
+        QCOMPARE(m.windows.size(), 1);
+        QCOMPARE(m.windows.value("x"), (QList<quintptr>{1, 2}));
+        QVERIFY(RunningApps::matchWindows({}, windows).running.isEmpty());
+    }
+
+    // Item 5: collectors run concurrently but are joined in a fixed order: two scans must agree exactly.
+    void softwareScanIsDeterministic()
+    {
+        const ScanReport a = scanInstalledSoftwareReport();
+        const ScanReport b = scanInstalledSoftwareReport();
+        QCOMPARE(a.apps.size(), b.apps.size());
+        for (int i = 0; i < a.apps.size(); ++i) {
+            QCOMPARE(a.apps[i].name, b.apps[i].name);
+            QCOMPARE(a.apps[i].target, b.apps[i].target);
+            QCOMPARE(a.apps[i].version, b.apps[i].version);
+            QCOMPARE(a.apps[i].sources, b.apps[i].sources);
+        }
+        QCOMPARE(a.rejected.size(), b.rejected.size());
+        QCOMPARE(a.shellEntries, b.shellEntries);
+        QCOMPARE(a.seenBySource, b.seenBySource);
     }
 
     void soundFilesAreShortAndQuiet()
