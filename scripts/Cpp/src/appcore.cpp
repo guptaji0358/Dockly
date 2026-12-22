@@ -9,6 +9,7 @@
 #include "connectors.h"
 #include "httpfetch.h"
 #include "iconpack.h"
+#include "pyhelper.h"
 #include "softwarescanner.h"
 #include "webcleanup.h"
 
@@ -339,6 +340,49 @@ AppCore::AppCore(QObject *parent)
             checkItems();
         }
         m_saveTimer.start();
+    });
+}
+
+void AppCore::checkShortcut(const QString &key)
+{
+    if (key != QLatin1String("launcherHotkey") && key != QLatin1String("dockHotkey"))
+        return;
+    const int seq = ++m_shortcutCheckSeq[key];
+    const auto setMessage = [this, key](const QString &text) {
+        if (m_shortcutChecks.value(key).toString() == text)
+            return;
+        m_shortcutChecks.insert(key, text);
+        emit shortcutChecksChanged();
+    };
+    const QString shortcut = m_settings->text(key).trimmed();
+    if (shortcut.isEmpty()) {
+        setMessage(QString());
+        return;
+    }
+    if (m_checkedShortcut.value(key) == shortcut && m_shortcutChecks.contains(key))
+        return; // settings change often; the same shortcut is not checked again
+    m_checkedShortcut.insert(key, shortcut);
+    // A shortcut Dockly already holds is not a conflict: the label app_main publishes after registering
+    // is what this process owns (the probe in the helper would otherwise find Dockly itself).
+    const bool isDock = key == QLatin1String("dockHotkey");
+    const auto normal = [](QString label) { return label.replace(QLatin1String("Win+"), QLatin1String("Meta+")); };
+    const QString own = normal(isDock ? m_dockShortcut : m_launcherShortcut);
+    const QString other = normal(isDock ? m_launcherShortcut : m_dockShortcut);
+    if (shortcut == own) {
+        setMessage(QStringLiteral("Dockly uses this shortcut now. No conflict."));
+        return;
+    }
+    if (shortcut == other) {
+        setMessage(QStringLiteral("Dockly already uses this shortcut for its %1.")
+                       .arg(isDock ? QStringLiteral("quick launcher") : QStringLiteral("dock")));
+        return;
+    }
+    setMessage(QStringLiteral("Checking for conflicts..."));
+    PyHelper::checkHotkey(this, shortcut, [this, key, seq, setMessage](const PyHelper::HotkeyCheck &r) {
+        if (m_shortcutCheckSeq.value(key) != seq)
+            return; // a newer check for this key is running
+        setMessage(r.ok ? r.message
+                        : QStringLiteral("Conflict check unavailable: %1").arg(r.error));
     });
 }
 
