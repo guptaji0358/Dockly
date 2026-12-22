@@ -1754,7 +1754,27 @@ void AppCore::requestFaviconFor(const Item &it)
     const QString path = faviconPath(url.host());
     // a small cached icon (from before larger icons were preferred) is fetched again
     if (!QFile::exists(path) || QImageReader(path).size().width() < 64)
-        requestFavicon(url.host());
+        requestFavicon(url);
+}
+
+QList<QUrl> AppCore::faviconSites(const QUrl &target)
+{
+    QList<QUrl> out;
+    if (target.host().isEmpty())
+        return out;
+    // Only a port other than the two web defaults is the card's own; 80 and 443 mean "no port".
+    const int port = target.port();
+    const bool customPort = port > 0 && port != 80 && port != 443;
+    for (const char *scheme : {"https", "http"}) {
+        QUrl site;
+        site.setScheme(QLatin1String(scheme));
+        site.setHost(target.host());
+        if (customPort)
+            site.setPort(port);
+        site.setPath(QStringLiteral("/"));
+        out << site;
+    }
+    return out;
 }
 
 void AppCore::prefetchFavicons()
@@ -1769,22 +1789,31 @@ void AppCore::prefetchFavicons()
 // Looks up a site's real icon: the page's own <link rel="icon"> / apple-touch-icon first,
 // then /favicon.ico. The result is cached on disk; until then (or if the site has none) the
 // card shows a coloured letter tile.
-void AppCore::requestFavicon(const QString &host)
+void AppCore::requestFavicon(const QUrl &site)
 {
+    const QString host = site.host();
     if (host.isEmpty() || m_faviconRequested.contains(host))
         return;
     m_faviconRequested.insert(host);
-    fetchFavicon(host, QUrl(QStringLiteral("https://%1/").arg(host)));
+    fetchFavicon(site, faviconSites(site), 0);
 }
 
-void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
+// Asks sites[index] for its page. A site that gives no answer at all is asked at the next address
+// (the other scheme); only when every address is silent is the lookup tried again later.
+void AppCore::fetchFavicon(const QUrl &site, const QList<QUrl> &sites, int index)
 {
-    httpGet(pageUrl, QStringLiteral("Dockly/%1").arg(version()), this, [this, host, pageUrl](const HttpResult &page) {
+    const QUrl pageUrl = sites.at(index);
+    httpGet(pageUrl, QStringLiteral("Dockly/%1").arg(version()), this, [this, site, sites, index, pageUrl](const HttpResult &page) {
+        const QString host = site.host();
+        if (page.status == 0 && index + 1 < sites.size()) {
+            fetchFavicon(site, sites, index + 1);
+            return;
+        }
         // No answer at all (network down, connection dropped): ask for the page again rather than
         // settle for the small /favicon.ico. After the last try the usual addresses are still tried.
         if (page.status == 0) {
             qWarning("icon lookup: no answer from %s (Windows error %lu)", qPrintable(host), page.error);
-            if (retryFavicon(host))
+            if (retryFavicon(site))
                 return;
         }
         QList<QUrl> candidates;
@@ -1819,21 +1848,24 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
             }
             candidates = touch + plain;
         }
-        candidates << QUrl(QStringLiteral("%1://%2/apple-touch-icon.png").arg(pageUrl.scheme(), host));
-        candidates << QUrl(QStringLiteral("%1://%2/favicon.ico").arg(pageUrl.scheme(), host));
-        tryIcon(host, candidates);
+        QUrl touch = pageUrl, ico = pageUrl; // same scheme and port as the address that answered
+        touch.setPath(QStringLiteral("/apple-touch-icon.png"));
+        ico.setPath(QStringLiteral("/favicon.ico"));
+        candidates << touch << ico;
+        tryIcon(site, candidates);
     });
 }
 
 // Looks the site up again a little later, up to kFaviconTries lookups in all. The host stays in
 // m_faviconRequested until then, so repaints do not start a second one.
-bool AppCore::retryFavicon(const QString &host)
+bool AppCore::retryFavicon(const QUrl &site)
 {
+    const QString host = site.host();
     if (++m_faviconFailures[host] >= kFaviconTries)
         return false;
-    QTimer::singleShot(kFaviconRetryMs, this, [this, host] {
-        m_faviconRequested.remove(host);
-        requestFavicon(host);
+    QTimer::singleShot(kFaviconRetryMs, this, [this, site] {
+        m_faviconRequested.remove(site.host());
+        requestFavicon(site);
     });
     return true;
 }
@@ -1841,26 +1873,27 @@ bool AppCore::retryFavicon(const QString &host)
 // Tries the candidates in order and keeps the first one that is at least 64px, since a 16px or
 // 32px favicon turns soft when it is scaled up to a card. If none is that large, the biggest one
 // seen is kept.
-void AppCore::tryIcon(const QString &host, const QList<QUrl> &candidates, const QImage &best)
+void AppCore::tryIcon(const QUrl &site, const QList<QUrl> &candidates, const QImage &best)
 {
+    const QString host = site.host();
     if (candidates.isEmpty()) {
         if (!best.isNull())
             storeIcon(host, best);
         else
-            retryFavicon(host);
+            retryFavicon(site);
         return; // without an icon the card keeps the letter tile
     }
     httpGet(candidates.first(), QStringLiteral("Dockly/%1").arg(version()), this,
-            [this, host, candidates, best](const HttpResult &r) {
+            [this, site, candidates, best](const HttpResult &r) {
         QImage img;
         if (r.ok() && !r.truncated)
             img = largestImage(r.body);
         if (img.width() >= 64) {
-            storeIcon(host, img);
+            storeIcon(site.host(), img);
             return;
         }
         const bool bigger = !img.isNull() && (best.isNull() || img.width() > best.width());
-        tryIcon(host, candidates.mid(1), bigger ? img : best);
+        tryIcon(site, candidates.mid(1), bigger ? img : best);
     });
 }
 

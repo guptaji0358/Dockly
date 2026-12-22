@@ -57,6 +57,9 @@ public:
     static AppCore *instance();
     static QIcon appIcon();
     static QImage largestImage(QByteArray data); // the biggest picture in an image file (.ico holds several)
+    // Root addresses to look a site's icon up at, most likely first: https, then http, each with the
+    // card's port when it has a non-default one. Empty when the target has no host.
+    static QList<QUrl> faviconSites(const QUrl &target);
 
     // Loads settings, opens the databases (creating them on first run), starts background checks.
     void init();
@@ -271,16 +274,16 @@ private:
     QString addDroppedItem(const QString &raw, int hintCategory, bool *isNew);
     void migrateLegacyJson();
     void applyStartWithWindows();
-    void requestFavicon(const QString &host);
+    void requestFavicon(const QUrl &site); // site: the card's target address (scheme and port kept)
     void requestFaviconFor(const Item &it); // only when the card's site icon is missing or small
     void prefetchFavicons();                // every web card, so a page is ready before it is opened
     QString faviconPath(const QString &host) const;
     QPixmap originalPixmap(const Item &it, int size);
     QPixmap letterTile(const QString &seed, const QString &label, int size) const;
-    void fetchFavicon(const QString &host, const QUrl &pageUrl);
-    void tryIcon(const QString &host, const QList<QUrl> &candidates, const QImage &best = {});
+    void fetchFavicon(const QUrl &site, const QList<QUrl> &sites, int index);
+    void tryIcon(const QUrl &site, const QList<QUrl> &candidates, const QImage &best = {});
     void storeIcon(const QString &host, const QImage &img);
-    bool retryFavicon(const QString &host); // false once the host has had all its tries
+    bool retryFavicon(const QUrl &site); // false once the host has had all its tries
 
     AppSettings *m_settings;
     Theme *m_theme;
