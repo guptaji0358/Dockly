@@ -787,6 +787,36 @@ private slots:
         QVERIFY(AppCore::largestImage("<html>no icon</html>").isNull());
     }
 
+    // Site-icon lookups: https first, then http, each at the card's own port when it has a
+    // non-default one. No network needed: only the addresses are checked.
+    void faviconSitesFollowSchemeAndPort()
+    {
+        auto urls = [](const QList<QUrl> &list) {
+            QStringList out;
+            for (const QUrl &u : list)
+                out << u.toString();
+            return out;
+        };
+        // no port: default ports, https before http
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("https://example.com/a/b?q=1"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("http://example.com/login"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        // a custom port is kept for both schemes
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("http://192.168.1.5:8080/x"))),
+                 (QStringList{"https://192.168.1.5:8080/", "http://192.168.1.5:8080/"}));
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("https://host.local:8443"))),
+                 (QStringList{"https://host.local:8443/", "http://host.local:8443/"}));
+        // the default port written out is the same as no port
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("http://example.com:80/"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("https://example.com:443/"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        // no host, nothing to ask
+        QVERIFY(AppCore::faviconSites(QUrl("file:///C:/x")).isEmpty());
+        QVERIFY(AppCore::faviconSites(QUrl("")).isEmpty());
+    }
+
     // The downloader behind site icons: follows a redirect, reports the status and final address,
     // and answers status 0 when nothing listens.
     void httpGetFollowsRedirectsAndReportsFailure()
