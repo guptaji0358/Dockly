@@ -2,6 +2,7 @@
 #include "rusttext.h"
 
 #include <atomic>
+#include <thread>
 #include <vector>
 
 #include <QDir>
@@ -12,6 +13,8 @@
 #include <QRegularExpression>
 #include <QSet>
 #include <QSettings>
+#include <QMutex>
+#include <QMutexLocker>
 #include <QStandardPaths>
 
 #ifdef Q_OS_WIN
@@ -24,6 +27,37 @@ namespace {
 // set at quit so a scan running on a worker thread stops at its next step instead of holding the exit
 std::atomic<bool> gScanCancelled{false};
 bool scanCancelled() { return gScanCancelled.load(); }
+
+// One scan reads the version info of the same executable several times (installer check, display name,
+// publisher). While a scan runs, each answer is kept per path; the cache is emptied when the last scan ends.
+struct VersionCache {
+    QMutex mutex;
+    int scans = 0;
+    QHash<QString, QString> displayName;
+    QHash<QString, ExeInfo> info;
+};
+VersionCache &versionCache()
+{
+    static VersionCache cache;
+    return cache;
+}
+struct VersionCacheScope {
+    VersionCacheScope()
+    {
+        VersionCache &c = versionCache();
+        QMutexLocker lock(&c.mutex);
+        ++c.scans;
+    }
+    ~VersionCacheScope()
+    {
+        VersionCache &c = versionCache();
+        QMutexLocker lock(&c.mutex);
+        if (--c.scans == 0) {
+            c.displayName.clear();
+            c.info.clear();
+        }
+    }
+};
 
 QString squash(QString s)
 {
@@ -104,7 +138,7 @@ QString resolveFriendlyName(const QString &candidate, const QString &exePath)
     return prettifyFileName(QFileInfo(exePath).completeBaseName());
 }
 
-QString executableDisplayName(const QString &exePath)
+static QString readExecutableDisplayName(const QString &exePath)
 {
 #ifdef Q_OS_WIN
     if (!exePath.endsWith(QLatin1String(".exe"), Qt::CaseInsensitive))
@@ -144,6 +178,24 @@ QString executableDisplayName(const QString &exePath)
     Q_UNUSED(exePath)
 #endif
     return {};
+}
+
+QString executableDisplayName(const QString &exePath)
+{
+    VersionCache &c = versionCache();
+    {
+        QMutexLocker lock(&c.mutex);
+        if (c.scans > 0) {
+            const auto hit = c.displayName.constFind(exePath);
+            if (hit != c.displayName.constEnd())
+                return hit.value();
+        }
+    }
+    const QString name = readExecutableDisplayName(exePath); // read outside the lock; a racing duplicate gives the same text
+    QMutexLocker lock(&c.mutex);
+    if (c.scans > 0)
+        c.displayName.insert(exePath, name);
+    return name;
 }
 
 QString expandEnvironment(const QString &value, bool *ok)
@@ -305,7 +357,7 @@ QString findMainExeInDir(const QString &dirPath, const QString &displayName, con
     return best;
 }
 
-ExeInfo executableInfo(const QString &exePath)
+static ExeInfo readExecutableInfo(const QString &exePath)
 {
     ExeInfo info;
 #ifdef Q_OS_WIN
@@ -347,6 +399,24 @@ ExeInfo executableInfo(const QString &exePath)
 #else
     Q_UNUSED(exePath)
 #endif
+    return info;
+}
+
+ExeInfo executableInfo(const QString &exePath)
+{
+    VersionCache &c = versionCache();
+    {
+        QMutexLocker lock(&c.mutex);
+        if (c.scans > 0) {
+            const auto hit = c.info.constFind(exePath);
+            if (hit != c.info.constEnd())
+                return hit.value();
+        }
+    }
+    const ExeInfo info = readExecutableInfo(exePath);
+    QMutexLocker lock(&c.mutex);
+    if (c.scans > 0)
+        c.info.insert(exePath, info);
     return info;
 }
 
@@ -999,29 +1069,35 @@ ScanReport scanInstalledSoftwareReport()
     QElapsedTimer timer;
     timer.start();
     ScanReport rep;
-    // Order matters: the Apps folder is the primary source (its names win and its entries define coverage),
-    // then Start Menu shortcuts, then the registry. The first record for a program keeps its place.
+    VersionCacheScope versions;
+    // The four collectors are independent: each writes only its own records and rejections, on its own thread.
+    // They are joined below in the original order (Apps folder, Start Menu, Uninstall, App Paths), so the first
+    // record for a program still keeps its place and the report lists the same entries as before.
+    constexpr int kCollectors = 4;
+    const AppSource sources[kCollectors] = {AppSource::AppsFolder, AppSource::StartMenu, AppSource::Uninstall,
+                                            AppSource::AppPaths};
+    QVector<RawRecord> found[kCollectors];
+    QVector<Rejection> rejects[kCollectors];
+    int shellEntries = 0;
+    if (!scanCancelled()) {
+        std::thread threads[kCollectors];
+        threads[0] = std::thread([&] { collectAppsFolder(found[0], rejects[0], shellEntries); });
+        threads[1] = std::thread([&] { collectStartMenu(found[1], rejects[1]); });
+        threads[2] = std::thread([&] { collectUninstall(found[2], rejects[2]); });
+        threads[3] = std::thread([&] { collectAppPaths(found[3], rejects[3]); });
+        for (std::thread &t : threads)
+            t.join();
+    }
+    rep.shellEntries = shellEntries;
     QVector<RawRecord> records;
-    auto mark = [&](AppSource s, int before) { rep.seenBySource[int(s)] += int(records.size()) - before; };
-    int before = int(records.size());
-    if (!scanCancelled())
-        collectAppsFolder(records, rep.rejected, rep.shellEntries);
-    mark(AppSource::AppsFolder, before);
-    before = int(records.size());
-    if (!scanCancelled())
-        collectStartMenu(records, rep.rejected);
-    mark(AppSource::StartMenu, before);
-    before = int(records.size());
-    if (!scanCancelled())
-        collectUninstall(records, rep.rejected);
-    mark(AppSource::Uninstall, before);
-    before = int(records.size());
-    if (!scanCancelled())
-        collectAppPaths(records, rep.rejected);
-    mark(AppSource::AppPaths, before);
     if (scanCancelled()) { // quitting: the partial result is discarded by the caller
         rep.elapsedMs = timer.elapsed();
         return rep;
+    }
+    for (int i = 0; i < kCollectors; ++i) {
+        rep.seenBySource[int(sources[i])] += found[i].size();
+        records += found[i];
+        rep.rejected += rejects[i];
     }
     rep.apps = mergeRecords(records, true, &rep.rejected);
     for (const ScannedApp &a : rep.apps) {
