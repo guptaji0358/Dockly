@@ -88,6 +88,9 @@ pub unsafe fn write_list<T: Copy>(
     OK
 }
 
+// The text exports share one contract: UTF-16 in with a length and no NUL; the result is written
+// to `out` like a list of u16 (see `dn_device_list`).
+
 /// # Safety
 /// `data` is null with `len` 0, or points to `len` readable u16.
 pub(crate) unsafe fn text<'a>(data: *const u16, len: u32) -> Result<&'a [u16], i32> {
