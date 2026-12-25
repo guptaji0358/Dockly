@@ -71,6 +71,24 @@ class ChromiumTests(unittest.TestCase):
         reply = request("chrome")
         self.assertEqual(reply["entries"][0]["sub"], "Other")
 
+    def test_a_damaged_profile_does_not_hide_the_others(self):
+        self.write("Default/Bookmarks", "{ this is not json")           # unparseable
+        self.write("Profile 1/Bookmarks", json.dumps({"roots": []}))    # valid JSON, wrong shape
+        self.write("Profile 2/Bookmarks", json.dumps([1, 2]))           # top level is not an object
+        self.write("Profile 3/Bookmarks", json.dumps({"roots": {"other": {
+            "name": "Other", "type": "folder", "children": [
+                {"name": "Good", "type": "url", "url": "https://good.example"}]}}}))
+        reply = request("chrome")
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual([(e["target"], e["sub"]) for e in reply["entries"]],
+                         [("https://good.example", "Profile 3 / Other")])
+
+    def test_only_damaged_profiles_reports_that_they_could_not_be_read(self):
+        self.write("Default/Bookmarks", "{ broken")
+        reply = request("chrome")
+        self.assertFalse(reply["ok"])
+        self.assertEqual(reply["error"], "Chrome bookmarks could not be read. Try again with it closed.")
+
     def test_no_profile_is_reported(self):
         reply = request("edge")
         self.assertFalse(reply["ok"])
