@@ -88,6 +88,32 @@ pub unsafe fn write_list<T: Copy>(
     OK
 }
 
+/// # Safety
+/// `data` is null with `len` 0, or points to `len` readable u16.
+pub(crate) unsafe fn text<'a>(data: *const u16, len: u32) -> Result<&'a [u16], i32> {
+    if len == 0 {
+        return Ok(&[]);
+    }
+    if data.is_null() || !data.is_aligned() {
+        return Err(ERR_ARG);
+    }
+    // SAFETY: non-null and aligned (checked), `len` elements by the caller's promise.
+    Ok(unsafe { std::slice::from_raw_parts(data, len as usize) })
+}
+
+/// # Safety
+/// `data` is null with `count` 0, or points to `count` readable values.
+pub(crate) unsafe fn array<'a, T>(data: *const T, count: u32) -> Result<&'a [T], i32> {
+    if count == 0 {
+        return Ok(&[]);
+    }
+    if data.is_null() || !data.is_aligned() {
+        return Err(ERR_ARG);
+    }
+    // SAFETY: non-null and aligned (checked), `count` elements by the caller's promise.
+    Ok(unsafe { std::slice::from_raw_parts(data, count as usize) })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

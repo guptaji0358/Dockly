@@ -24,6 +24,8 @@ mod sites;
 mod sysinfo;
 mod watch;
 
+use ffi::{array, text};
+
 pub use devices::Device;
 pub use memory::MemoryInfo;
 pub use sysinfo::SystemInfo;
@@ -98,19 +100,6 @@ pub unsafe extern "C" fn dn_watch_read(handle: u64, out: *mut WatchCounts) -> i3
 #[no_mangle]
 pub extern "C" fn dn_watch_close(handle: u64) -> i32 {
     ffi::guard(|| watch::close(handle).map_or_else(|status| status, |()| ffi::OK))
-}
-
-/// # Safety
-/// `data` is null with `len` 0, or points to `len` readable u16.
-unsafe fn text<'a>(data: *const u16, len: u32) -> Result<&'a [u16], i32> {
-    if len == 0 {
-        return Ok(&[]);
-    }
-    if data.is_null() || !data.is_aligned() {
-        return Err(ffi::ERR_ARG);
-    }
-    // SAFETY: non-null and aligned (checked), `len` elements by the caller's promise.
-    Ok(unsafe { std::slice::from_raw_parts(data, len as usize) })
 }
 
 // The text exports share one contract: UTF-16 in with a length and no NUL; the result is written
@@ -658,17 +647,4 @@ pub unsafe extern "C" fn dn_filter_choose(
         unsafe { chosen.write(found) };
         ffi::OK
     })
-}
-
-/// # Safety
-/// `data` is null with `count` 0, or points to `count` readable values.
-unsafe fn array<'a, T>(data: *const T, count: u32) -> Result<&'a [T], i32> {
-    if count == 0 {
-        return Ok(&[]);
-    }
-    if data.is_null() || !data.is_aligned() {
-        return Err(ffi::ERR_ARG);
-    }
-    // SAFETY: non-null and aligned (checked), `count` elements by the caller's promise.
-    Ok(unsafe { std::slice::from_raw_parts(data, count as usize) })
 }
