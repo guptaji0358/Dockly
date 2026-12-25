@@ -224,8 +224,8 @@ def import_chromium(browser):
         for profile, path in profiles:
             try:
                 bookmarks = read_chromium(path)
-            except (OSError, ValueError, UnicodeDecodeError):
-                continue  # one damaged profile must not hide the others
+            except (OSError, ValueError, AttributeError, TypeError):
+                continue  # one damaged profile (bad JSON or wrong shape) must not hide the others
             readable += 1
             for title, url, folder in bookmarks:
                 if len(profiles) > 1:
