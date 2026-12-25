@@ -91,6 +91,17 @@ class LimitTests(unittest.TestCase):
         finally:
             di.MAX_ENTRIES = old
 
+    def test_the_real_limit_keeps_20000_and_counts_the_rest(self):
+        self.assertEqual(di.MAX_ENTRIES, 20000)
+        out = di.Collector()
+        for i in range(20003):
+            out.add("n", f"https://ex.example/{i}", "")
+        out.add("dup", "https://ex.example/0", "")  # a duplicate past the limit is not counted
+        reply = json.loads(di.encode_reply({"v": 1, "ok": True, "entries": out.entries,
+                                            "skipped": out.skipped}).decode("utf-8"))
+        self.assertEqual(len(reply["entries"]), 20000)
+        self.assertEqual(reply["skipped"], 3)
+
     def test_reply_carries_the_skipped_count(self):
         old = di.MAX_ENTRIES
         di.MAX_ENTRIES = 2
