@@ -800,6 +800,28 @@ private slots:
         core->removeItem(b);
     }
 
+    // Several icon changes for one item in quick succession (possibly within the same millisecond)
+    // must each succeed, and each must store a different file, so no copy can collide with the last.
+    void setItemIconTwiceInQuickSuccession()
+    {
+        const QString id = core->addItem(LH::Web, "QuickIcon", "https://quick-icon.invalid");
+        QImage red(32, 32, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        const QString png = m_dir.path() + "/quick-red.png";
+        QVERIFY(red.save(png, "PNG"));
+
+        QString previous;
+        for (int i = 0; i < 20; ++i) {
+            QVERIFY(core->setItemIcon(id, png));
+            const QString stored = core->item(id).icon;
+            QVERIFY(!stored.isEmpty());
+            QVERIFY(stored != previous);
+            QVERIFY(QFile::exists(stored));
+            previous = stored;
+        }
+        core->removeItem(id);
+    }
+
     // "Locate Again" walks the disk off the UI thread and reports through relocateFinished. A file
     // moved under the item's old parent is found and the item is fixed; a missing file reports false
     // and leaves the target alone.
