@@ -932,11 +932,19 @@ bool AppCore::setItemIcon(const QString &id, const QString &imagePath)
         return false;
     const QString dir = m_dataDir + "/customicons";
     QDir().mkpath(dir);
-    // a fresh file name per change, so the icon cache never serves the previous image
-    const QString dest = QStringLiteral("%1/%2_%3.%4")
-                             .arg(dir, id)
-                             .arg(QDateTime::currentMSecsSinceEpoch())
-                             .arg(QFileInfo(imagePath).suffix().toLower());
+    // a fresh file name per change, so the icon cache never serves the previous image. The millisecond
+    // alone is not unique (two changes can land in one), and QFile::copy refuses to overwrite, so a
+    // counter goes in too and any name already on disk is skipped.
+    static std::atomic<quint64> changeSeq{0};
+    const QString ext = QFileInfo(imagePath).suffix().toLower();
+    QString dest;
+    do {
+        dest = QStringLiteral("%1/%2_%3_%4.%5")
+                   .arg(dir, id)
+                   .arg(QDateTime::currentMSecsSinceEpoch())
+                   .arg(++changeSeq)
+                   .arg(ext);
+    } while (QFile::exists(dest));
     if (!QFile::copy(imagePath, dest))
         return false;
     removeOwnIcon(it.icon);
