@@ -227,12 +227,30 @@ void Sites::autoFile(const QString &itemId)
 // Groups
 // ---------------------------------------------------------------------------
 
-int Sites::siteOfCollection(const QString &collectionId) const
+Sites::Snapshot Sites::snapshot() const
 {
-    const QStringList ids = m_core->queryIds(LH::ModeMembers, LH::AllCategories, QString(), collectionId);
+    Snapshot snap;
+    snap.collections = m_core->collectionsList();
+    for (const QVariant &rv : m_core->membershipRows()) {
+        const QVariantMap r = rv.toMap();
+        snap.members[r.value("collection").toString()].append(
+            {r.value("id").toString(), r.value("name").toString(), r.value("target").toString()});
+    }
+    for (const QString &id : m_core->placedItemIds())
+        snap.placed.insert(id);
+    for (const QVariant &cv : snap.collections) {
+        const QString cid = cv.toMap().value("id").toString();
+        snap.site.insert(cid, siteOfMembers(snap.members.value(cid)));
+    }
+    return snap;
+}
+
+// The one site all these links belong to, or -1 when there are none or they mix sites
+int Sites::siteOfMembers(const QVector<Member> &links) const
+{
     int site = -1;
-    for (const QString &id : ids) {
-        const int i = siteForUrl(m_core->item(id).target);
+    for (const Member &m : links) {
+        const int i = siteForUrl(m.target);
         if (i < 0 || (site >= 0 && i != site))
             return -1;
         site = i;
@@ -240,45 +258,68 @@ int Sites::siteOfCollection(const QString &collectionId) const
     return site;
 }
 
+QSet<QString> Sites::siteGroupIds() const
+{
+    const Snapshot snap = snapshot();
+    QSet<QString> out;
+    for (const QVariant &cv : snap.collections) {
+        const QVariantMap c = cv.toMap();
+        const QString cid = c.value("id").toString();
+        if (!c.value("own").toBool() && snap.site.value(cid, -1) >= 0)
+            out.insert(cid);
+    }
+    return out;
+}
+
 bool Sites::isSiteGroup(const QString &collectionId) const
 {
-    return !m_core->item(collectionId).ownList && siteOfCollection(collectionId) >= 0;
+    if (m_core->item(collectionId).category != LH::Collection) // only collections can be groups: no member query
+        return false;
+    return siteGroupIds().contains(collectionId);
+}
+
+QVector<Sites::Group> Sites::groupsOf(const Snapshot &snap, int siteIndex) const
+{
+    QVector<Group> found;
+    for (const QVariant &cv : snap.collections) {
+        const QVariantMap c = cv.toMap();
+        const QString cid = c.value("id").toString();
+        if (snap.site.value(cid, -1) == siteIndex)
+            found.append(Group{cid, c.value("name").toString(), {}});
+    }
+    std::sort(found.begin(), found.end(), [](const Group &a, const Group &b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
+    QVector<Group> out;
+    for (Group &g : found) {
+        for (const Member &m : snap.members.value(g.id))
+            if (!snap.placed.contains(m.id)) // placed in a Deck tab: shown only there
+                g.links.append(m);
+        if (!g.links.isEmpty()) // every link of this group is in a Deck tab: the group disappears from the site
+            out.append(g);
+    }
+    return out;
+}
+
+QVariantList Sites::groupVariants(const QVector<Group> &groups, int siteIndex) const
+{
+    const bool byPath = siteIndex >= 0 && siteIndex < m_sites.size() && m_sites[siteIndex].groupBy == QLatin1String("path");
+    QVariantList out;
+    for (const Group &g : groups) {
+        QVariantList links;
+        for (const Member &m : g.links) {
+            const QUrl u(m.target);
+            QString path = u.path();
+            if (path.startsWith('/'))
+                path.remove(0, 1);
+            links.append(QVariantMap{{"id", m.id}, {"name", m.name}, {"path", byPath ? path : u.host() + u.path()}});
+        }
+        out.append(QVariantMap{{"id", g.id}, {"name", g.name}, {"links", links}});
+    }
+    return out;
 }
 
 QVariantList Sites::groups(int siteIndex) const
 {
-    struct G
-    {
-        QString id, name;
-    };
-    QVector<G> found;
-    for (const QVariant &cv : m_core->collectionsList()) {
-        const QVariantMap c = cv.toMap();
-        const QString cid = c.value("id").toString();
-        if (siteOfCollection(cid) == siteIndex)
-            found.append({cid, c.value("name").toString()});
-    }
-    std::sort(found.begin(), found.end(), [](const G &a, const G &b) { return a.name.compare(b.name, Qt::CaseInsensitive) < 0; });
-
-    const bool byPath = siteIndex >= 0 && siteIndex < m_sites.size() && m_sites[siteIndex].groupBy == QLatin1String("path");
-    QVariantList out;
-    for (const G &g : found) {
-        QVariantList links;
-        for (const QString &id : m_core->queryIds(LH::ModeMembers, LH::AllCategories, QString(), g.id)) {
-            if (!m_core->placementTab(id).isEmpty()) // placed in a Deck tab: shown only there
-                continue;
-            const Item it = m_core->item(id);
-            const QUrl u(it.target);
-            QString path = u.path();
-            if (path.startsWith('/'))
-                path.remove(0, 1);
-            links.append(QVariantMap{{"id", id}, {"name", it.name}, {"path", byPath ? path : u.host() + u.path()}});
-        }
-        if (links.isEmpty())
-            continue; // every link of this group is in a Deck tab: the group disappears from the site
-        out.append(QVariantMap{{"id", g.id}, {"name", g.name}, {"links", links}});
-    }
-    return out;
+    return groupVariants(groupsOf(snapshot(), siteIndex), siteIndex);
 }
 
 QStringList Sites::viewIds(int siteIndex, const QString &search) const
@@ -286,18 +327,14 @@ QStringList Sites::viewIds(int siteIndex, const QString &search) const
     const QString needle = search.trimmed();
     QStringList out;
     QSet<QString> seen;
-    for (const QVariant &gv : groups(siteIndex)) {
-        for (const QVariant &lv : gv.toMap().value("links").toList()) {
-            const QString id = lv.toMap().value("id").toString();
-            if (seen.contains(id))
+    for (const Group &g : groupsOf(snapshot(), siteIndex)) {
+        for (const Member &m : g.links) {
+            if (seen.contains(m.id))
                 continue;
-            seen.insert(id);
-            if (!needle.isEmpty()) {
-                const Item it = m_core->item(id);
-                if (!it.name.contains(needle, Qt::CaseInsensitive) && !it.target.contains(needle, Qt::CaseInsensitive))
-                    continue;
-            }
-            out << id;
+            seen.insert(m.id);
+            if (!needle.isEmpty() && !m.name.contains(needle, Qt::CaseInsensitive) && !m.target.contains(needle, Qt::CaseInsensitive))
+                continue;
+            out << m.id;
         }
     }
     return out;
@@ -317,20 +354,18 @@ SiteRule Sites::ruleFor(const QString &url) const
 
 QVariantList Sites::list() const
 {
-    QVector<int> groupCount(m_sites.size(), 0), linkCount(m_sites.size(), 0);
-    for (int i = 0; i < m_sites.size(); ++i) {
-        const QVariantList g = groups(i);
-        groupCount[i] = g.size();
-        for (const QVariant &gv : g)
-            linkCount[i] += gv.toMap().value("links").toList().size();
-    }
+    const Snapshot snap = snapshot();
     QVariantList out;
     for (int i = 0; i < m_sites.size(); ++i) {
         const Site &s = m_sites[i];
+        const QVector<Group> groups = groupsOf(snap, i);
+        int linkCount = 0;
+        for (const Group &g : groups)
+            linkCount += g.links.size();
         out.append(QVariantMap{{"index", i}, {"id", s.id}, {"name", s.name}, {"hosts", s.hosts},
                                {"hostsText", s.hosts.join(QStringLiteral(", "))}, {"groupBy", s.groupBy},
                                {"autoFile", s.autoFile}, {"placeLinks", s.placeLinks}, {"icon", s.icon}, {"color", s.color},
-                               {"image", fileUrl(s.image)}, {"groups", groupCount[i]}, {"links", linkCount[i]}});
+                               {"image", fileUrl(s.image)}, {"groups", groups.size()}, {"links", linkCount}});
     }
     return out;
 }
@@ -351,21 +386,20 @@ QVariantMap Sites::match(const QString &url) const
 QVariantList Sites::overview() const
 {
     constexpr int kMaxLinks = 300; // per site, keeps /ping small
+    const Snapshot snap = snapshot();
     QVariantList out;
     for (int i = 0; i < m_sites.size(); ++i) {
         const Site &s = m_sites[i];
         int budget = kMaxLinks;
         QVariantList groups;
-        for (const QVariant &gv : this->groups(i)) {
-            const QVariantMap g = gv.toMap();
+        for (const Group &g : groupsOf(snap, i)) {
             QVariantList links;
-            for (const QVariant &lv : g.value("links").toList()) {
+            for (const Member &m : g.links) {
                 if (budget-- <= 0)
                     break;
-                const QString id = lv.toMap().value("id").toString();
-                links.append(QVariantMap{{"name", lv.toMap().value("name").toString()}, {"url", m_core->item(id).target}});
+                links.append(QVariantMap{{"name", m.name}, {"url", m.target}});
             }
-            groups.append(QVariantMap{{"id", g.value("id")}, {"name", g.value("name")}, {"links", links}});
+            groups.append(QVariantMap{{"id", g.id}, {"name", g.name}, {"links", links}});
         }
         out.append(QVariantMap{{"id", s.id}, {"name", s.name}, {"hosts", s.hosts}, {"groupBy", s.groupBy},
                                {"autoFile", s.autoFile}, {"groups", groups}});
@@ -375,9 +409,10 @@ QVariantList Sites::overview() const
 
 QVariantList Sites::dockEntries() const
 {
+    const Snapshot snap = snapshot();
     QVariantList out;
     for (int i = 0; i < m_sites.size(); ++i)
-        if (!groups(i).isEmpty())
+        if (!groupsOf(snap, i).isEmpty())
             out.append(QVariantMap{{"name", m_sites[i].name}, {"cat", LH::SiteViewBase + i},
                                    {"icon", m_sites[i].icon}, {"col", m_sites[i].color},
                                    {"image", fileUrl(m_sites[i].image)}});

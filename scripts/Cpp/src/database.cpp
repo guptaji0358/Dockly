@@ -510,15 +510,41 @@ void Database::moveMember(const QString &collectionId, const QString &itemId, in
     db.commit();
 }
 
+// Every membership row in one query, in each collection's order: [{collection, id, name, target}]
+QVariantList Database::allMembers() const
+{
+    if (!m_open)
+        return {};
+    QSqlQuery q(lib());
+    q.exec("SELECT m.collection_id,i.id,i.name,i.target FROM members m JOIN items i ON i.id=m.item_id ORDER BY m.collection_id,m.pos");
+    QVariantList out;
+    while (q.next())
+        out.append(QVariantMap{{"collection", q.value(0)}, {"id", q.value(1)}, {"name", q.value(2)}, {"target", q.value(3)}});
+    return out;
+}
+
+// ids of every item placed in a custom Deck tab, in one query
+QStringList Database::placedItemIds() const
+{
+    if (!m_open)
+        return {};
+    QSqlQuery q(lib());
+    QStringList out;
+    if (q.exec("SELECT item_id FROM deck_placements"))
+        while (q.next())
+            out << q.value(0).toString();
+    return out;
+}
+
 QVariantList Database::collections() const
 {
     if (!m_open)
         return {};
     QSqlQuery q(lib());
-    q.exec("SELECT id,name FROM items WHERE category=4 ORDER BY name COLLATE NOCASE");
+    q.exec("SELECT id,name,own FROM items WHERE category=4 ORDER BY name COLLATE NOCASE");
     QVariantList out;
     while (q.next())
-        out.append(QVariantMap{{"id", q.value(0)}, {"name", q.value(1)}});
+        out.append(QVariantMap{{"id", q.value(0)}, {"name", q.value(1)}, {"own", q.value(2).toInt() != 0}});
     return out;
 }
 

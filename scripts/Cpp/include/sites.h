@@ -1,5 +1,6 @@
 #pragma once
 
+#include <QHash>
 #include <QObject>
 #include <QSet>
 #include <QStringList>
@@ -34,6 +35,7 @@ public:
     // dock / page view of one site: the links of every group, ordered by group name
     QStringList viewIds(int siteIndex, const QString &search) const;
     bool isSiteGroup(const QString &collectionId) const; // a collection holding only links of one site
+    QSet<QString> siteGroupIds() const;                  // all such collections, computed in one pass
     SiteRule ruleFor(const QString &url) const;            // the site a URL belongs to, if any
 
     QVariantList list() const;
@@ -77,7 +79,27 @@ private:
     void seedPresets();
     int siteForUrl(const QString &url, QString *matchedHost = nullptr) const;
     QString groupNameFor(const Site &s, const QString &url, const QString &matchedHost) const;
-    int siteOfCollection(const QString &collectionId) const;
+    struct Member
+    {
+        QString id, name, target;
+    };
+    // Everything the group views need, read with three queries however many sites and collections there are
+    struct Snapshot
+    {
+        QVariantList collections;                       // collectionsList(): {id, name, own}
+        QHash<QString, int> site;                       // collection id -> its site index, -1 when none
+        QHash<QString, QVector<Member>> members;        // collection id -> members in order
+        QSet<QString> placed;                           // items shown in a Deck tab
+    };
+    struct Group
+    {
+        QString id, name;
+        QVector<Member> links; // the links that are not placed in a Deck tab
+    };
+    Snapshot snapshot() const;
+    int siteOfMembers(const QVector<Member> &links) const;
+    QVector<Group> groupsOf(const Snapshot &snap, int siteIndex) const;
+    QVariantList groupVariants(const QVector<Group> &groups, int siteIndex) const;
     QMultiMap<QString, QString> looseByGroup() const; // group name -> item ids
     static QString normalizeHost(const QString &s);
 
