@@ -84,6 +84,9 @@ struct ScanReport {
 // Scans the shell Apps folder, the Start Menu shortcuts and the registry (Uninstall entries and
 // App Paths) for installed programs. Safe to call from a worker thread.
 ScanReport scanInstalledSoftwareReport();
+// Quit path: true asks a running scan to stop at its next step (it returns a partial report that must be
+// discarded); false re-arms scanning (tests). Thread-safe.
+void setSoftwareScanCancelled(bool cancelled);
 
 // Resolves a .lnk: target, arguments and working directory (empty target when unresolvable).
 struct LinkInfo { QString target; QString args; QString workDir; };
