@@ -6,7 +6,7 @@
 param([switch]$Deploy, [switch]$Native)
 Set-Location (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) # the repository root
 
-$qtRoot = 'C:\Qt'
+$qtRoot = 'D:\Library\Qt6'
 # Use the newest installed Qt 6 MinGW kit and the newest MinGW compiler under Tools, so the script
 # follows what is installed instead of fixed version numbers.
 $qtKit = Get-ChildItem $qtRoot -Directory | Where-Object { $_.Name -match '^6\.\d+\.\d+$' -and (Test-Path "$($_.FullName)\mingw_64\bin\qmake.exe") } |
