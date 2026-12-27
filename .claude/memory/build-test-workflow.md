@@ -4,7 +4,7 @@
 
 Qt **6.12.1 MinGW 64** at `C:\Qt\6.12.1\mingw_64`, MinGW 15.1 (`C:\Qt\Tools\mingw1510_64`), Ninja,
 CMake under `C:\Qt\Tools` (changed 2026-11-28 after Qt 6.12.0 was replaced). `build.ps1` holds the
-paths (`$qtRoot`, `$qt`, `$mingw`), recreates a `out/dist/build/` made with another toolkit and re-deploys
+paths (`$qtRoot`, `$qt`, `$mingw`; on a machine without `C:\Qt`, such as the 2026-12-26 audit PC, which has Qt at `D:\Library\Qt6`, build by hand), recreates a `out/dist/build/` made with another toolkit and re-deploys
 when `out\dist\.qt-deployed` names another Qt. Release build in
 `.\out\dist\build`. Qt components: Core Gui Widgets Network Concurrent Sql Svg Qml Quick QuickControls2
 ShaderTools GuiPrivate Multimedia (+ Test for `core_test`). Multimedia is for `QSoundEffect` only: deploy
@@ -46,6 +46,23 @@ SQLite `guard` column migration from an old-schema `library.db`).
 Verification status: Stage 2 (process inspection, guard UI, guard persistence/migration tests) was
 verified and accepted by the user. This memory pass did not re-run the suite; exact pass counts
 are not recorded here.
+
+### Branch verification, 2026-12-26 (Qt 6.12.1 MinGW from `D:\Library\Qt6`)
+
+On this machine `C:\Qt` does not exist, so `build.ps1` (hardcoded `C:\Qt`) cannot run here. Builds were
+run by hand with `CMAKE_PREFIX_PATH=D:/Library/Qt6/6.12.1/mingw_64`, `DOCKLY_NATIVE=ON`, in a folder in a worktree.
+
+- `split-rust-lib-edbb62` (`fbee006`): build 166/166. `core_test` 100 pass, 0 fail, 5 skip, 3 serial runs.
+  `guard_test` 16/16, `guard3_test` 29/29, `cargo test` 63/63.
+- `fix-icon-flake-ce5982` (`3ff9996`): full `core_test` 101 pass, 0 fail, 5 skip. Icon tests 8/8 in 5 runs.
+  The new test `setItemIconTwiceInQuickSuccession` fails on origin/main.
+  `iconEvictionTouchesOnlyTheChangedItem` passes on origin/main, so it is not a guard for `8f246cf`.
+- `inspiring-murdock-014d4e` (`1d59754`): `core_test` 93 pass, 0 fail, 3 skip, 3 runs. `import_test.py` 12/12.
+  Not checked: `groups()` member order, `placementTab` replacement, full-table reads in `snapshot()`.
+
+Known flake: `scanFillsCatalogOnlyOnDemand` waits 60 s for `catalogChanged`. It passed 3 of 3 serial runs and
+failed 3 of 3 when 3 runs overlapped (137–139 s each). Cause not proven: the 60 s timeout looks too short under load.
+The earlier 184 s failure is probably the same timeout, though its output was never captured.
 
 ## Deck validation (Python, 2026-12-07)
 

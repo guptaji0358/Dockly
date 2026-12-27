@@ -64,5 +64,13 @@ Status as of 2026-11-19 (initial analysis). Nothing here was fixed; these are ob
 
 - `.claude/codelens-real-world-development/SKILL.md` sits outside `.claude/skills`, so it is not
   registered as a skill.
-- Quitting after the dock was shown logs `DockWindow.qml:278 ... dockVisible of null` (seen
-  2026-11-27 on builds before and after the cleanup).
+- Quitting after the dock was shown logged `DockWindow.qml:278 ... dockVisible of null` (seen
+  2026-11-27). Fixed in PR #31 (the `visible` binding checks `dockGuard !== null`). On 2026-12-25 an
+  in-app quit showed no such line before or after the fix; the tray Quit path and on-screen dock
+  visibility were not checked.
+
+## Test flakes: catalog scan timeouts (2026-12-27)
+
+- `scanFillsCatalogOnlyOnDemand` and `catalogRefreshNeverTouchesUserCards` wait 60 s for `catalogChanged`.
+  Under 3 suites at once they timed out (228-236 s runs on base `5063117`); not reproduced on `fbee006`
+  in 20 parallel rounds. Cause unknown. Details: [[software-scanner]].

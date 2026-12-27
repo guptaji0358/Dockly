@@ -1,0 +1,22 @@
+{
+  "schema_version": "2.0.0",
+  "project_name": "Dockly",
+  "history_mode": "latest_only",
+  "reviews": [
+    {
+      "review_id": "rev-20261227-203505",
+      "reviewed_at": "2026-12-27T20:35:05+05:30",
+      "scope": "Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed.",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 19,
+        "completed_count": 0,
+        "remaining_count": 1,
+        "needs_verification_count": 18,
+        "verified_completion_pct": 0.0
+      },
+      "status_changes": [],
+      "archive_path": null
+    }
+  ]
+}

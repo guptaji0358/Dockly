@@ -46,6 +46,8 @@ public:
     void removeMember(const QString &collectionId, const QString &itemId);
     void moveMember(const QString &collectionId, const QString &itemId, int toRow);
     QVariantList collections() const;
+    QVariantList allMembers() const; // every membership row at once: [{collection, id, name, target}]
+    QStringList placedItemIds() const; // ids placed in any Deck tab, one query
     QVariantList addable(const QString &collectionId, int limit) const;
     void touchRecent(const QString &id);
     void trimRecents(int cap);

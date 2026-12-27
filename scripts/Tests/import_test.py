@@ -135,6 +135,55 @@ class LimitTests(unittest.TestCase):
             di.MAX_ENTRIES = old
 
 
+class LimitCountTests(unittest.TestCase):
+    """Feeds more than the import limit through a real importer and checks the skipped count is exact."""
+
+    def setUp(self):
+        self.tmp = tempfile.TemporaryDirectory()
+        self.old_local = os.environ.get("LOCALAPPDATA")
+        os.environ["LOCALAPPDATA"] = self.tmp.name
+
+    def tearDown(self):
+        if self.old_local is None:
+            os.environ.pop("LOCALAPPDATA", None)
+        else:
+            os.environ["LOCALAPPDATA"] = self.old_local
+        self.tmp.cleanup()
+
+    def test_skipped_count_is_exact_past_20000(self):
+        total = 20000 + 7          # 7 more unique web addresses than the limit allows
+        children = [{"name": f"n{i}", "type": "url", "url": f"https://ex.example/{i}"} for i in range(total)]
+        # duplicates and non-web entries are not imported and must not be counted as skipped
+        children += [{"name": "dup", "type": "url", "url": "https://ex.example/0"},
+                     {"name": "dup", "type": "url", "url": "https://ex.example/19999"},
+                     {"name": "ftp", "type": "url", "url": "ftp://ex.example/file"}]
+        data = Path(self.tmp.name) / "Google" / "Chrome" / "User Data" / "Default"
+        data.mkdir(parents=True)
+        (data / "Bookmarks").write_text(json.dumps({"roots": {"other": {
+            "name": "Other", "type": "folder", "children": children}}}), encoding="utf-8")
+
+        reply = request("chrome")
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual(len(reply["entries"]), di.MAX_ENTRIES)
+        self.assertEqual(reply["skipped"], total - di.MAX_ENTRIES)
+        self.assertEqual(reply["entries"][0]["target"], "https://ex.example/0")
+
+    def test_profiles_share_one_limit(self):
+        # two profiles together pass the limit: the count must cover both
+        per_profile = 12000
+        for folder in ("Default", "Profile 1"):
+            d = Path(self.tmp.name) / "Google" / "Chrome" / "User Data" / folder
+            d.mkdir(parents=True)
+            nodes = [{"name": "n", "type": "url", "url": f"https://{folder.replace(' ', '')}.example/{i}"}
+                     for i in range(per_profile)]
+            (d / "Bookmarks").write_text(json.dumps({"roots": {"other": {
+                "name": "Other", "type": "folder", "children": nodes}}}), encoding="utf-8")
+        reply = request("chrome")
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual(len(reply["entries"]), di.MAX_ENTRIES)
+        self.assertEqual(reply["skipped"], 2 * per_profile - di.MAX_ENTRIES)
+
+
 class VscodeTests(unittest.TestCase):
     def test_local_paths_from_uris(self):
         self.assertEqual(di.local_path_from_uri("file:///c%3A/Users/me/proj"), "c:/Users/me/proj")

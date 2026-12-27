@@ -2262,6 +2262,63 @@ private slots:
         QCOMPARE(said(), QString("Added 1 new repo(s) to \"Counted\"; 1 already saved, also put there."));
     }
 
+    void siteGroupsAndSearchKeepTheirResults()
+    {
+        // Batched group lookups must match the per-collection rules: only a non-user collection whose links
+        // all belong to one site is a site group; a user's own collection, a mixed one, and a plain link never are.
+        Sites *s = core->sites();
+        QVERIFY(s->saveSite({{"name", "Batch PA"}, {"hosts", "batch-pa.example"}, {"groupBy", "none"}}));
+        QString siteId;
+        for (const QVariant &v : s->list())
+            if (v.toMap()["name"].toString() == "Batch PA")
+                siteId = v.toMap()["id"].toString();
+        QVERIFY(!siteId.isEmpty());
+        const int idx = siteIndex(s, siteId);
+
+        const QString a = core->addItem(LH::Web, "batch a", "https://batch-pa.example/a");
+        const QString b = core->addItem(LH::Web, "batch b", "https://batch-pa.example/b");
+        const QString plain = core->addItem(LH::Web, "batch loose", "https://plain-batch.example/x");
+        const QString own = core->createCollection("Batch own");
+        core->addToCollection(own, {a, b});
+        const QString mixed = core->createCollection("Batch mixed");
+        core->addToCollection(mixed, {a, plain});
+        const QString group = core->createSiteGroup("Batch group");
+        core->addToCollection(group, {b});
+        const QString empty = core->createCollection("Batch empty");
+
+        QVERIFY(s->isSiteGroup(group));
+        QVERIFY(!s->isSiteGroup(own));   // the user's collection, even though its links are one site's
+        QVERIFY(!s->isSiteGroup(mixed)); // links of two kinds
+        QVERIFY(!s->isSiteGroup(empty));
+        QVERIFY(!s->isSiteGroup(a));     // a link is never a group
+        const QSet<QString> groups = s->siteGroupIds();
+        QVERIFY(groups.contains(group));
+        QVERIFY(!groups.contains(own) && !groups.contains(mixed) && !groups.contains(empty) && !groups.contains(a));
+
+        // the Collections list hides site groups only; the site view and the list counts see the same groups
+        const QStringList collectionIds = core->queryIds(LH::ModeCategory, LH::Collection, {}, {});
+        QVERIFY(collectionIds.contains(own) && collectionIds.contains(mixed) && collectionIds.contains(empty));
+        QVERIFY(!collectionIds.contains(group));
+        QCOMPARE(s->viewIds(idx, {}).size(), 2); // a and b, each once
+        for (const QVariant &v : s->list())
+            if (v.toMap()["id"].toString() == siteId) {
+                // "Batch PA" is the site's own automatic group (a and b were filed there on add), plus "Batch own" and "Batch group"
+                QCOMPARE(v.toMap()["groups"].toInt(), 3);
+                QCOMPARE(v.toMap()["links"].toInt(), 5); // a, b in "Batch PA"; a, b in "Batch own"; b in "Batch group"
+            }
+        QVERIFY(s->dockEntries().size() >= 1);
+
+        // quick search: the site group is left out, the user's collection is still found
+        QStringList hits;
+        for (const QVariant &v : core->quickSearch("batch", 50))
+            hits << v.toMap()["id"].toString();
+        QVERIFY(!hits.contains(group));
+        QVERIFY(hits.contains(own));
+        QVERIFY(hits.contains(a));
+
+        s->removeSite(siteId);
+    }
+
     static int siteIndex(Sites *s, const QString &id)
     {
         for (const QVariant &v : s->list())

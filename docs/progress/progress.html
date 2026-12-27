@@ -1,0 +1,1352 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="auto">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Project Progress Dashboard</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --surface-muted: #f1f5f9;
+      --border: #e2e8f0;
+      --text: #0f172a;
+      --text-muted: #475569;
+      --accent: #2563eb;
+      --completed: #059669;
+      --completed-bg: #ecfdf5;
+      --completed-border: #a7f3d0;
+      --remaining: #d97706;
+      --remaining-bg: #fffbeb;
+      --remaining-border: #fde68a;
+      --verify: #4f46e5;
+      --verify-bg: #eef2ff;
+      --verify-border: #c7d2fe;
+      --shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+      --radius: 10px;
+    }
+
+    @media (prefers-color-scheme: dark) {
+      html[data-theme="auto"] {
+        --bg: #0b1120;
+        --surface: #111827;
+        --surface-muted: #1e293b;
+        --border: #334155;
+        --text: #f1f5f9;
+        --text-muted: #94a3b8;
+        --accent: #60a5fa;
+        --completed: #34d399;
+        --completed-bg: rgba(16, 185, 129, 0.12);
+        --completed-border: rgba(52, 211, 153, 0.35);
+        --remaining: #fbbf24;
+        --remaining-bg: rgba(245, 158, 11, 0.12);
+        --remaining-border: rgba(251, 191, 36, 0.35);
+        --verify: #818cf8;
+        --verify-bg: rgba(99, 102, 241, 0.14);
+        --verify-border: rgba(129, 140, 248, 0.35);
+        --shadow: 0 1px 4px rgba(0, 0, 0, 0.4);
+      }
+    }
+
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Inter, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+
+    .app-shell {
+      display: flex;
+      min-height: 100vh;
+    }
+
+    .sidebar {
+      width: 250px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      padding: 20px 16px;
+      position: sticky;
+      top: 0;
+      height: 100vh;
+      overflow-y: auto;
+      display: none;
+    }
+    .complexity-detailed .sidebar { display: block; }
+
+    .sidebar h2 {
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: var(--text-muted);
+      margin: 18px 0 8px;
+    }
+    .nav-link {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 7px 10px;
+      border-radius: 6px;
+      color: var(--text);
+      text-decoration: none;
+      font-size: 0.875rem;
+      margin-bottom: 2px;
+      cursor: pointer;
+    }
+    .nav-link:hover { background: var(--surface-muted); }
+
+    .main {
+      flex: 1;
+      max-width: 1180px;
+      margin: 0 auto;
+      padding: 24px 24px 64px;
+      width: 100%;
+    }
+
+    .header {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px 24px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 12px;
+      align-items: flex-start;
+    }
+    .project-title { margin: 0; font-size: 1.5rem; font-weight: 700; }
+    .meta-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 14px;
+      margin-top: 8px;
+      font-size: 0.84rem;
+      color: var(--text-muted);
+    }
+    .readonly-pill {
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 4px 10px;
+      border-radius: 999px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+      color: var(--text-muted);
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+      gap: 14px;
+      margin-bottom: 20px;
+    }
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px 18px;
+      box-shadow: var(--shadow);
+    }
+    .stat-label { font-size: 0.8rem; color: var(--text-muted); font-weight: 600; }
+    .stat-value { font-size: 1.75rem; font-weight: 700; margin: 4px 0 2px; }
+    .stat-sub { font-size: 0.8rem; color: var(--text-muted); }
+    .stat-completed .stat-value { color: var(--completed); }
+    .stat-remaining .stat-value { color: var(--remaining); }
+    .stat-verify .stat-value { color: var(--verify); }
+
+    .progress-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      margin-bottom: 20px;
+    }
+    .progress-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: baseline;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 10px;
+    }
+    .progress-bar-track {
+      height: 14px;
+      background: var(--surface-muted);
+      border-radius: 999px;
+      overflow: hidden;
+      display: flex;
+      border: 1px solid var(--border);
+    }
+    .seg-completed { background: var(--completed); transition: width 0.3s ease; }
+    .seg-verify { background: var(--verify); transition: width 0.3s ease; }
+    .seg-remaining { background: var(--remaining); transition: width 0.3s ease; }
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 16px;
+      margin-top: 10px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    .legend-item { display: inline-flex; align-items: center; gap: 6px; }
+    .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+
+    .tabs {
+      display: none;
+      flex-wrap: wrap;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .complexity-standard .tabs,
+    .complexity-detailed .tabs { display: flex; }
+
+    .tab-btn {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 7px 14px;
+      border-radius: 8px;
+      font-size: 0.85rem;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #ffffff;
+    }
+
+    .filters {
+      display: none;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .complexity-standard .filters,
+    .complexity-detailed .filters { display: flex; }
+
+    .filter-input, .filter-select {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 8px 12px;
+      border-radius: 8px;
+      font-size: 0.875rem;
+    }
+    .filter-input { flex: 1; min-width: 220px; }
+
+    .section {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 18px 22px;
+      box-shadow: var(--shadow);
+      margin-bottom: 18px;
+    }
+    .section h2 {
+      margin: 0 0 14px;
+      font-size: 1.08rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .task-list { display: flex; flex-direction: column; gap: 10px; }
+    .task-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px 14px;
+      background: var(--bg);
+    }
+    .task-card.status-completed { border-left: 4px solid var(--completed); }
+    .task-card.status-remaining { border-left: 4px solid var(--remaining); }
+    .task-card.status-needs_verification { border-left: 4px solid var(--verify); }
+
+    .task-head {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      margin-bottom: 6px;
+    }
+    .task-id {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.78rem;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      background: var(--surface-muted);
+      border: 1px solid var(--border);
+    }
+    .badge {
+      font-size: 0.74rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      border: 1px solid transparent;
+    }
+    .badge-completed { background: var(--completed-bg); color: var(--completed); border-color: var(--completed-border); }
+    .badge-remaining { background: var(--remaining-bg); color: var(--remaining); border-color: var(--remaining-border); }
+    .badge-needs_verification { background: var(--verify-bg); color: var(--verify); border-color: var(--verify-border); }
+    .badge-cat { background: var(--surface-muted); color: var(--text-muted); border-color: var(--border); }
+
+    .task-title { font-weight: 600; font-size: 0.96rem; }
+    .task-desc { margin: 4px 0 8px; font-size: 0.88rem; color: var(--text-muted); }
+
+    details.evidence-box {
+      margin-top: 6px;
+      font-size: 0.82rem;
+      color: var(--text-muted);
+    }
+    details.evidence-box summary { cursor: pointer; font-weight: 600; color: var(--text); }
+    .evidence-list { margin: 6px 0 0 18px; padding: 0; }
+    .evidence-list li { margin-bottom: 4px; }
+    code {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: 0.82em;
+      background: var(--surface-muted);
+      padding: 1px 5px;
+      border-radius: 4px;
+    }
+
+    .cat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px;
+    }
+    .cat-card {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 12px;
+      background: var(--bg);
+    }
+    .empty-note { color: var(--text-muted); font-size: 0.9rem; font-style: italic; }
+
+    @media (max-width: 860px) {
+      .complexity-detailed .sidebar { display: none; }
+      .main { padding: 14px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <aside class="sidebar" id="sidebar"></aside>
+    <main class="main" id="main"></main>
+  </div>
+
+  <!-- Canonical JSON payloads injected at generation time -->
+  <script id="progress-data" type="application/json">
+{
+  "schema_version": "2.0.0",
+  "project": {
+    "name": "Dockly",
+    "root_path": "D:/Apps/MyApps/Pendiing/projects/desktop-app/Dockly",
+    "scope": "Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed."
+  },
+  "review": {
+    "review_id": "rev-20261227-203505",
+    "reviewed_at": "2026-12-27T20:35:05+05:30",
+    "history_mode": "latest_only",
+    "dashboard_complexity": "detailed",
+    "theme": "auto",
+    "interaction_mode": "asking_window",
+    "assumptions": [
+      "Requirements taken from README.md feature tables; docs/motion-and-sound-plan.md and docs/native-integration-proposal.md were not read in this review.",
+      "No prior docs/progress records existed, so the history-handling question was not asked.",
+      "Optional Rust porting items in .claude/memory/rust-remaining.md are not treated as required work.",
+      "Rerun: calculation method (equal), dashboard complexity (detailed) and branch scope (all) carried over from the previous review in this session; history mode set to latest_only by the user."
+    ],
+    "limitations": [
+      "No build, test or runtime execution was performed in this review; build.bat was not run because it commits and pushes.",
+      "Only the current checkout was inspected in depth, by static reading and grep. Other branches were not inspected (user selected all branches; this was not completed).",
+      "Branch enumeration output was truncated; the full list of local and remote refs is not recorded here.",
+      "Known-issues notes in .claude/memory/known-issues.md were used as context only and were not re-verified.",
+      "Uncommitted source edits exist (appcore.cpp, softwarescanner.cpp/.h, guardstartup_win.cpp) and were not verified; recorded test results apply to commit 1d59754 only.",
+      "Recorded test runs (memory notes, 2026-12-26) were not observed in this review and are cited as evidence only."
+    ]
+  },
+  "calculation": {
+    "method": "equal",
+    "verified_completion_pct": 0.0,
+    "estimated_progress_pct": null,
+    "needs_verification_pct": 94.7,
+    "remaining_pct": 5.3,
+    "weights_source": "none",
+    "notes": "Equal task weighting selected by the user. 0 of 19 tasks have verification evidence from runs observed in this review."
+  },
+  "statistics": {
+    "total_tasks": 19,
+    "completed_count": 0,
+    "remaining_count": 1,
+    "needs_verification_count": 18,
+    "categories": [
+      {
+        "name": "Interface",
+        "total": 9,
+        "completed": 0,
+        "remaining": 0,
+        "needs_verification": 9,
+        "verified_completion_pct": 0.0
+      },
+      {
+        "name": "Connectors",
+        "total": 4,
+        "completed": 0,
+        "remaining": 1,
+        "needs_verification": 3,
+        "verified_completion_pct": 0.0
+      },
+      {
+        "name": "Motion and Sound",
+        "total": 2,
+        "completed": 0,
+        "remaining": 0,
+        "needs_verification": 2,
+        "verified_completion_pct": 0.0
+      },
+      {
+        "name": "Data and Storage",
+        "total": 2,
+        "completed": 0,
+        "remaining": 0,
+        "needs_verification": 2,
+        "verified_completion_pct": 0.0
+      },
+      {
+        "name": "Native and Build",
+        "total": 2,
+        "completed": 0,
+        "remaining": 0,
+        "needs_verification": 2,
+        "verified_completion_pct": 0.0
+      }
+    ]
+  },
+  "tasks": [
+    {
+      "id": "TASK-001",
+      "title": "Layouts: Honeycomb, Orbit, Classic Grid, Radial Ring",
+      "description": "Switch layouts from the top bar; pan and zoom on Honeycomb and Orbit; open the radial ring via Ctrl+Space, F2 or middle-click.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/components/Ring.qml",
+          "detail": "Radial ring component present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/components/ViewToolbar.qml",
+          "detail": "Layout toolbar present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Files exist; behaviour not run.",
+        "what_needs_checking": "Switch each layout, test pan/zoom and the ring shortcuts in the running app."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-002",
+      "title": "Instant search and Ctrl+1..8 tab jumps",
+      "description": "Press / or Ctrl+F to search; Ctrl+1..8 jump to the first eight tabs.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/Main.qml",
+          "detail": "Tab shortcut Repeater with model 8 (see .claude/memory/known-issues.md)"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Shortcut wiring read statically.",
+        "what_needs_checking": "Press / and Ctrl+F; press Ctrl+1 to Ctrl+8 and confirm each tab."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-003",
+      "title": "Global quick launcher (Alt+Space)",
+      "description": "System-wide type-to-launch box with ranked matches; Enter opens, Ctrl+Enter shows in folder, Esc closes.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/QuickLauncher.qml",
+          "detail": "Launcher component present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/hotkey.cpp",
+          "detail": "Global hotkey code present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Components exist; behaviour not run.",
+        "what_needs_checking": "Press Alt+Space over another window; check ranking, recents and key actions."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-004",
+      "title": "Workspaces: launch collection and open at startup",
+      "description": "Launch a whole collection in sequence; right-click a collection to set Open at startup.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/pages/CollectionsPage.qml",
+          "detail": "Collections page present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/appcore.cpp",
+          "detail": "Launch logic present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run.",
+        "what_needs_checking": "Launch a multi-item collection; set and clear Open at startup and restart."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-005",
+      "title": "Quick actions: Run as Administrator, Run with Arguments, Copy Path",
+      "description": "Right-click menu actions on programs and items.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/components/Card.qml",
+          "detail": "Card actions present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/appcore.cpp",
+          "detail": "Action handling present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run.",
+        "what_needs_checking": "Trigger each quick action on a sample program and link."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-006",
+      "title": "Drag and drop routing",
+      "description": "Drops route to Software, Entertainment, Documents or Web Shortcuts; onto a collection; onto the dock to pin.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Qml/DockWindow.qml",
+          "detail": "Dock drop handling present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/dialogs/DeckPickDialog.qml",
+          "detail": "Collection drop target present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run.",
+        "what_needs_checking": "Drop a program, media file, document, link and item onto a collection and the dock; check destinations and duplicate skipping."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-007",
+      "title": "Colour themes and three skins in light and dark",
+      "description": "Six colour themes and Neon, Playful and Editorial skins in light or dark mode; custom accent wins.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/theme.cpp",
+          "detail": "Theme tokens present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/pages/SettingsPage.qml",
+          "detail": "Appearance settings present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Token values not checked.",
+        "what_needs_checking": "Cycle every theme and skin in light and dark; confirm the custom accent overrides."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-008",
+      "title": "Real website favicons with letter-tile fallback",
+      "description": "Fetch link icons, cache locally, show a coloured letter tile until loaded.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/iconpack.cpp",
+          "detail": "Icon pack present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/appcore.cpp",
+          "detail": "Favicon prefetch present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run.",
+        "what_needs_checking": "Add several web cards; confirm icons load and fall back to letter tiles."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-009",
+      "title": "Tray Quit and dock visibility after quit",
+      "description": "Quit from the tray and check the dock hides; previously logged a DockWindow.qml null error.",
+      "status": "needs_verification",
+      "category": "Interface",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/known-issues.md",
+          "detail": "Tray Quit path noted as not checked"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "none",
+        "detail": "Tray path was never checked.",
+        "what_needs_checking": "Quit via the tray menu and Alt+X; check dock visibility and dockly.log for the DockWindow.qml error."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-010",
+      "title": "Browser extension with pairing and localhost-only listener",
+      "description": "Chrome, Edge and Brave extension saves pages and tabs; listens on 127.0.0.1 only; requires pairing code.",
+      "status": "needs_verification",
+      "category": "Connectors",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Connectors/browser/popup.js",
+          "detail": "Popup logic present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/connectors.cpp",
+          "detail": "Connector backend present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run; popup logic not traced in full.",
+        "what_needs_checking": "Load the unpacked extension; pair; save a page and all tabs; test Alt+Shift+D and Alt+Shift+T."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-011",
+      "title": "Browser bookmarks, GitHub and VS Code connectors",
+      "description": "Import bookmarks from Chrome, Edge, Brave, Firefox; pin GitHub repos; pin VS Code folders.",
+      "status": "needs_verification",
+      "category": "Connectors",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Connectors/python/dockly_import.py",
+          "detail": "Bookmark import helper present"
+        },
+        {
+          "type": "test",
+          "location": "scripts/Tests/import_test.py",
+          "detail": "Import test file present; not run"
+        },
+        {
+          "type": "test",
+          "location": "docs/progress (memory: .claude/memory/build-test-workflow.md)",
+          "detail": "Recorded 2026-12-26: import_test.py 12/12 on commit 1d59754 (not observed in this review)"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Recorded run: import_test.py 12/12 on 1d59754. Not re-run; uncommitted edits not covered.",
+        "what_needs_checking": "Run import_test.py; import from each browser; pin a public GitHub user's repos; pin a VS Code folder."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-012",
+      "title": "Smart sites: grouping rules and 5-link suggestion",
+      "description": "Sites group links by host, owner or subdomain; a site is suggested after 5 loose links on a host.",
+      "status": "needs_verification",
+      "category": "Connectors",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/sites.cpp",
+          "detail": "Site rules present"
+        },
+        {
+          "type": "test",
+          "location": "scripts/Tests/core_test.cpp",
+          "detail": "Site tests present; not run"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run.",
+        "what_needs_checking": "Run core_test; add 5 links on a new host and confirm the suggestion; check each grouping mode."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-013",
+      "title": "Favicon fetch for pinterest.com cards",
+      "description": "README promises real favicons, but in.pinterest.com often fails to load inside the app (Windows error 12030); cause unknown.",
+      "status": "remaining",
+      "category": "Connectors",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "doc",
+          "location": ".claude/memory/known-issues.md",
+          "detail": "Open issue recorded 2026-12-04"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "none",
+        "detail": "Documented as open.",
+        "what_needs_checking": null
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-014",
+      "title": "Sound cues and accent edge lights",
+      "description": "Short sound cues for results and warnings (35% volume); edge lights along the dock; silent in full-screen and presentations.",
+      "status": "needs_verification",
+      "category": "Motion and Sound",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/soundmanager.cpp",
+          "detail": "Sound manager present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Sounds/make_sounds.py",
+          "detail": "Sound generator present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run.",
+        "what_needs_checking": "Trigger a success and a warning; confirm silence in full-screen mode."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-015",
+      "title": "GPU settings: effects levels and graphics backends",
+      "description": "Low, Balanced and High effects; OpenGL, Direct3D 11 or Software backend applied after restart.",
+      "status": "needs_verification",
+      "category": "Motion and Sound",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/appsettings.cpp",
+          "detail": "Graphics settings present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Qml/components/Fx.qml",
+          "detail": "Effects component present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Default backend is software (see known-issues.md); not run.",
+        "what_needs_checking": "Switch each effects level and backend, restart, and check the aurora and glow."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-016",
+      "title": "Hidden software catalog and Scan this PC",
+      "description": "Scan reads Start Menu, Apps folder and registry into catalog.db; scanned apps are never shown automatically.",
+      "status": "needs_verification",
+      "category": "Data and Storage",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/src/softwarescanner.cpp",
+          "detail": "Scanner present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Cpp/include/database.h",
+          "detail": "Catalog storage present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Scanner tests are flaky (see known-issues.md); not run.",
+        "what_needs_checking": "Run Scan this PC; confirm nothing appears until added; check catalog.db contents."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-017",
+      "title": "Data files and legacy data.json migration",
+      "description": "library.db, catalog.db, settings.json, sites.json and icons are kept in the data folder; legacy data.json is migrated and renamed.",
+      "status": "needs_verification",
+      "category": "Data and Storage",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/Cpp/include/database.h",
+          "detail": "Database layer present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Not run.",
+        "what_needs_checking": "Start with an empty LH_DATA_DIR and with a legacy data.json; confirm files and migration."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-018",
+      "title": "Build with build.ps1 and Rust native DLL",
+      "description": "Qt 6.12 MinGW build with CMake and Ninja; Rust layer built as dockly_native.dll.",
+      "status": "needs_verification",
+      "category": "Native and Build",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "code",
+          "location": "scripts/PowerShell/build.ps1",
+          "detail": "Build script present"
+        },
+        {
+          "type": "code",
+          "location": "scripts/Rust/include/dockly_native.h",
+          "detail": "Native header present"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "static_inspection",
+        "detail": "Nothing built in this review.",
+        "what_needs_checking": "Run build.ps1 without deploy; confirm the build succeeds and dockly_native.dll is produced."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    },
+    {
+      "id": "TASK-019",
+      "title": "Automated test suites pass",
+      "description": "core_test, guard tests, import_test, linkcheck_test and native_test exist; catalog-scan tests timed out under parallel runs.",
+      "status": "needs_verification",
+      "category": "Native and Build",
+      "branch": "Claude/inspiring-murdock-014d4e",
+      "weight": null,
+      "evidence": [
+        {
+          "type": "test",
+          "location": "scripts/Tests/core_test.cpp",
+          "detail": "Core test suite present; not run"
+        },
+        {
+          "type": "doc",
+          "location": ".claude/memory/known-issues.md",
+          "detail": "Test flake recorded 2026-12-27"
+        },
+        {
+          "type": "test",
+          "location": "docs/progress (memory: .claude/memory/build-test-workflow.md)",
+          "detail": "Recorded 2026-12-26: core_test 93 pass, 0 fail, 3 skip on 1d59754; guard_test and cargo tests recorded on split-rust-lib branch only"
+        }
+      ],
+      "verification": {
+        "verified": false,
+        "method": "none",
+        "detail": "Recorded runs exist for 1d59754 but are not observed here. Scan-timing flake (scanFillsCatalogOnlyOnDemand, catalogRefreshNeverTouchesUserCards) is open.",
+        "what_needs_checking": "Run each suite; confirm scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass."
+      },
+      "dependencies": [],
+      "first_seen_review_id": "rev-20261227-191552",
+      "last_updated_review_id": "rev-20261227-203505"
+    }
+  ],
+  "branches": []
+}
+  </script>
+  <script id="history-data" type="application/json">
+{
+  "schema_version": "2.0.0",
+  "project_name": "Dockly",
+  "history_mode": "latest_only",
+  "reviews": [
+    {
+      "review_id": "rev-20261227-203505",
+      "reviewed_at": "2026-12-27T20:35:05+05:30",
+      "scope": "Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed.",
+      "calculation_method": "equal",
+      "statistics": {
+        "total_tasks": 19,
+        "completed_count": 0,
+        "remaining_count": 1,
+        "needs_verification_count": 18,
+        "verified_completion_pct": 0.0
+      },
+      "status_changes": [],
+      "archive_path": null
+    }
+  ]
+}
+  </script>
+
+  <script>
+    (function () {
+      const data = JSON.parse(document.getElementById("progress-data").textContent);
+      const history = JSON.parse(document.getElementById("history-data").textContent);
+      const complexity = (data.review && data.review.dashboard_complexity) || "standard";
+      const app = document.getElementById("app");
+      app.classList.add("complexity-" + complexity);
+      if (data.review && data.review.theme) {
+        document.documentElement.setAttribute("data-theme", data.review.theme);
+      }
+      document.title = (data.project?.name || "Project") + " — Project Progress Dashboard";
+
+      let activeTab = "all";
+      let activeBranch = null;
+      let searchQuery = "";
+      let categoryFilter = "all";
+
+      const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      }[c]));
+
+      const statusLabel = {
+        completed: "Completed (Verified)",
+        remaining: "Remaining",
+        needs_verification: "Needs Verification (Not Verified)"
+      };
+
+      function renderTaskCard(t) {
+        const evItems = (t.evidence || []).map((e) =>
+          `<li><strong>${esc(e.type)}</strong> <code>${esc(e.location)}</code> — ${esc(e.detail)}</li>`
+        ).join("");
+        const deps = (t.dependencies || []).map((d) =>
+          `<li>Depends on <code>${esc(d.task_id)}</code>: ${esc(d.reason)}</li>`
+        ).join("");
+        const checkNote = t.status === "needs_verification" && t.verification?.what_needs_checking
+          ? `<div class="task-desc"><strong>What needs checking:</strong> ${esc(t.verification.what_needs_checking)}</div>`
+          : "";
+        const verDetail = t.verification?.detail
+          ? `<div><strong>Verification (${esc(t.verification.method)}):</strong> ${esc(t.verification.detail)}</div>`
+          : "";
+
+        return `
+          <article class="task-card status-${esc(t.status)}">
+            <div class="task-head">
+              <span class="task-id">${esc(t.id)}</span>
+              <span class="badge badge-${esc(t.status)}">${esc(statusLabel[t.status] || t.status)}</span>
+              <span class="badge badge-cat">${esc(t.category || "General")}</span>
+              ${t.weight != null ? `<span class="badge badge-cat">Weight: ${esc(t.weight)}</span>` : ""}
+              <span class="task-title">${esc(t.title)}</span>
+            </div>
+            <div class="task-desc">${esc(t.description)}</div>
+            ${checkNote}
+            ${(evItems || verDetail || deps) ? `
+              <details class="evidence-box">
+                <summary>Evidence &amp; Verification Details</summary>
+                ${verDetail}
+                ${evItems ? `<ul class="evidence-list">${evItems}</ul>` : ""}
+                ${deps ? `<ul class="evidence-list">${deps}</ul>` : ""}
+              </details>
+            ` : ""}
+          </article>
+        `;
+      }
+
+      function render() {
+        const stats = data.statistics || {};
+        const calc = data.calculation || {};
+        const tasks = data.tasks || [];
+        const branches = data.branches || [];
+        if (branches.length && !activeBranch) activeBranch = branches[0].name;
+        const categories = Array.from(new Set(tasks.map((t) => t.category || "General")));
+
+        const filterTask = (t) => {
+          if (categoryFilter !== "all" && (t.category || "General") !== categoryFilter) return false;
+          if (searchQuery) {
+            const q = searchQuery.toLowerCase();
+            const hay = `${t.id} ${t.title} ${t.description} ${t.category}`.toLowerCase();
+            if (!hay.includes(q)) return false;
+          }
+          return true;
+        };
+
+        const completed = tasks.filter((t) => t.status === "completed" && filterTask(t));
+        const remaining = tasks.filter((t) => t.status === "remaining" && filterTask(t));
+        const needsVerify = tasks.filter((t) => t.status === "needs_verification" && filterTask(t));
+        const depTasks = tasks.filter((t) => (t.dependencies || []).length > 0);
+
+        const sidebar = document.getElementById("sidebar");
+        if (complexity === "detailed") {
+          sidebar.innerHTML = `
+            <div style="font-weight:700;font-size:1rem;">${esc(data.project?.name)}</div>
+            <div style="font-size:0.78rem;color:var(--text-muted);margin-bottom:10px;">Read-Only Progress View</div>
+            <h2>Sections</h2>
+            <a class="nav-link" href="#overview">Overview</a>
+            <a class="nav-link" href="#sec-remaining">Remaining <span>${stats.remaining_count ?? remaining.length}</span></a>
+            <a class="nav-link" href="#sec-verify">Needs Verification <span>${stats.needs_verification_count ?? needsVerify.length}</span></a>
+            <a class="nav-link" href="#sec-completed">Completed <span>${stats.completed_count ?? completed.length}</span></a>
+            ${depTasks.length ? `<a class="nav-link" href="#sec-deps">Dependencies <span>${depTasks.length}</span></a>` : ""}
+            <a class="nav-link" href="#sec-review">Review Info</a>
+            <h2>Categories</h2>
+            ${(stats.categories || []).map((c) => `
+              <a class="nav-link" data-cat="${esc(c.name)}">${esc(c.name)} <span>${c.completed}/${c.total}</span></a>
+            `).join("")}
+          `;
+          sidebar.querySelectorAll("[data-cat]").forEach((el) => {
+            el.addEventListener("click", () => {
+              categoryFilter = el.getAttribute("data-cat");
+              render();
+            });
+          });
+        }
+
+        const showSection = (name) => activeTab === "all" || activeTab === name;
+
+        const main = document.getElementById("main");
+        main.innerHTML = `
+          <header class="header" id="overview">
+            <div class="header-top">
+              <div>
+                <h1 class="project-title">${esc(data.project?.name || "Project Progress")}</h1>
+                <div class="meta-row">
+                  <span><strong>Scope:</strong> ${esc(data.project?.scope || "Full project")}</span>
+                  <span><strong>Root:</strong> <code>${esc(data.project?.root_path || ".")}</code></span>
+                  <span><strong>Reviewed:</strong> ${esc(data.review?.reviewed_at || "")}</span>
+                  <span><strong>Review ID:</strong> <code>${esc(data.review?.review_id || "")}</code></span>
+                </div>
+              </div>
+              <span class="readonly-pill">Read-Only Dashboard</span>
+            </div>
+          </header>
+
+          <section class="stats-grid">
+            <div class="stat-card">
+              <div class="stat-label">Total Tasks</div>
+              <div class="stat-value">${stats.total_tasks ?? tasks.length}</div>
+              <div class="stat-sub">Method: ${esc(calc.method || "equal")}</div>
+            </div>
+            <div class="stat-card stat-completed">
+              <div class="stat-label">Completed (Verified)</div>
+              <div class="stat-value">${stats.completed_count ?? 0}</div>
+              <div class="stat-sub">${calc.verified_completion_pct ?? 0}% verified completion</div>
+            </div>
+            <div class="stat-card stat-remaining">
+              <div class="stat-label">Remaining</div>
+              <div class="stat-value">${stats.remaining_count ?? 0}</div>
+              <div class="stat-sub">${calc.remaining_pct ?? 0}% remaining</div>
+            </div>
+            <div class="stat-card stat-verify">
+              <div class="stat-label">Needs Verification</div>
+              <div class="stat-value">${stats.needs_verification_count ?? 0}</div>
+              <div class="stat-sub">${calc.needs_verification_pct ?? 0}% unverified (not counted complete)</div>
+            </div>
+          </section>
+
+          <section class="progress-card">
+            <div class="progress-header">
+              <strong>Overall Progress Breakdown</strong>
+              <span style="font-size:0.86rem;color:var(--text-muted);">
+                Verified Completion: <strong>${calc.verified_completion_pct ?? 0}%</strong>
+                ${calc.estimated_progress_pct != null ? ` | Estimated: <strong>${calc.estimated_progress_pct}%</strong>` : ""}
+              </span>
+            </div>
+            <div class="progress-bar-track" role="img" aria-label="Progress bar">
+              <div class="seg-completed" style="width:${calc.verified_completion_pct ?? 0}%"></div>
+              <div class="seg-verify" style="width:${calc.needs_verification_pct ?? 0}%"></div>
+              <div class="seg-remaining" style="width:${calc.remaining_pct ?? 0}%"></div>
+            </div>
+            <div class="legend">
+              <span class="legend-item"><span class="dot" style="background:var(--completed)"></span> Completed (${calc.verified_completion_pct ?? 0}%)</span>
+              <span class="legend-item"><span class="dot" style="background:var(--verify)"></span> Needs Verification (${calc.needs_verification_pct ?? 0}%)</span>
+              <span class="legend-item"><span class="dot" style="background:var(--remaining)"></span> Remaining (${calc.remaining_pct ?? 0}%)</span>
+            </div>
+          </section>
+
+          <div class="tabs">
+            ${["all", "remaining", "needs_verification", "completed", ...(branches.length ? ["branches"] : []), "dependencies"].map((tab) => `
+              <button type="button" class="tab-btn ${activeTab === tab ? "active" : ""}" data-tab="${tab}">
+                ${tab === "all" ? "All Sections" : tab === "needs_verification" ? "Needs Verification" : tab.charAt(0).toUpperCase() + tab.slice(1)}
+              </button>
+            `).join("")}
+          </div>
+
+          <div class="filters">
+            <input id="searchBox" class="filter-input" type="search" placeholder="Filter by ID, title, description, or category..." value="${esc(searchQuery)}" />
+            <select id="catSelect" class="filter-select">
+              <option value="all">All Categories</option>
+              ${categories.map((c) => `<option value="${esc(c)}" ${categoryFilter === c ? "selected" : ""}>${esc(c)}</option>`).join("")}
+            </select>
+          </div>
+
+          ${(stats.categories || []).length && complexity !== "simple" && showSection("all") ? `
+            <section class="section">
+              <h2>Feature / Category Breakdown</h2>
+              <div class="cat-grid">
+                ${stats.categories.map((c) => `
+                  <div class="cat-card">
+                    <div style="font-weight:600;margin-bottom:4px;">${esc(c.name)}</div>
+                    <div style="font-size:0.82rem;color:var(--text-muted);">
+                      Completed: ${c.completed}/${c.total} (${c.verified_completion_pct}%)<br/>
+                      Remaining: ${c.remaining} | Needs verification: ${c.needs_verification}
+                    </div>
+                  </div>
+                `).join("")}
+              </div>
+            </section>
+          ` : ""}
+
+          ${showSection("remaining") ? `
+            <section class="section" id="sec-remaining">
+              <h2>Remaining Tasks <span>${remaining.length}</span></h2>
+              <div class="task-list">
+                ${remaining.length ? remaining.map(renderTaskCard).join("") : `<div class="empty-note">No remaining tasks match the current filter.</div>`}
+              </div>
+            </section>
+          ` : ""}
+
+          ${showSection("needs_verification") ? `
+            <section class="section" id="sec-verify">
+              <h2>Needs Verification (Not Verified Completion) <span>${needsVerify.length}</span></h2>
+              <div class="task-list">
+                ${needsVerify.length ? needsVerify.map(renderTaskCard).join("") : `<div class="empty-note">No tasks currently awaiting verification.</div>`}
+              </div>
+            </section>
+          ` : ""}
+
+          ${showSection("completed") ? `
+            <section class="section" id="sec-completed">
+              <h2>Completed Tasks <span>${completed.length}</span></h2>
+              <div class="task-list">
+                ${completed.length ? completed.map(renderTaskCard).join("") : `<div class="empty-note">No completed tasks match the current filter.</div>`}
+              </div>
+            </section>
+          ` : ""}
+
+          ${branches.length && showSection("branches") ? `
+            <section class="section" id="sec-branches">
+              <h2>Branches (Local &amp; Remote) <span>${branches.length}</span></h2>
+              <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;">
+                ${branches.map((b) => `
+                  <button type="button" class="tab-btn ${activeBranch === b.name ? "active" : ""}" data-branch="${esc(b.name)}">
+                    ${esc(b.name)} (${esc(b.ref_type || "local")})
+                  </button>
+                `).join("")}
+              </div>
+              ${(() => {
+                const br = branches.find((b) => b.name === activeBranch) || branches[0];
+                const bStats = br.statistics || {};
+                const bTasks = (br.tasks || []).filter(filterTask);
+                return `
+                  <div style="font-size:0.85rem;color:var(--text-muted);margin-bottom:12px;">
+                    <strong>Branch:</strong> <code>${esc(br.name)}</code> |
+                    <strong>Commit:</strong> <code>${esc(br.commit_sha || "n/a")}</code> |
+                    <strong>Completed:</strong> ${bStats.completed_count ?? 0}/${bStats.total_tasks ?? bTasks.length} (${bStats.verified_completion_pct ?? 0}%) |
+                    <strong>Remaining:</strong> ${bStats.remaining_count ?? 0} |
+                    <strong>Needs Verification:</strong> ${bStats.needs_verification_count ?? 0}
+                    ${(br.synced_refs || []).length ? ` | <strong>Synced Refs:</strong> ${br.synced_refs.map(esc).join(", ")}` : ""}
+                  </div>
+                  <div class="task-list">
+                    ${bTasks.length ? bTasks.map(renderTaskCard).join("") : `<div class="empty-note">No branch tasks match the current filter.</div>`}
+                  </div>
+                `;
+              })()}
+            </section>
+          ` : ""}
+
+          ${depTasks.length && showSection("dependencies") ? `
+            <section class="section" id="sec-deps">
+              <h2>Task Dependencies <span>${depTasks.length}</span></h2>
+              <div class="task-list">
+                ${depTasks.map((t) => `
+                  <div class="task-card">
+                    <strong><code>${esc(t.id)}</code> ${esc(t.title)}</strong>
+                    <ul class="evidence-list">
+                      ${t.dependencies.map((d) => `<li>Depends on <code>${esc(d.task_id)}</code> — ${esc(d.reason)}</li>`).join("")}
+                    </ul>
+                  </div>
+                `).join("")}
+              </div>
+            </section>
+          ` : ""}
+
+          <section class="section" id="sec-review">
+            <h2>Review Information</h2>
+            <div style="font-size:0.88rem;color:var(--text-muted);">
+              <div><strong>Calculation Method:</strong> ${esc(calc.method)} (Weights source: ${esc(calc.weights_source || "none")})</div>
+              <div><strong>History Mode:</strong> ${esc(data.review?.history_mode || "preserve")}</div>
+              <div><strong>Interaction Mode:</strong> ${esc(data.review?.interaction_mode || "asking_window")}</div>
+              ${calc.notes ? `<div><strong>Calculation Notes:</strong> ${esc(calc.notes)}</div>` : ""}
+              ${(data.review?.assumptions || []).length ? `<div><strong>Assumptions:</strong> ${data.review.assumptions.map(esc).join("; ")}</div>` : ""}
+              ${(data.review?.limitations || []).length ? `<div><strong>Limitations:</strong> ${data.review.limitations.map(esc).join("; ")}</div>` : ""}
+              ${(history.reviews || []).length ? `<div><strong>Recorded Reviews in History:</strong> ${history.reviews.length}</div>` : ""}
+            </div>
+          </section>
+        `;
+
+        main.querySelectorAll("[data-tab]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeTab = btn.getAttribute("data-tab");
+            render();
+          });
+        });
+        main.querySelectorAll("[data-branch]").forEach((btn) => {
+          btn.addEventListener("click", () => {
+            activeBranch = btn.getAttribute("data-branch");
+            render();
+          });
+        });
+
+        const sb = document.getElementById("searchBox");
+        if (sb) {
+          sb.addEventListener("input", (e) => {
+            searchQuery = e.target.value;
+            render();
+            const nextSb = document.getElementById("searchBox");
+            if (nextSb) { nextSb.focus(); nextSb.setSelectionRange(searchQuery.length, searchQuery.length); }
+          });
+        }
+        const cs = document.getElementById("catSelect");
+        if (cs) {
+          cs.addEventListener("change", (e) => {
+            categoryFilter = e.target.value;
+            render();
+          });
+        }
+      }
+
+      render();
+    })();
+  </script>
+</body>
+</html>
