@@ -71,6 +71,24 @@ class ChromiumTests(unittest.TestCase):
         reply = request("chrome")
         self.assertEqual(reply["entries"][0]["sub"], "Other")
 
+    def test_a_damaged_profile_does_not_hide_the_others(self):
+        self.write("Default/Bookmarks", "{ this is not json")           # unparseable
+        self.write("Profile 1/Bookmarks", json.dumps({"roots": []}))    # valid JSON, wrong shape
+        self.write("Profile 2/Bookmarks", json.dumps([1, 2]))           # top level is not an object
+        self.write("Profile 3/Bookmarks", json.dumps({"roots": {"other": {
+            "name": "Other", "type": "folder", "children": [
+                {"name": "Good", "type": "url", "url": "https://good.example"}]}}}))
+        reply = request("chrome")
+        self.assertTrue(reply["ok"], reply)
+        self.assertEqual([(e["target"], e["sub"]) for e in reply["entries"]],
+                         [("https://good.example", "Profile 3 / Other")])
+
+    def test_only_damaged_profiles_reports_that_they_could_not_be_read(self):
+        self.write("Default/Bookmarks", "{ broken")
+        reply = request("chrome")
+        self.assertFalse(reply["ok"])
+        self.assertEqual(reply["error"], "Chrome bookmarks could not be read. Try again with it closed.")
+
     def test_no_profile_is_reported(self):
         reply = request("edge")
         self.assertFalse(reply["ok"])
@@ -90,6 +108,17 @@ class LimitTests(unittest.TestCase):
             self.assertEqual(out.skipped, 2)
         finally:
             di.MAX_ENTRIES = old
+
+    def test_the_real_limit_keeps_20000_and_counts_the_rest(self):
+        self.assertEqual(di.MAX_ENTRIES, 20000)
+        out = di.Collector()
+        for i in range(20003):
+            out.add("n", f"https://ex.example/{i}", "")
+        out.add("dup", "https://ex.example/0", "")  # a duplicate past the limit is not counted
+        reply = json.loads(di.encode_reply({"v": 1, "ok": True, "entries": out.entries,
+                                            "skipped": out.skipped}).decode("utf-8"))
+        self.assertEqual(len(reply["entries"]), 20000)
+        self.assertEqual(reply["skipped"], 3)
 
     def test_reply_carries_the_skipped_count(self):
         old = di.MAX_ENTRIES

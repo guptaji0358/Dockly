@@ -35,7 +35,7 @@ Rust crate `scripts/Rust/` builds `dockly_native.dll`; the contract is `scripts/
 card keys and tags, linked from `item.cpp` (path cleaning stays `QDir::cleanPath`). The hardware part
 (system info, process memory, device lists/counts) is optional (CMake `DOCKLY_NATIVE`, default
 OFF): only `nativebridge.h/.cpp` calls it, loading the DLL at run time. Used by one startup log line and `--native-report <file>`; no UI. Sources:
-`scripts/Rust/src/` `lib.rs` (exports), `ffi.rs` (boundary), `sysinfo.rs`, `memory.rs`, `devices.rs` +
+`scripts/Rust/src/` `lib.rs` (module list, `dn_abi_version`), `ffi.rs` (boundary, shared input readers); each module's exports sit in its own `*_ffi.rs` (for example `guard_ffi.rs`, `item_ffi.rs`, `scan_ffi.rs`); `sysinfo.rs`, `memory.rs`, `devices.rs` +
 `devices/os.rs`, `watch.rs`. A layout change touches the header, the Rust asserts, the C++ asserts
 and the ABI number. Wiring: `scripts/CMake/native.cmake`. Design: `docs/native-integration-proposal.md`.
 

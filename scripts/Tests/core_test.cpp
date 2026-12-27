@@ -7,6 +7,7 @@
 #include "appsettings.h"
 #include "database.h"
 #include "softwarescanner.h"
+#include "runningapps.h"
 #include "iconpack.h"
 #include "procinspect.h"
 #include "guardengine.h"
@@ -22,10 +23,13 @@
 #include "soundmanager.h"
 #include <QMenu>
 #include <QDir>
+#include <QEventLoop>
+#include <QTimer>
 
 #include <QApplication>
 #include <QClipboard>
 #include <QFile>
+#include <QCryptographicHash>
 #include <QScopeGuard>
 #include <QSettings>
 #include <QTcpSocket>
@@ -36,6 +40,8 @@
 #include <QSqlDatabase>
 #include <QSqlQuery>
 #include <QTemporaryDir>
+#include <QEventLoop>
+#include <QTimer>
 #include <QTemporaryFile>
 #include <QtTest>
 
@@ -764,6 +770,102 @@ private slots:
         core->removeItem(id);
     }
 
+    // Changing one item's icon evicts only that item's cached pictures (RAM and disk). The other
+    // item's PNG stays where it was: a single change no longer wipes the whole cache.
+    void iconEvictionTouchesOnlyTheChangedItem()
+    {
+        const QString pixDir = m_dir.path() + "/cache/pix";
+        const auto pngFor = [&](const QString &key) {
+            return pixDir + '/' + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + ".png";
+        };
+        QImage red(32, 32, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        const QString png = m_dir.path() + "/evict-red.png";
+        QVERIFY(red.save(png, "PNG"));
+
+        const QString a = core->addItem(LH::Web, "EvictA", "https://evict-a.invalid");
+        const QString b = core->addItem(LH::Web, "EvictB", "https://evict-b.invalid");
+        QVERIFY(core->setItemIcon(a, png));
+        QVERIFY(core->setItemIcon(b, png));
+        QVERIFY(!core->pixmapFor(a, 48).isNull()); // stores "a|48" in RAM and on disk
+        QVERIFY(!core->pixmapFor(b, 48).isNull());
+        QTRY_VERIFY(QFile::exists(pngFor(a + "|48")));
+        QTRY_VERIFY(QFile::exists(pngFor(b + "|48")));
+
+        QVERIFY(core->setItemIcon(a, png)); // only a's entries go
+        QTRY_VERIFY(!QFile::exists(pngFor(a + "|48")));
+        QVERIFY(QFile::exists(pngFor(b + "|48")));
+        QVERIFY(!core->pixmapFor(b, 48).isNull());
+        core->removeItem(a);
+        core->removeItem(b);
+    }
+
+    // Several icon changes for one item in quick succession (possibly within the same millisecond)
+    // must each succeed, and each must store a different file, so no copy can collide with the last.
+    void setItemIconTwiceInQuickSuccession()
+    {
+        const QString id = core->addItem(LH::Web, "QuickIcon", "https://quick-icon.invalid");
+        QImage red(32, 32, QImage::Format_RGB32);
+        red.fill(Qt::red);
+        const QString png = m_dir.path() + "/quick-red.png";
+        QVERIFY(red.save(png, "PNG"));
+
+        QString previous;
+        for (int i = 0; i < 20; ++i) {
+            QVERIFY(core->setItemIcon(id, png));
+            const QString stored = core->item(id).icon;
+            QVERIFY(!stored.isEmpty());
+            QVERIFY(stored != previous);
+            QVERIFY(QFile::exists(stored));
+            previous = stored;
+        }
+        core->removeItem(id);
+    }
+
+    // "Locate Again" walks the disk off the UI thread and reports through relocateFinished. A file
+    // moved under the item's old parent is found and the item is fixed; a missing file reports false
+    // and leaves the target alone.
+    void locateAgainReportsItsResultBySignal()
+    {
+        const QString wanted = "dockly-relocate-probe.exe";
+        const QString moved = m_dir.path() + "/relocate-moved/" + wanted;
+        QVERIFY(QDir().mkpath(m_dir.path() + "/relocate-moved"));
+        QFile f(moved);
+        QVERIFY(f.open(QIODevice::WriteOnly));
+        f.write("probe");
+        f.close();
+
+        const QString oldPath = m_dir.path() + "/relocate-old/" + wanted; // the old folder does not exist
+        const QString id = core->addItem(LH::Software, "Probe", oldPath);
+        QVERIFY(!id.isEmpty());
+        QSignalSpy done(core, &AppCore::relocateFinished);
+        QVERIFY(core->autoRelocate(id));
+        QVERIFY(done.wait(15000));
+        QCOMPARE(done.count(), 1);
+        QCOMPARE(done.first().at(0).toString(), id);
+        QVERIFY(done.first().at(1).toBool());
+        QCOMPARE(QFileInfo(core->item(id).target).absoluteFilePath().toLower(),
+                 QFileInfo(moved).absoluteFilePath().toLower());
+
+        const QString missing = m_dir.path() + "/relocate-none/dockly-no-such-probe-zz.exe";
+        const QString gone = core->addItem(LH::Software, "Gone", missing);
+        QVERIFY(!gone.isEmpty());
+        QSignalSpy none(core, &AppCore::relocateFinished);
+        QVERIFY(core->autoRelocate(gone));
+        QVERIFY(none.wait(15000));
+        QCOMPARE(none.count(), 1);
+        QCOMPARE(none.first().at(0).toString(), gone);
+        QVERIFY(!none.first().at(1).toBool());
+        QCOMPARE(QFileInfo(core->item(gone).target).absoluteFilePath().toLower(),
+                 QFileInfo(missing).absoluteFilePath().toLower());
+
+        const QString web = core->addItem(LH::Web, "NoLocate", "https://relocate-web.invalid");
+        QVERIFY(!core->autoRelocate(web)); // web links are never searched for
+        core->removeItem(id);
+        core->removeItem(gone);
+        core->removeItem(web);
+    }
+
     // An .ico usually lists its smallest size first; the card wants the largest.
     void iconFileGivesItsLargestSize()
     {
@@ -784,6 +886,36 @@ private slots:
         }
         QCOMPARE(AppCore::largestImage(header + data).width(), 128);
         QVERIFY(AppCore::largestImage("<html>no icon</html>").isNull());
+    }
+
+    // Site-icon lookups: https first, then http, each at the card's own port when it has a
+    // non-default one. No network needed: only the addresses are checked.
+    void faviconSitesFollowSchemeAndPort()
+    {
+        auto urls = [](const QList<QUrl> &list) {
+            QStringList out;
+            for (const QUrl &u : list)
+                out << u.toString();
+            return out;
+        };
+        // no port: default ports, https before http
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("https://example.com/a/b?q=1"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("http://example.com/login"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        // a custom port is kept for both schemes
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("http://192.168.1.5:8080/x"))),
+                 (QStringList{"https://192.168.1.5:8080/", "http://192.168.1.5:8080/"}));
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("https://host.local:8443"))),
+                 (QStringList{"https://host.local:8443/", "http://host.local:8443/"}));
+        // the default port written out is the same as no port
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("http://example.com:80/"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        QCOMPARE(urls(AppCore::faviconSites(QUrl("https://example.com:443/"))),
+                 (QStringList{"https://example.com/", "http://example.com/"}));
+        // no host, nothing to ask
+        QVERIFY(AppCore::faviconSites(QUrl("file:///C:/x")).isEmpty());
+        QVERIFY(AppCore::faviconSites(QUrl("")).isEmpty());
     }
 
     // The downloader behind site icons: follows a redirect, reports the status and final address,
@@ -1849,6 +1981,64 @@ private slots:
         QCOMPARE(core->connectors()->addEntries(list), 3);
     }
 
+    void userPluginsAreOffByDefaultAndStayInTheDataFolder()
+    {
+        QVERIFY(!core->settings()->boolean("pluginsEnabled"));
+        QCOMPARE(PyHelper::pluginsFolder(QStringLiteral("C:/data/Dockly")), QString("C:/data/Dockly/plugins"));
+        QCOMPARE(PyHelper::pluginsFolder(QString()), QString());
+
+        // Gate: with the setting off nothing is started and the answer is immediate.
+        QString gateError;
+        bool gateCalled = false;
+        PyHelper::runPlugin(this, QStringLiteral("C:/data/Dockly"), false, QStringLiteral("demo"),
+                            [&](const PyHelper::Result &r) { gateCalled = true; gateError = r.error; });
+        QVERIFY(gateCalled);
+        QVERIFY(gateError.contains("turned off"));
+
+        // Names are checked before anything runs, so "../" cannot reach another folder.
+        for (const char *bad : {"../evil", "a/b", "", "Upper", ".hidden"}) {
+            QString error;
+            bool called = false;
+            PyHelper::runPlugin(this, QStringLiteral("C:/data/Dockly"), true, QString::fromUtf8(bad),
+                                [&](const PyHelper::Result &r) { called = true; error = r.error; });
+            QVERIFY2(called, bad);
+            QVERIFY2(error.contains("isn't valid"), bad);
+        }
+        QString noFolder;
+        PyHelper::runPlugin(this, QString(), true, QStringLiteral("demo"),
+                            [&](const PyHelper::Result &r) { noFolder = r.error; });
+        QVERIFY(noFolder.contains("data folder"));
+
+        // A real plugin from <data>/plugins runs through the helper, with the same JSON as the importers.
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine");
+        QTemporaryDir data;
+        QVERIFY(QDir().mkpath(data.path() + "/plugins"));
+        QFile plugin(data.path() + "/plugins/demo.py");
+        QVERIFY(plugin.open(QIODevice::WriteOnly | QIODevice::Text));
+        plugin.write("def entries():\n"
+                     "    return [{'name': 'Qt', 'target': 'https://qt.io', 'sub': 'Plugin'},\n"
+                     "            {'name': 'Js', 'target': 'javascript:alert(1)'}]\n");
+        plugin.close();
+
+        QEventLoop loop;
+        PyHelper::Result got;
+        bool finished = false;
+        PyHelper::runPlugin(this, data.path(), true, QStringLiteral("demo"), [&](const PyHelper::Result &r) {
+            got = r;
+            finished = true;
+            loop.quit();
+        });
+        if (!finished)
+            QTimer::singleShot(30000, &loop, &QEventLoop::quit);
+        loop.exec();
+        QVERIFY(finished);
+        QVERIFY2(got.error.isEmpty(), qPrintable(got.error));
+        QCOMPARE(got.entries.size(), 1);
+        QCOMPARE(got.entries[0].toMap()["target"].toString(), QString("https://qt.io"));
+        QCOMPARE(got.entries[0].toMap()["sub"].toString(), QString("Plugin"));
+    }
+
     void helperRepliesAreValidated()
     {
         const PyHelper::Result ok = PyHelper::parse(
@@ -1869,6 +2059,54 @@ private slots:
             QVERIFY(PyHelper::parse(bad).entries.isEmpty());
         }
         QCOMPARE(PyHelper::parse("{\"v\":1,\"ok\":false,\"error\":\"Nope\"}").error, QString("Nope"));
+    }
+
+    void hotkeyCheckRepliesAreValidated()
+    {
+        const auto ok = PyHelper::parseHotkeyCheck(
+            "{\"v\":1,\"ok\":true,\"status\":\"CONFLICT\",\"local\":\"conflict\",\"shared\":\"not_checked\","
+            "\"message\":\"Local check: CONFLICT\"}");
+        QVERIFY(ok.ok);
+        QCOMPARE(ok.status, QString("CONFLICT"));
+        QVERIFY(ok.message.contains("CONFLICT"));
+        // an unknown status, an empty message, another protocol version or junk is refused
+        QVERIFY(!PyHelper::parseHotkeyCheck("{\"v\":1,\"ok\":true,\"status\":\"OWNED\",\"message\":\"x\"}").ok);
+        QVERIFY(!PyHelper::parseHotkeyCheck("{\"v\":1,\"ok\":true,\"status\":\"AVAILABLE\",\"message\":\"\"}").ok);
+        QVERIFY(!PyHelper::parseHotkeyCheck("{\"v\":2,\"ok\":true,\"status\":\"AVAILABLE\",\"message\":\"x\"}").ok);
+        QVERIFY(!PyHelper::parseHotkeyCheck("not json").ok);
+        QCOMPARE(PyHelper::parseHotkeyCheck("{\"v\":1,\"ok\":false,\"error\":\"Nope\"}").error, QString("Nope"));
+        // an overlong message is cut, not rejected
+        const auto cut = PyHelper::parseHotkeyCheck(QByteArray("{\"v\":1,\"ok\":true,\"status\":\"UNKNOWN\",\"message\":\"")
+                                                    + QByteArray(900, 'm') + "\"}");
+        QVERIFY(cut.ok);
+        QCOMPARE(cut.message.size(), 600);
+    }
+
+    // The real helper: Dockly's Python runs components/hotkey_guard (local check only) and returns its verdict.
+    void hotkeyCheckRunsTheLocalGuard()
+    {
+        if (PyHelper::interpreter().isEmpty())
+            QSKIP("no Python on this machine (set DOCKLY_PYTHON)");
+        QVERIFY(!PyHelper::scriptNamed("dockly_hotkey.py").isEmpty());
+
+        QObject owner;
+        QEventLoop loop;
+        PyHelper::HotkeyCheck got;
+        bool called = false;
+        PyHelper::checkHotkey(&owner, "Ctrl+Alt+Shift+F12", [&](const PyHelper::HotkeyCheck &r) {
+            got = r;
+            called = true;
+            loop.quit();
+        });
+        QTimer::singleShot(40000, &loop, &QEventLoop::quit);
+        loop.exec();
+        QVERIFY2(called, "the hotkey check never answered");
+        QVERIFY2(got.ok, qPrintable(got.error));
+        QVERIFY(got.status == "AVAILABLE" || got.status == "CONFLICT" || got.status == "SYSTEM_RESERVED"
+                || got.status == "POTENTIAL_CONFLICT" || got.status == "UNKNOWN");
+        // the shared registry is off by default: the answer says so, apart from the local verdict
+        QVERIFY(got.message.contains("Shared registry: not checked (off by default)."));
+        QVERIFY(got.message.contains("Local check:"));
     }
 
     void firefoxBookmarksComeThroughThePythonHelper()
@@ -2752,6 +2990,52 @@ private slots:
         core->removeItem(gone);
     }
 
+    // Item 9: the normalised paths computed once per card must give the same signals as before.
+    void procPathNormalisationIsUnchanged()
+    {
+        using namespace ProcInspect;
+        CardRef a{"a", "Acme", "D:\\Acme\\acme.exe", "D:\\Acme\\", "Acme Inc", {}}; // folder with a trailing separator
+        CardRef b{"b", "Beta", "E:\\Beta\\beta.exe", {}, "Beta Ltd", {}};
+        auto r = attribute({P(30, 1, 100, "d:\\acme\\bin\\x.exe"),        // under a's folder, other spelling
+                            P(31, 1, 101, "D:/Acme/ACME.EXE", true),      // same file as a's exe, other spelling
+                            P(32, 1, 102, "E:\\BETA\\BETA.EXE"),          // same file as b's exe
+                            P(33, 1, 103, "D:\\Acme2\\x.exe")},           // a sibling folder that only shares the prefix
+                           {a, b}, pub("Acme Inc"));
+        QVERIFY(V(r, 30).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Runs from the card's install folder")));
+        QVERIFY(V(r, 31).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Executable path equals")));
+        QVERIFY(V(r, 32).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Executable path equals")));
+        QVERIFY(!V(r, 33).evidence.join(QLatin1Char('\n')).contains(QStringLiteral("Runs from the card's install folder")));
+    }
+
+    // Item 7: the poll's matching of items to windows is a pure function and must keep the same answers.
+    void runningAppsMatchIsUnchanged()
+    {
+        const QHash<QString, QString> keys{{"x", "d:\\apps\\a.exe"}, {"y", "d:\\apps\\b.exe"}, {"z", QString()}};
+        const RunningApps::WindowsOfExe windows{{"d:\\apps\\a.exe", {1, 2}}, {"d:\\other\\c.exe", {3}}};
+        const RunningApps::Match m = RunningApps::matchWindows(keys, windows);
+        QCOMPARE(m.running, QSet<QString>{"x"});
+        QCOMPARE(m.windows.size(), 1);
+        QCOMPARE(m.windows.value("x"), (QList<quintptr>{1, 2}));
+        QVERIFY(RunningApps::matchWindows({}, windows).running.isEmpty());
+    }
+
+    // Item 5: collectors run concurrently but are joined in a fixed order: two scans must agree exactly.
+    void softwareScanIsDeterministic()
+    {
+        const ScanReport a = scanInstalledSoftwareReport();
+        const ScanReport b = scanInstalledSoftwareReport();
+        QCOMPARE(a.apps.size(), b.apps.size());
+        for (int i = 0; i < a.apps.size(); ++i) {
+            QCOMPARE(a.apps[i].name, b.apps[i].name);
+            QCOMPARE(a.apps[i].target, b.apps[i].target);
+            QCOMPARE(a.apps[i].version, b.apps[i].version);
+            QCOMPARE(a.apps[i].sources, b.apps[i].sources);
+        }
+        QCOMPARE(a.rejected.size(), b.rejected.size());
+        QCOMPARE(a.shellEntries, b.shellEntries);
+        QCOMPARE(a.seenBySource, b.seenBySource);
+    }
+
     void soundFilesAreShortAndQuiet()
     {
         for (const char *name : {"tick", "success", "done", "attention", "error"}) {
@@ -2761,6 +3045,17 @@ private slots:
             QVERIFY(data.startsWith("RIFF"));
             QVERIFY(data.size() <= 44 + 48000 * 2 * 3 / 10); // at most 300 ms of 48 kHz mono
         }
+    }
+
+    void quitStopsSoftwareScanAtOnce()
+    {
+        // quit arms the cancel flag: the scan returns at its first step with an empty (discarded) report
+        setSoftwareScanCancelled(true);
+        const ScanReport rep = scanInstalledSoftwareReport();
+        setSoftwareScanCancelled(false);
+        QVERIFY(rep.apps.isEmpty());
+        QCOMPARE(rep.shellEntries, 0);
+        QCOMPARE(rep.rejected.size(), 0);
     }
 };
 

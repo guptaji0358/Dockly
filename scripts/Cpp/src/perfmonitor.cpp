@@ -1,6 +1,7 @@
 #include "perfmonitor.h"
 
 #include <algorithm>
+#include <cwchar>
 
 #ifdef Q_OS_WIN
 #include <windows.h>
@@ -183,10 +184,10 @@ int PerfMonitor::readGpu()
     // the busiest engine type (3D, copy, video ...) is the GPU's load; each type is the sum over processes
     double sum3d = 0, sumAny = 0;
     for (DWORD k = 0; k < count; ++k) {
-        const QString name = QString::fromWCharArray(items[k].szName);
         const double v = items[k].FmtValue.doubleValue;
         sumAny = std::max(sumAny, v);
-        if (name.contains(QLatin1String("engtype_3D")))
+        // substring test on the wide name itself: no QString per counter
+        if (wcsstr(items[k].szName, L"engtype_3D"))
             sum3d += v;
     }
     return std::clamp(int(std::max(sum3d, sumAny) + 0.5), 0, 100);

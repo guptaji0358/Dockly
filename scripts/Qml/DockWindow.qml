@@ -328,7 +328,8 @@ Window {
     // Full-screen apps: the dock leaves the screen entirely (no edge line over a game's or editor's UI) and
     // only slides back when the pointer rests on its edge. See DockGuard.
     readonly property bool guarded: core.settings.values.dockHideFullscreen && !dockPinned
-    visible: (core.settings.values.dockEnabled && dockAllowed && (!guarded || dockGuard.dockVisible)) || dockPinned
+    // dockGuard can already be null while the engine tears down on quit; then the dock is simply hidden
+    visible: (core.settings.values.dockEnabled && dockAllowed && (!guarded || (dockGuard !== null && dockGuard.dockVisible))) || dockPinned
     // never takes keyboard focus, so using the dock can't pull focus away from the program you are in
     flags: Qt.Tool | Qt.FramelessWindowHint | Qt.WindowStaysOnTopHint | Qt.WindowDoesNotAcceptFocus
 

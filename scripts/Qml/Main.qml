@@ -99,11 +99,7 @@ ApplicationWindow {
         choice.ask(isWeb ? "Invalid link" : "Item missing", "\"" + i.name + "\" can't be opened.\n\n" + text, labels, k => {
             const a = labels[k]
             if (a === "Locate Again") {
-                if (core.autoRelocate(id))
-                    return
-                const f = core.pickFiles("Locate " + i.name, core.fileFilter(i.category), false)
-                if (f.length > 0)
-                    core.updateItem(id, i.name, f[0])
+                locateAgain(id, i.name, i.category)
             } else if (a === "Edit Path" || a === "Edit URL") {
                 edit(id)
             } else if (a === "Delete") {
@@ -113,6 +109,32 @@ ApplicationWindow {
     }
 
     function edit(id) { itemDialog.openEdit(id) }
+
+    // "Locate Again": the search runs off the UI thread; the file picker opens only if it finds nothing.
+    property var relocating: null
+    function locateAgain(id, name, category) {
+        if (core.autoRelocate(id)) {
+            relocating = {id: id, name: name, category: category}
+            return
+        }
+        pickLocation(id, name, category)
+    }
+    function pickLocation(id, name, category) {
+        const f = core.pickFiles("Locate " + name, core.fileFilter(category), false)
+        if (f.length > 0)
+            core.updateItem(id, name, f[0])
+    }
+    Connections {
+        target: core
+        function onRelocateFinished(id, found) {
+            const r = win.relocating
+            if (!r || r.id !== id)
+                return
+            win.relocating = null
+            if (!found)
+                win.pickLocation(r.id, r.name, r.category)
+        }
+    }
 
     function remove(id) {
         const i = core.itemInfo(id)
@@ -942,11 +964,7 @@ ApplicationWindow {
             visible: applies
             height: applies ? implicitHeight : 0
             onTriggered: {
-                if (core.autoRelocate(win.ctx.id))
-                    return
-                const f = core.pickFiles("Locate " + win.ctx.name, core.fileFilter(win.ctx.category), false)
-                if (f.length > 0)
-                    core.updateItem(win.ctx.id, win.ctx.name, f[0])
+                locateAgain(win.ctx.id, win.ctx.name, win.ctx.category)
             }
         }
         Entry {

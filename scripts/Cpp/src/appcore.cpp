@@ -1,9 +1,15 @@
 #include "appcore.h"
 #include "rusttext.h"
+
+#include <algorithm>
+#include <atomic>
+#include <thread>
+#include <vector>
 #include "browserdiscovery.h"
 #include "connectors.h"
 #include "httpfetch.h"
 #include "iconpack.h"
+#include "pyhelper.h"
 #include "softwarescanner.h"
 #include "webcleanup.h"
 
@@ -31,6 +37,7 @@
 #include <QUrl>
 #include <QUuid>
 #include <QtConcurrent>
+#include <QThreadPool>
 #include <array>
 #include <vector>
 
@@ -337,6 +344,49 @@ AppCore::AppCore(QObject *parent)
     });
 }
 
+void AppCore::checkShortcut(const QString &key)
+{
+    if (key != QLatin1String("launcherHotkey") && key != QLatin1String("dockHotkey"))
+        return;
+    const int seq = ++m_shortcutCheckSeq[key];
+    const auto setMessage = [this, key](const QString &text) {
+        if (m_shortcutChecks.value(key).toString() == text)
+            return;
+        m_shortcutChecks.insert(key, text);
+        emit shortcutChecksChanged();
+    };
+    const QString shortcut = m_settings->text(key).trimmed();
+    if (shortcut.isEmpty()) {
+        setMessage(QString());
+        return;
+    }
+    if (m_checkedShortcut.value(key) == shortcut && m_shortcutChecks.contains(key))
+        return; // settings change often; the same shortcut is not checked again
+    m_checkedShortcut.insert(key, shortcut);
+    // A shortcut Dockly already holds is not a conflict: the label app_main publishes after registering
+    // is what this process owns (the probe in the helper would otherwise find Dockly itself).
+    const bool isDock = key == QLatin1String("dockHotkey");
+    const auto normal = [](QString label) { return label.replace(QLatin1String("Win+"), QLatin1String("Meta+")); };
+    const QString own = normal(isDock ? m_dockShortcut : m_launcherShortcut);
+    const QString other = normal(isDock ? m_launcherShortcut : m_dockShortcut);
+    if (shortcut == own) {
+        setMessage(QStringLiteral("Dockly uses this shortcut now. No conflict."));
+        return;
+    }
+    if (shortcut == other) {
+        setMessage(QStringLiteral("Dockly already uses this shortcut for its %1.")
+                       .arg(isDock ? QStringLiteral("quick launcher") : QStringLiteral("dock")));
+        return;
+    }
+    setMessage(QStringLiteral("Checking for conflicts..."));
+    PyHelper::checkHotkey(this, shortcut, [this, key, seq, setMessage](const PyHelper::HotkeyCheck &r) {
+        if (m_shortcutCheckSeq.value(key) != seq)
+            return; // a newer check for this key is running
+        setMessage(r.ok ? r.message
+                        : QStringLiteral("Conflict check unavailable: %1").arg(r.error));
+    });
+}
+
 QString AppCore::version() const { return QStringLiteral(LH_VERSION); }
 
 QIcon AppCore::appIcon()
@@ -407,7 +457,7 @@ void AppCore::init()
                    : m_dataDir + "/cache/pix";
     m_pixCache.setMaxCost(4096); // KB
     applyIdleTrim();
-    clearPixCache();             // start clean: shell icons may have changed since last run
+    // The disk icon cache is kept across starts; a stale icon is evicted per item when its target changes.
 
     refreshReducedMotion();
     const bool firstRun = !QFile::exists(settingsPath());
@@ -638,9 +688,24 @@ void AppCore::checkItems()
     for (const Item &it : rows)
         m_checkedTargets.insert(it.id, it.target);
     m_checkWatcher.setFuture(QtConcurrent::run([rows] {
+        // Each item is checked on one of a few threads, so a slow share only holds up its own item.
+        // The result is keyed by id, so the order of the checks does not matter.
+        std::vector<int> statuses(rows.size());
+        std::atomic<qsizetype> next{0};
+        auto worker = [&] {
+            for (qsizetype i = next++; i < rows.size(); i = next++)
+                statuses[size_t(i)] = int(computeStatus(rows[i]));
+        };
+        const int threads = int(std::min<qsizetype>(rows.size(), 8));
+        std::vector<std::thread> pool;
+        for (int t = 1; t < threads; ++t)
+            pool.emplace_back(worker);
+        worker(); // the calling thread takes part too
+        for (std::thread &th : pool)
+            th.join();
         QHash<QString, int> out;
-        for (const Item &it : rows)
-            out.insert(it.id, int(computeStatus(it)));
+        for (qsizetype i = 0; i < rows.size(); ++i)
+            out.insert(rows[i].id, statuses[size_t(i)]);
         return out;
     }));
 }
@@ -768,12 +833,47 @@ bool AppCore::updateItem(const QString &id, const QString &name, const QString &
         return false;
     if (it.category != LH::Web && it.category != LH::Collection && onNetwork(it.target))
         checkItems();
-    clearPixCache();
+    evictIcon(id, true); // only this item's icons: the target may have changed
     ++m_iconVersion;
     changed(); // drop the cached row first, or views reload the icon from the old row
     emit iconsChanged();
     return true;
 }
+
+namespace {
+// Walks the likely folders for a file called `wanted` (breadth first, 5 levels, 4 s budget). Only
+// touches the file system, so it is safe on a worker thread. Empty when nothing is found.
+QString findMovedFile(const QStringList &roots, const QString &wanted)
+{
+    QElapsedTimer clock;
+    clock.start();
+    constexpr int kMaxDepth = 5, kBudgetMs = 4000;
+    QSet<QString> seen;
+    for (const QString &root : roots) {
+        if (root.isEmpty() || !QDir(root).exists())
+            continue;
+        QList<QPair<QString, int>> queue{{root, 0}};
+        for (int q = 0; q < queue.size(); ++q) {
+            if (clock.elapsed() > kBudgetMs)
+                return {};
+            const auto [dir, depth] = queue.at(q);
+            const QString key = QDir(dir).canonicalPath().toLower();
+            if (seen.contains(key))
+                continue;
+            seen.insert(key);
+            const QFileInfoList entries = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
+            for (const QFileInfo &e : entries)
+                if (e.fileName().compare(wanted, Qt::CaseInsensitive) == 0)
+                    return e.absoluteFilePath();
+            if (depth < kMaxDepth)
+                for (const QFileInfo &e : entries)
+                    if (e.isDir() && !e.isSymLink() && !e.isHidden())
+                        queue.append({e.absoluteFilePath(), depth + 1});
+        }
+    }
+    return {};
+}
+} // namespace
 
 bool AppCore::autoRelocate(const QString &id)
 {
@@ -801,33 +901,19 @@ bool AppCore::autoRelocate(const QString &id)
         roots << qEnvironmentVariable("ProgramFiles") << qEnvironmentVariable("ProgramFiles(x86)")
               << qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/Programs");
 
-    QElapsedTimer clock;
-    clock.start();
-    constexpr int kMaxDepth = 5, kBudgetMs = 4000;
-    QSet<QString> seen;
-    for (const QString &root : std::as_const(roots)) {
-        if (root.isEmpty() || !QDir(root).exists())
-            continue;
-        QList<QPair<QString, int>> queue{{root, 0}};
-        for (int q = 0; q < queue.size(); ++q) {
-            if (clock.elapsed() > kBudgetMs)
-                return false;
-            const auto [dir, depth] = queue.at(q);
-            const QString key = QDir(dir).canonicalPath().toLower();
-            if (seen.contains(key))
-                continue;
-            seen.insert(key);
-            const QFileInfoList entries = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
-            for (const QFileInfo &e : entries)
-                if (e.fileName().compare(wanted, Qt::CaseInsensitive) == 0)
-                    return updateItem(id, it.name, e.absoluteFilePath());
-            if (depth < kMaxDepth)
-                for (const QFileInfo &e : entries)
-                    if (e.isDir() && !e.isSymLink() && !e.isHidden())
-                        queue.append({e.absoluteFilePath(), depth + 1});
-        }
-    }
-    return false;
+    // The walk touches only the disk: it runs on a worker, and the result is applied back here.
+    auto *watcher = new QFutureWatcher<QString>(this);
+    connect(watcher, &QFutureWatcher<QString>::finished, this,
+            [this, watcher, id, name = it.name] {
+                const QString found = watcher->result();
+                watcher->deleteLater();
+                if (m_closed)
+                    return;
+                const bool ok = !found.isEmpty() && updateItem(id, name, found);
+                emit relocateFinished(id, ok);
+            });
+    watcher->setFuture(QtConcurrent::run(findMovedFile, roots, wanted));
+    return true; // the search has started; the outcome comes via relocateFinished
 }
 
 // Deletes a replaced custom icon, but only Dockly's own copy: the stored path comes from the database,
@@ -849,11 +935,19 @@ bool AppCore::setItemIcon(const QString &id, const QString &imagePath)
         return false;
     const QString dir = m_dataDir + "/customicons";
     QDir().mkpath(dir);
-    // a fresh file name per change, so the icon cache never serves the previous image
-    const QString dest = QStringLiteral("%1/%2_%3.%4")
-                             .arg(dir, id)
-                             .arg(QDateTime::currentMSecsSinceEpoch())
-                             .arg(QFileInfo(imagePath).suffix().toLower());
+    // a fresh file name per change, so the icon cache never serves the previous image. The millisecond
+    // alone is not unique (two changes can land in one), and QFile::copy refuses to overwrite, so a
+    // counter goes in too and any name already on disk is skipped.
+    static std::atomic<quint64> changeSeq{0};
+    const QString ext = QFileInfo(imagePath).suffix().toLower();
+    QString dest;
+    do {
+        dest = QStringLiteral("%1/%2_%3_%4.%5")
+                   .arg(dir, id)
+                   .arg(QDateTime::currentMSecsSinceEpoch())
+                   .arg(++changeSeq)
+                   .arg(ext);
+    } while (QFile::exists(dest));
     if (!QFile::copy(imagePath, dest))
         return false;
     removeOwnIcon(it.icon);
@@ -1749,7 +1843,27 @@ void AppCore::requestFaviconFor(const Item &it)
     const QString path = faviconPath(url.host());
     // a small cached icon (from before larger icons were preferred) is fetched again
     if (!QFile::exists(path) || QImageReader(path).size().width() < 64)
-        requestFavicon(url.host());
+        requestFavicon(url);
+}
+
+QList<QUrl> AppCore::faviconSites(const QUrl &target)
+{
+    QList<QUrl> out;
+    if (target.host().isEmpty())
+        return out;
+    // Only a port other than the two web defaults is the card's own; 80 and 443 mean "no port".
+    const int port = target.port();
+    const bool customPort = port > 0 && port != 80 && port != 443;
+    for (const char *scheme : {"https", "http"}) {
+        QUrl site;
+        site.setScheme(QLatin1String(scheme));
+        site.setHost(target.host());
+        if (customPort)
+            site.setPort(port);
+        site.setPath(QStringLiteral("/"));
+        out << site;
+    }
+    return out;
 }
 
 void AppCore::prefetchFavicons()
@@ -1764,22 +1878,31 @@ void AppCore::prefetchFavicons()
 // Looks up a site's real icon: the page's own <link rel="icon"> / apple-touch-icon first,
 // then /favicon.ico. The result is cached on disk; until then (or if the site has none) the
 // card shows a coloured letter tile.
-void AppCore::requestFavicon(const QString &host)
+void AppCore::requestFavicon(const QUrl &site)
 {
+    const QString host = site.host();
     if (host.isEmpty() || m_faviconRequested.contains(host))
         return;
     m_faviconRequested.insert(host);
-    fetchFavicon(host, QUrl(QStringLiteral("https://%1/").arg(host)));
+    fetchFavicon(site, faviconSites(site), 0);
 }
 
-void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
+// Asks sites[index] for its page. A site that gives no answer at all is asked at the next address
+// (the other scheme); only when every address is silent is the lookup tried again later.
+void AppCore::fetchFavicon(const QUrl &site, const QList<QUrl> &sites, int index)
 {
-    httpGet(pageUrl, QStringLiteral("Dockly/%1").arg(version()), this, [this, host, pageUrl](const HttpResult &page) {
+    const QUrl pageUrl = sites.at(index);
+    httpGet(pageUrl, QStringLiteral("Dockly/%1").arg(version()), this, [this, site, sites, index, pageUrl](const HttpResult &page) {
+        const QString host = site.host();
+        if (page.status == 0 && index + 1 < sites.size()) {
+            fetchFavicon(site, sites, index + 1);
+            return;
+        }
         // No answer at all (network down, connection dropped): ask for the page again rather than
         // settle for the small /favicon.ico. After the last try the usual addresses are still tried.
         if (page.status == 0) {
             qWarning("icon lookup: no answer from %s (Windows error %lu)", qPrintable(host), page.error);
-            if (retryFavicon(host))
+            if (retryFavicon(site))
                 return;
         }
         QList<QUrl> candidates;
@@ -1814,21 +1937,24 @@ void AppCore::fetchFavicon(const QString &host, const QUrl &pageUrl)
             }
             candidates = touch + plain;
         }
-        candidates << QUrl(QStringLiteral("%1://%2/apple-touch-icon.png").arg(pageUrl.scheme(), host));
-        candidates << QUrl(QStringLiteral("%1://%2/favicon.ico").arg(pageUrl.scheme(), host));
-        tryIcon(host, candidates);
+        QUrl touch = pageUrl, ico = pageUrl; // same scheme and port as the address that answered
+        touch.setPath(QStringLiteral("/apple-touch-icon.png"));
+        ico.setPath(QStringLiteral("/favicon.ico"));
+        candidates << touch << ico;
+        tryIcon(site, candidates);
     });
 }
 
 // Looks the site up again a little later, up to kFaviconTries lookups in all. The host stays in
 // m_faviconRequested until then, so repaints do not start a second one.
-bool AppCore::retryFavicon(const QString &host)
+bool AppCore::retryFavicon(const QUrl &site)
 {
+    const QString host = site.host();
     if (++m_faviconFailures[host] >= kFaviconTries)
         return false;
-    QTimer::singleShot(kFaviconRetryMs, this, [this, host] {
-        m_faviconRequested.remove(host);
-        requestFavicon(host);
+    QTimer::singleShot(kFaviconRetryMs, this, [this, site] {
+        m_faviconRequested.remove(site.host());
+        requestFavicon(site);
     });
     return true;
 }
@@ -1836,48 +1962,60 @@ bool AppCore::retryFavicon(const QString &host)
 // Tries the candidates in order and keeps the first one that is at least 64px, since a 16px or
 // 32px favicon turns soft when it is scaled up to a card. If none is that large, the biggest one
 // seen is kept.
-void AppCore::tryIcon(const QString &host, const QList<QUrl> &candidates, const QImage &best)
+void AppCore::tryIcon(const QUrl &site, const QList<QUrl> &candidates, const QImage &best)
 {
+    const QString host = site.host();
     if (candidates.isEmpty()) {
         if (!best.isNull())
             storeIcon(host, best);
         else
-            retryFavicon(host);
+            retryFavicon(site);
         return; // without an icon the card keeps the letter tile
     }
     httpGet(candidates.first(), QStringLiteral("Dockly/%1").arg(version()), this,
-            [this, host, candidates, best](const HttpResult &r) {
+            [this, site, candidates, best](const HttpResult &r) {
         QImage img;
         if (r.ok() && !r.truncated)
             img = largestImage(r.body);
         if (img.width() >= 64) {
-            storeIcon(host, img);
+            storeIcon(site.host(), img);
             return;
         }
         const bool bigger = !img.isNull() && (best.isNull() || img.width() > best.width());
-        tryIcon(host, candidates.mid(1), bigger ? img : best);
+        tryIcon(site, candidates.mid(1), bigger ? img : best);
     });
 }
 
 void AppCore::storeIcon(const QString &host, const QImage &img)
 {
-    // A repeat lookup that brings nothing better must not make every icon load again.
-    const QImage old(faviconPath(host));
-    if (!old.isNull() && (img.width() < old.width()
-                          || img.convertToFormat(QImage::Format_ARGB32) == old.convertToFormat(QImage::Format_ARGB32)))
-        return;
-    img.save(faviconPath(host), "PNG");
-    // Redraw only this site's cards: emptying the whole cache redrew every icon on the UI thread,
-    // about half a second for each site that arrived.
-    const QStringList owners = m_pixIndex.uniqueKeys();
-    for (const QString &owner : owners) {
-        const QString id = owner.startsWith(QLatin1String("o:")) ? owner.mid(2) : owner;
-        const Item it = item(id);
-        if (it.category == LH::Web && QUrl(it.target).host() == host)
-            evictIcon(id, true);
-    }
-    ++m_iconVersion;
-    emit iconsChanged();
+    // The compare-and-write touches the disk, so it runs on a worker with a copy of the picture (QImage
+    // is safe to pass across threads). Only the cache eviction and the redraw run here, on the UI thread.
+    const QString path = faviconPath(host);
+    auto *watcher = new QFutureWatcher<bool>(this);
+    connect(watcher, &QFutureWatcher<bool>::finished, this, [this, watcher, host] {
+        const bool saved = watcher->result();
+        watcher->deleteLater();
+        if (!saved || m_closed)
+            return; // a repeat lookup that brings nothing better changes nothing
+        // Redraw only this site's cards: emptying the whole cache redrew every icon on the UI thread.
+        const QStringList owners = m_pixIndex.uniqueKeys();
+        for (const QString &owner : owners) {
+            const QString id = owner.startsWith(QLatin1String("o:")) ? owner.mid(2) : owner;
+            const Item it = item(id);
+            if (it.category == LH::Web && QUrl(it.target).host() == host)
+                evictIcon(id, true);
+        }
+        ++m_iconVersion;
+        emit iconsChanged();
+    });
+    watcher->setFuture(QtConcurrent::run([path, img] {
+        // A repeat lookup that brings nothing better must not make every icon load again.
+        const QImage old(path);
+        if (!old.isNull() && (img.width() < old.width()
+                              || img.convertToFormat(QImage::Format_ARGB32) == old.convertToFormat(QImage::Format_ARGB32)))
+            return false;
+        return img.save(path, "PNG");
+    }));
 }
 
 // Stand-in icon for sites without a (fetched) icon: rounded tile in a colour derived from the
@@ -1930,8 +2068,13 @@ void AppCore::storePixmap(const QString &key, const QPixmap &pm)
     m_pixIndex.insert(owner, key);
     if (m_pixDir.isEmpty())
         return;
-    QDir().mkpath(m_pixDir);
-    pm.save(m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png"), "PNG");
+    // QPixmap is GUI-bound: convert here, write the PNG on a worker.
+    const QString file = m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png");
+    const QString dir = m_pixDir;
+    QThreadPool::globalInstance()->start([dir, file, image = pm.toImage()] {
+        QDir().mkpath(dir);
+        image.save(file, "PNG");
+    });
 }
 
 void AppCore::evictIcon(const QString &id, bool includeOriginal)
@@ -1943,8 +2086,10 @@ void AppCore::evictIcon(const QString &id, bool includeOriginal)
         const QStringList keys = m_pixIndex.values(owner);
         for (const QString &key : keys) {
             m_pixCache.remove(key);
-            if (!m_pixDir.isEmpty())
-                QFile::remove(m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png"));
+            if (!m_pixDir.isEmpty()) {
+                const QString file = m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png");
+                QThreadPool::globalInstance()->start([file] { QFile::remove(file); });
+            }
         }
         m_pixIndex.remove(owner);
     }

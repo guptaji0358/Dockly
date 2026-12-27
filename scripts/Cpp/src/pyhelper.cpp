@@ -7,6 +7,7 @@
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QProcess>
+#include <QRegularExpression>
 #include <QSet>
 #include <QTimer>
 #include <QUrl>
@@ -48,8 +49,13 @@ QString interpreter()
 
 QString script()
 {
-    return firstExisting({"/resources/connectors/python/dockly_import.py", "/connectors/python/dockly_import.py",
-                          "/../connectors/python/dockly_import.py", "/../../connectors/python/dockly_import.py"});
+    return scriptNamed(QStringLiteral("dockly_import.py"));
+}
+
+QString scriptNamed(const QString &file)
+{
+    return firstExisting({"/resources/connectors/python/" + file, "/connectors/python/" + file,
+                          "/../connectors/python/" + file, "/../../connectors/python/" + file});
 }
 
 Result parse(const QByteArray &reply)
@@ -95,38 +101,42 @@ Result parse(const QByteArray &reply)
     return out;
 }
 
-void run(QObject *owner, const QString &source, std::function<void(const Result &)> done, const QJsonObject &args)
+namespace {
+// Runs one helper script: request JSON on stdin, reply on stdout. `done(ok, reply, error)` is called once;
+// on failure `error` is the text for the user and `reply` is empty.
+using RawDone = std::function<void(bool ok, const QByteArray &reply, const QString &error)>;
+
+void runHelper(QObject *owner, const QString &helper, const QString &source, const QJsonObject &args, RawDone done)
 {
-    const QString python = interpreter();
+    const QString python = PyHelper::interpreter();
     if (python.isEmpty()) {
-        done(failure(QStringLiteral("Dockly's Python folder is missing, so this import can't run.")));
+        done(false, {}, QStringLiteral("Dockly's Python folder is missing, so this can't run."));
         return;
     }
-    const QString helper = script();
     if (helper.isEmpty()) {
-        done(failure(QStringLiteral("The import helper wasn't found next to Dockly.")));
+        done(false, {}, QStringLiteral("The helper script wasn't found next to Dockly."));
         return;
     }
 
     auto *process = new QProcess(owner);
     auto finished = std::make_shared<bool>(false);
-    const auto finish = [process, finished, done](const Result &result) {
+    const auto finish = [process, finished, done](bool ok, const QByteArray &reply, const QString &error) {
         if (*finished)
             return;
         *finished = true;
         process->deleteLater();
-        done(result);
+        done(ok, reply, error);
     };
 
     QObject::connect(process, &QProcess::errorOccurred, owner, [finish](QProcess::ProcessError error) {
         if (error == QProcess::FailedToStart) // other errors are followed by finished()
-            finish(failure(QStringLiteral("Python couldn't be started.")));
+            finish(false, {}, QStringLiteral("Python couldn't be started."));
     });
     QObject::connect(process, &QProcess::finished, owner, [process, finish](int code, QProcess::ExitStatus status) {
         if (status != QProcess::NormalExit || code != 0)
-            finish(failure(QStringLiteral("The import helper stopped unexpectedly.")));
+            finish(false, {}, QStringLiteral("The helper stopped unexpectedly."));
         else
-            finish(parse(process->readAllStandardOutput()));
+            finish(true, process->readAllStandardOutput(), {});
     });
     QObject::connect(process, &QProcess::readyReadStandardOutput, owner, [process] {
         if (process->bytesAvailable() > kMaxReply)
@@ -140,6 +150,82 @@ void run(QObject *owner, const QString &source, std::function<void(const Result 
     process->write(QJsonDocument(QJsonObject{{"v", kProtocol}, {"source", source}, {"args", args}})
                        .toJson(QJsonDocument::Compact));
     process->closeWriteChannel();
+}
+} // namespace
+
+void run(QObject *owner, const QString &source, std::function<void(const Result &)> done, const QJsonObject &args)
+{
+    runHelper(owner, script(), source, args, [done](bool ok, const QByteArray &reply, const QString &error) {
+        done(ok ? parse(reply) : failure(error.isEmpty() ? QStringLiteral("The import helper stopped unexpectedly.")
+                                                         : error));
+    });
+}
+
+HotkeyCheck parseHotkeyCheck(const QByteArray &reply)
+{
+    const QString broken = QStringLiteral("The hotkey check sent an answer Dockly couldn't read.");
+    HotkeyCheck out;
+    if (reply.size() > kMaxReply)
+        return {false, {}, {}, broken};
+    const QJsonObject root = QJsonDocument::fromJson(reply).object();
+    if (root.value("v").toInt() != kProtocol)
+        return {false, {}, {}, broken};
+    if (!root.value("ok").toBool()) {
+        const QString error = root.value("error").toString().left(kMaxText);
+        return {false, {}, {}, error.isEmpty() ? broken : error};
+    }
+    static const QSet<QString> statuses{"AVAILABLE", "CONFLICT", "SYSTEM_RESERVED", "POTENTIAL_CONFLICT", "UNKNOWN"};
+    const QString status = root.value("status").toString();
+    const QString message = root.value("message").toString();
+    if (!statuses.contains(status) || message.isEmpty())
+        return {false, {}, {}, broken};
+    out.ok = true;
+    out.status = status;
+    out.message = message.left(600);
+    return out;
+}
+
+void checkHotkey(QObject *owner, const QString &shortcut, std::function<void(const HotkeyCheck &)> done)
+{
+    runHelper(owner, scriptNamed(QStringLiteral("dockly_hotkey.py")), QStringLiteral("hotkey_check"),
+              QJsonObject{{"shortcut", shortcut}}, [done](bool ok, const QByteArray &reply, const QString &error) {
+                  if (!ok) {
+                      HotkeyCheck failed;
+                      failed.error = error.isEmpty() ? QStringLiteral("The hotkey check couldn't run.") : error;
+                      done(failed);
+                      return;
+                  }
+                  done(parseHotkeyCheck(reply));
+              });
+}
+
+QString pluginsFolder(const QString &dataFolder)
+{
+    if (dataFolder.isEmpty())
+        return {};
+    return QDir(QDir::cleanPath(dataFolder)).absoluteFilePath(QStringLiteral("plugins"));
+}
+
+void runPlugin(QObject *owner, const QString &dataFolder, bool enabled, const QString &name,
+               std::function<void(const Result &)> done)
+{
+    if (!enabled) {
+        done(failure(QStringLiteral("User plugins are turned off. Turn them on in Dockly's settings first.")));
+        return;
+    }
+    static const QRegularExpression rule(QStringLiteral("^[a-z0-9][a-z0-9_-]{0,39}$"));
+    const QString folder = pluginsFolder(dataFolder);
+    if (folder.isEmpty()) {
+        done(failure(QStringLiteral("Dockly's data folder is not known, so plugins can't run.")));
+        return;
+    }
+    if (!rule.match(name).hasMatch()) {
+        done(failure(QStringLiteral("That plugin name isn't valid. Use lower-case letters, digits, - and _.")));
+        return;
+    }
+    // The helper checks the same rules again; the request carries the switch so it can refuse on its own too.
+    run(owner, QStringLiteral("plugin"), std::move(done),
+        QJsonObject{{"enabled", true}, {"dir", folder}, {"name", name}});
 }
 
 } // namespace PyHelper

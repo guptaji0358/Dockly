@@ -113,6 +113,12 @@ class Stage:
     def run(self, steps, *, timeout=90, cwd=None, during_wait=None):
         """Starts the app with `steps`. `during_wait(proc, data_dir, run)` is called while the app is
         paused on a {"waitFor": "@flag"} step; the flag is created when it returns."""
+        # Dockly is single-instance: a second launch hands off to the running copy and exits 0 with
+        # no report, which surfaced as "step returned None". Refuse up front with the reason.
+        busy = [p.pid for p in psutil.process_iter(["exe"])
+                if p.info["exe"] and Path(p.info["exe"]).name.lower() == "dockly.exe"]
+        if busy:
+            raise RuntimeError(f"Dockly.exe is already running (pid {busy}); close it before the deck tests")
         home = self.new_folder("profile")
         data = home / "data"
         data.mkdir()
@@ -154,6 +160,10 @@ class Stage:
                         if p.info["exe"] and Path(p.info["exe"]).parent == self.app]
         if report.exists():
             run.report = json.loads(report.read_text(encoding="utf-8"))
+        else:
+            stderr_text = (home / "stderr.txt").read_text(encoding="utf-8", errors="replace")[-800:]
+            raise RuntimeError(f"Dockly wrote no drop report (exit code {run.exit_code}, "
+                               f"timed out: {run.timed_out}). stderr tail: {stderr_text!r}")
         log = data / "dockly.log"
         run.log = log.read_text(encoding="utf-8", errors="replace") if log.exists() else ""
         run.stderr = (home / "stderr.txt").read_text(encoding="utf-8", errors="replace")

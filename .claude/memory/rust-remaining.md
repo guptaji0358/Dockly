@@ -61,7 +61,6 @@ providers, `theme.cpp`, `tray.cpp`, `iconpack.cpp`, `app_main.cpp`, `launcher_ma
 
 ## Cleanup inside the Rust layer and follow-ups
 
-- Split the exports in `scripts/Rust/src/lib.rs` (over 600 lines) into one FFI file per module.
 - The `*_reference.h` headers and their comparison tests were removed 2026-12-04 (user's choice);
   git history has them.
 - Try the dock hover by hand.

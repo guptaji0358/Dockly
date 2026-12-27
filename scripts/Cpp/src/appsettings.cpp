@@ -74,6 +74,7 @@ QVariantMap AppSettings::defaults()
         {"liteRam", 85},          // same for memory
         {"defaultBrowser", ""},  // empty = the system default; otherwise the browser's exe path
         {"knownBrowsers", ""},   // comma-separated exe paths of the browsers the user has already been shown
+        {"pluginsEnabled", false}, // user plugins (Python files in <data>/plugins) run with full user rights: off until the user turns this on
     };
 }
 

@@ -48,6 +48,9 @@ public:
     // Every importer runs in the Python helper; each answer comes back by signal.
     Q_INVOKABLE void fetchBrowser(const QString &browser);             // async -> browserReady
     Q_INVOKABLE void fetchFirefox();                                   // async -> firefoxReady
+    // User plugin <data>/plugins/<name>.py; off unless the "pluginsEnabled" setting is on. Async -> pluginReady.
+    // Any error is also shown with AppCore::message.
+    Q_INVOKABLE void importPlugin(const QString &name);
     Q_INVOKABLE void fetchVscode();                                    // async -> vscodeReady
     Q_INVOKABLE void fetchGithub(const QString &user);                 // async -> githubReady
     Q_INVOKABLE int addEntries(const QVariantList &entries);           // [{name, target}] as web shortcuts
@@ -62,6 +65,7 @@ signals:
     void vscodeReady(const QVariantList &entries, const QString &error, int skipped);
     void firefoxBusyChanged();
     void firefoxReady(const QVariantList &entries, const QString &error, int skipped);
+    void pluginReady(const QVariantList &entries, const QString &error, int skipped);
 
 private:
     QString tokenPath() const;

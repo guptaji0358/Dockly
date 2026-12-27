@@ -5,6 +5,7 @@
 #include <QTemporaryDir>
 #include <QtTest>
 #include <windows.h>
+#include <shobjidl.h>
 
 using namespace Guard;
 using ProcInspect::CardRef;
@@ -603,6 +604,30 @@ private slots:
         QVERIFY(!be->write(StartupSource::StartupFolder, "..\\evil.lnk", "", "", &err));
         QVERIFY(be->remove(StartupSource::StartupFolder, "x.lnk", &err));
         RegDeleteKeyW(HKEY_CURRENT_USER, reinterpret_cast<LPCWSTR>(sub.utf16()));
+    }
+    void shortcutWithMissingTargetIsListed()
+    {
+        // a real .lnk whose target does not exist: Qt treats it as a broken symlink unless QDir::System is listed
+        QTemporaryDir dir;
+        const QString sub = QStringLiteral("Software\\DocklyGuardTestLnk_%1").arg(GetCurrentProcessId());
+        auto be = makeSystemBackend(sub, dir.path());
+        const QString lnk = QDir::toNativeSeparators(dir.filePath(QStringLiteral("gone.lnk")));
+        const HRESULT co = CoInitializeEx(nullptr, COINIT_APARTMENTTHREADED);
+        IShellLinkW *link = nullptr;
+        QVERIFY(SUCCEEDED(CoCreateInstance(CLSID_ShellLink, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&link))));
+        link->SetPath(L"C:\\DocklyMissing\\gone.exe");
+        IPersistFile *pf = nullptr;
+        QVERIFY(SUCCEEDED(link->QueryInterface(IID_PPV_ARGS(&pf))));
+        const HRESULT saved = pf->Save(reinterpret_cast<LPCWSTR>(lnk.utf16()), TRUE);
+        pf->Release();
+        link->Release();
+        if (SUCCEEDED(co))
+            CoUninitialize();
+        QVERIFY(SUCCEEDED(saved));
+        bool listed = false;
+        for (const StartupEntry &e : be->list())
+            listed = listed || (e.source == StartupSource::StartupFolder && e.name == QLatin1String("gone.lnk"));
+        QVERIFY(listed);
     }
 };
 

@@ -4,6 +4,7 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QtConcurrent>
 
 #include "softwarescanner.h"
 
@@ -18,7 +19,34 @@ RunningApps::RunningApps(QObject *parent)
     : QObject(parent)
 {
     m_timer.setInterval(2000);
-    connect(&m_timer, &QTimer::timeout, this, &RunningApps::refresh);
+    connect(&m_timer, &QTimer::timeout, this, &RunningApps::poll);
+    connect(&m_pollWatcher, &QFutureWatcher<Match>::finished, this, [this] {
+        // Applied only if nothing synchronous changed the state since this poll began.
+        if (m_enabled && m_pollGeneration == m_generation)
+            applyMatch(m_pollWatcher.result());
+    });
+}
+
+RunningApps::Match RunningApps::matchWindows(const QHash<QString, QString> &keys, const WindowsOfExe &windowsOfExe)
+{
+    Match out;
+    for (auto it = keys.cbegin(); it != keys.cend(); ++it) {
+        const auto w = windowsOfExe.constFind(it.value());
+        if (w != windowsOfExe.cend()) {
+            out.running.insert(it.key());
+            out.windows.insert(it.key(), w.value());
+        }
+    }
+    return out;
+}
+
+void RunningApps::applyMatch(const Match &m)
+{
+    m_windows = m.windows;
+    if (m.running != m_running) {
+        m_running = m.running;
+        emit changed();
+    }
 }
 
 void RunningApps::setEnabled(bool on)
@@ -26,9 +54,10 @@ void RunningApps::setEnabled(bool on)
     if (m_enabled == on)
         return;
     m_enabled = on;
+    ++m_generation;
     if (on) {
         m_timer.start();
-        refresh();
+        refreshNow();
     } else {
         m_timer.stop();
         const bool had = !m_running.isEmpty();
@@ -70,7 +99,7 @@ void RunningApps::setTargets(const QHash<QString, QString> &targets)
             m_keys.insert(it.key(), key);
     }
     if (m_enabled)
-        refresh();
+        refreshNow();
 }
 
 #ifdef Q_OS_WIN
@@ -150,35 +179,46 @@ BOOL CALLBACK collect(HWND h, LPARAM lp)
 } // namespace
 #endif
 
-void RunningApps::refresh()
+// The window scan itself (EnumWindows and the shell lookups); safe on any thread.
+static RunningApps::WindowsOfExe scanWindows()
 {
-    if (!m_enabled)
-        return;
-    QSet<QString> running;
-    QHash<QString, QList<quintptr>> windows;
 #ifdef Q_OS_WIN
     Scan scan;
     EnumWindows(collect, reinterpret_cast<LPARAM>(&scan)); // front-to-back
-    for (auto it = m_keys.cbegin(); it != m_keys.cend(); ++it) {
-        const auto w = scan.windowsOfExe.constFind(it.value());
-        if (w != scan.windowsOfExe.cend()) {
-            running.insert(it.key());
-            windows.insert(it.key(), w.value());
-        }
-    }
+    return scan.windowsOfExe;
+#else
+    return {};
 #endif
-    m_windows = windows;
-    if (running != m_running) {
-        m_running = running;
-        emit changed();
-    }
+}
+
+void RunningApps::refreshNow()
+{
+    if (!m_enabled)
+        return;
+    ++m_generation; // a background poll started earlier must not overwrite this result
+    applyMatch(matchWindows(m_keys, scanWindows()));
+}
+
+void RunningApps::refresh()
+{
+    refreshNow();
+}
+
+// Timer tick: the scan runs on a worker thread so the UI never waits on EnumWindows. The result is applied
+// when it arrives, one tick later at most, unless a synchronous refresh replaced it meanwhile.
+void RunningApps::poll()
+{
+    if (!m_enabled || m_pollWatcher.isRunning())
+        return;
+    m_pollGeneration = m_generation;
+    m_pollWatcher.setFuture(QtConcurrent::run([keys = m_keys] { return matchWindows(keys, scanWindows()); }));
 }
 
 bool RunningApps::focus(const QString &id)
 {
     if (!m_enabled)
         return false;
-    refresh(); // the list may be up to two seconds old
+    refreshNow(); // the list may be up to two seconds old
 #ifdef Q_OS_WIN
     const QList<quintptr> wins = m_windows.value(id);
     if (wins.isEmpty())

@@ -45,18 +45,30 @@ Inspection attribute(const QVector<ProcessRecord> &procs, const QVector<CardRef>
     // direct signals per process and card
     QVector<uint8_t> signalBits(n * m, 0);
     QVector<dn_attr_proc> inputs(n);
+    // Each card's path and folder are normalised once here, not once per process.
+    QVector<QString> cardExe(m), cardDir(m); // cardDir: normalised folder with its trailing separator, empty = none
+    for (qsizetype c = 0; c < m; ++c) {
+        const CardRef &cd = cards[c];
+        cardExe[c] = cd.exePath.isEmpty() ? QString() : nrm(cd.exePath);
+        if (!cd.installDir.isEmpty()) {
+            const QString d = nrm(cd.installDir);
+            cardDir[c] = d.endsWith(QLatin1Char('\\')) ? d : d + QLatin1Char('\\');
+        }
+    }
     for (qsizetype i = 0; i < n; ++i) {
         const ProcessRecord &p = procs[i];
         bool anySignal = false;
+        const QString pExe = nrm(p.exePath); // used by every card below and by the service check
         for (qsizetype c = 0; c < m; ++c) {
             const CardRef &cd = cards[c];
             uint8_t bits = 0;
-            if (!p.exePath.isEmpty() && !cd.exePath.isEmpty() && nrm(p.exePath) == nrm(cd.exePath))
+            if (!p.exePath.isEmpty() && !cd.exePath.isEmpty() && pExe == cardExe[c])
                 bits |= DN_SIG_EXACT;
             if (!p.packageFamily.isEmpty() && !cd.packageFamily.isEmpty()
                 && p.packageFamily.compare(cd.packageFamily, Qt::CaseInsensitive) == 0)
                 bits |= DN_SIG_PACKAGE;
-            if (!bits && under(p.exePath, cd.installDir)) {
+            // same test as under(p.exePath, cd.installDir), with the normalised forms reused
+            if (!bits && !p.exePath.isEmpty() && !cd.installDir.isEmpty() && pExe.startsWith(cardDir[c])) {
                 bits |= DN_SIG_UNDER_DIR;
                 const QString pub = publisher(p.exePath);
                 if (!pub.isEmpty() && !cd.publisher.isEmpty() && pub.compare(cd.publisher, Qt::CaseInsensitive) == 0)
@@ -66,7 +78,7 @@ Inspection attribute(const QVector<ProcessRecord> &procs, const QVector<CardRef>
             anySignal = anySignal || bits;
         }
         uint32_t flags = p.hasWindow ? DN_PROC_HAS_WINDOW : 0u;
-        if (nrm(p.exePath).endsWith(QLatin1String("\\system32\\services.exe")))
+        if (pExe.endsWith(QLatin1String("\\system32\\services.exe")))
             flags |= DN_PROC_IS_SCM;
         // only a process with a signal of its own can be attributed, so only those need the folder check
         if (anySignal && !p.exePath.isEmpty() && isSharedLocation(QFileInfo(p.exePath).absolutePath()))

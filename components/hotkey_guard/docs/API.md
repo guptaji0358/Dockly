@@ -19,14 +19,14 @@ hg.configure(mgr)   # optional: enables the module-level functions below
 | `check_hotkey(shortcut)` | full result (below), with `alternatives` when not AVAILABLE |
 | `find_conflicts(shortcut)` | list of conflict dicts |
 | `validate_hotkey_uniqueness(shortcut)` | status plus the separate local/shared verdicts |
-| `register_hotkey(shortcut, action, metadata=None, replace_action=False)` | `{registered, reason, check, record, shared_claimed}` |
+| `register_hotkey(shortcut, action, metadata=None, replace_action=False, use_shared=True)` | `{registered, reason, check, record, shared_claimed}` |
 | `unregister_hotkey(shortcut)` | `{unregistered, reason, shared_released}` |
 | `suggest_alternatives(shortcut, limit=3)` | list of shortcuts, each already validated AVAILABLE |
 | `get_registered_hotkeys()` | list of records |
 | `sync_shared_registry()` | `{synced, reason, lost, published}` |
 | `mgr.update_hotkey(old, new)` | like register; the old assignment is kept unless the new one succeeds |
-| `mgr.revalidate_all()` | check result per registered shortcut plus `needs_attention`; call on startup, after import, after sync, after a change |
-| `mgr.export_json()` / `mgr.import_json(text)` | import returns `{imported, rejected, duplicates}`; records are sanitized and checked, never overwrite |
+| `mgr.revalidate_all()` | list of check results, one per registered shortcut, each with `shortcut_id`, `action`, `app_id` and `needs_attention` (true for CONFLICT or SYSTEM_RESERVED); call on startup, after import, after sync, after a change |
+| `mgr.export_json()` / `mgr.import_json(text, apply=True)` | with `apply=False` nothing is saved; import returns `{imported, rejected, duplicates}`; records are sanitized and checked, never overwrite |
 
 `register_hotkey` reasons: `invalid`, `blocked_by_policy`, `action_already_has_shortcut` (nothing is
 replaced silently), `claimed_in_shared_registry`, `duplicate_in_registry`.
@@ -66,4 +66,4 @@ Network failure raises `SharedRegistryUnavailable` internally; the manager falls
 Add a table in `system_shortcuts.py`, a probe in `local_hotkey_scanner.py`, and pass `platform=`.
 Until then non-Windows checks return UNKNOWN unless a table or shared registry says otherwise.
 
-JSON registry schema: `schema/registry.schema.json`. Tests: `python -m unittest discover -s tests`.
+JSON registry schema: `schema/registry.schema.json`. Tests: `python -m pytest tests` (run from this folder; `python -m unittest` needs the folder on `sys.path`).

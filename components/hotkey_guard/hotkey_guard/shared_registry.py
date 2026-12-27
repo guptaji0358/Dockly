@@ -11,6 +11,7 @@ The claim operation must be atomic on the server: first claimant wins.
 """
 from __future__ import annotations
 
+import abc
 import json
 import os
 import time
@@ -45,11 +46,15 @@ def _clean(raw: Any) -> Optional[ShortcutRecord]:
     return rec
 
 
-class SharedBackend:
-    def claim(self, rec: ShortcutRecord) -> ClaimResult: raise NotImplementedError
-    def release(self, platform: str, shortcut: str, app_id: str) -> bool: raise NotImplementedError
-    def lookup(self, platform: str, shortcut: str) -> Optional[ShortcutRecord]: raise NotImplementedError
-    def list_all(self) -> List[ShortcutRecord]: raise NotImplementedError
+class SharedBackend(abc.ABC):
+    @abc.abstractmethod
+    def claim(self, rec: ShortcutRecord) -> ClaimResult: ...
+    @abc.abstractmethod
+    def release(self, platform: str, shortcut: str, app_id: str) -> bool: ...
+    @abc.abstractmethod
+    def lookup(self, platform: str, shortcut: str) -> Optional[ShortcutRecord]: ...
+    @abc.abstractmethod
+    def list_all(self) -> List[ShortcutRecord]: ...
 
 
 class FileSharedBackend(SharedBackend):

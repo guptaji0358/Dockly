@@ -52,11 +52,15 @@ class AppCore : public QObject
     Q_PROPERTY(PerfMonitor *perf READ perf CONSTANT)
     Q_PROPERTY(bool reducedMotion READ reducedMotion NOTIFY reducedMotionChanged) // Windows "Animation effects" is off
     Q_PROPERTY(QString launcherShortcut READ launcherShortcut NOTIFY shortcutsChanged)
+    Q_PROPERTY(QVariantMap shortcutChecks READ shortcutChecks NOTIFY shortcutChecksChanged) // settings key -> conflict message
 
 public:
     static AppCore *instance();
     static QIcon appIcon();
     static QImage largestImage(QByteArray data); // the biggest picture in an image file (.ico holds several)
+    // Root addresses to look a site's icon up at, most likely first: https, then http, each with the
+    // card's port when it has a non-default one. Empty when the target has no host.
+    static QList<QUrl> faviconSites(const QUrl &target);
 
     // Loads settings, opens the databases (creating them on first run), starts background checks.
     void init();
@@ -87,6 +91,10 @@ public:
     // The system-wide shortcuts that are really registered, for menu labels (empty = none).
     // app_main, which owns the hotkeys, reports them after every (re)registration.
     QString launcherShortcut() const { return m_launcherShortcut; }
+    QVariantMap shortcutChecks() const { return m_shortcutChecks; }
+    // Checks the shortcut stored under `key` ("launcherHotkey" or "dockHotkey") for conflicts (hotkey_guard,
+    // local check only). Advisory: the setting is not changed. Result -> shortcutChecks[key].
+    Q_INVOKABLE void checkShortcut(const QString &key);
     QString dockShortcut() const { return m_dockShortcut; }
     void setActiveShortcuts(const QString &launcher, const QString &dock)
     {
@@ -117,7 +125,7 @@ public:
     Q_INVOKABLE void clearItemIcon(const QString &id);                         // back to the automatic icon
     Q_INVOKABLE QString imageFilter() const;                                   // every readable image type
     Q_INVOKABLE bool updateItem(const QString &id, const QString &name, const QString &target);
-    Q_INVOKABLE bool autoRelocate(const QString &id); // searches likely places for the moved file; true = target fixed
+    Q_INVOKABLE bool autoRelocate(const QString &id); // starts a search for the moved file off the UI thread; true = started, outcome comes via relocateFinished
     Q_INVOKABLE void removeItem(const QString &id);
     Q_INVOKABLE void setFavorite(const QString &id, bool favorite);
     // Tags: free labels on any item ("work", "client-a"). Text is split on commas / spaces; a leading # is ignored.
@@ -245,11 +253,13 @@ signals:
     void guardActions(const QString &id, const QVariantList &records); // outcomes of a user-triggered run
     void itemsChanged();
     void iconsChanged();
+    void relocateFinished(const QString &id, bool found); // result of autoRelocate(), delivered on the UI thread
     void scanningChanged();
     void catalogChanged();
     void selectionChanged();
     void launcherRequested();
     void shortcutsChanged();
+    void shortcutChecksChanged();
     void message(const QString &text, int kind = LH::InfoMessage); // kind: LH::MessageKind
     // one card was started (or was not): result is LH::LaunchResult; inWorkspace = part of a collection run
     void launchResult(const QString &id, int result, bool inWorkspace);
@@ -273,16 +283,16 @@ private:
     QString addDroppedItem(const QString &raw, int hintCategory, bool *isNew);
     void migrateLegacyJson();
     void applyStartWithWindows();
-    void requestFavicon(const QString &host);
+    void requestFavicon(const QUrl &site); // site: the card's target address (scheme and port kept)
     void requestFaviconFor(const Item &it); // only when the card's site icon is missing or small
     void prefetchFavicons();                // every web card, so a page is ready before it is opened
     QString faviconPath(const QString &host) const;
     QPixmap originalPixmap(const Item &it, int size);
     QPixmap letterTile(const QString &seed, const QString &label, int size) const;
-    void fetchFavicon(const QString &host, const QUrl &pageUrl);
-    void tryIcon(const QString &host, const QList<QUrl> &candidates, const QImage &best = {});
+    void fetchFavicon(const QUrl &site, const QList<QUrl> &sites, int index);
+    void tryIcon(const QUrl &site, const QList<QUrl> &candidates, const QImage &best = {});
     void storeIcon(const QString &host, const QImage &img);
-    bool retryFavicon(const QString &host); // false once the host has had all its tries
+    bool retryFavicon(const QUrl &site); // false once the host has had all its tries
 
     AppSettings *m_settings;
     Theme *m_theme;
@@ -308,6 +318,9 @@ private:
     QString m_selectedId;
     QString m_launcherShortcut;
     QString m_dockShortcut;
+    QVariantMap m_shortcutChecks;
+    QHash<QString, int> m_shortcutCheckSeq; // latest check per key; older answers are dropped
+    QHash<QString, QString> m_checkedShortcut; // the shortcut last checked per key
     QString m_dataDir;
     QTimer m_saveTimer;
     QTimer m_checkTimer;

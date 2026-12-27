@@ -1,6 +1,7 @@
 //! Exports of the scanner and browser rules. Same contract as the rest of `lib.rs`.
 
-use crate::{array, ffi, scan, scan_text, text};
+use crate::ffi::{self, array, text};
+use crate::{scan, scan_text};
 
 /// Runs a predicate or small number over one string.
 ///
