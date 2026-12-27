@@ -63,7 +63,9 @@ public:
             RegCloseKey(k);
         }
         const QDir d(m_folder);
-        for (const QFileInfo &fi : d.entryInfoList(QDir::Files | QDir::NoDotAndDotDot))
+        // QDir::System is needed: Qt treats a .lnk as a symlink, so without it a shortcut whose target is gone
+        // is dropped as a broken link and its startup entry would never be listed (or be disabled/restored)
+        for (const QFileInfo &fi : d.entryInfoList(QDir::Files | QDir::System | QDir::NoDotAndDotDot))
             if (fi.suffix().compare(QStringLiteral("lnk"), Qt::CaseInsensitive) == 0) {
                 StartupEntry e;
                 if (read(StartupSource::StartupFolder, fi.fileName(), &e) && e.present) out << e;
