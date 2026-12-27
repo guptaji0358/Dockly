@@ -351,22 +351,25 @@
     "scope": "Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed."
   },
   "review": {
-    "review_id": "rev-20261227-191552",
-    "reviewed_at": "2026-12-27T19:15:53+05:30",
-    "history_mode": "preserve",
+    "review_id": "rev-20261227-203505",
+    "reviewed_at": "2026-12-27T20:35:05+05:30",
+    "history_mode": "latest_only",
     "dashboard_complexity": "detailed",
     "theme": "auto",
     "interaction_mode": "asking_window",
     "assumptions": [
       "Requirements taken from README.md feature tables; docs/motion-and-sound-plan.md and docs/native-integration-proposal.md were not read in this review.",
       "No prior docs/progress records existed, so the history-handling question was not asked.",
-      "Optional Rust porting items in .claude/memory/rust-remaining.md are not treated as required work."
+      "Optional Rust porting items in .claude/memory/rust-remaining.md are not treated as required work.",
+      "Rerun: calculation method (equal), dashboard complexity (detailed) and branch scope (all) carried over from the previous review in this session; history mode set to latest_only by the user."
     ],
     "limitations": [
       "No build, test or runtime execution was performed in this review; build.bat was not run because it commits and pushes.",
       "Only the current checkout was inspected in depth, by static reading and grep. Other branches were not inspected (user selected all branches; this was not completed).",
       "Branch enumeration output was truncated; the full list of local and remote refs is not recorded here.",
-      "Known-issues notes in .claude/memory/known-issues.md were used as context only and were not re-verified."
+      "Known-issues notes in .claude/memory/known-issues.md were used as context only and were not re-verified.",
+      "Uncommitted source edits exist (appcore.cpp, softwarescanner.cpp/.h, guardstartup_win.cpp) and were not verified; recorded test results apply to commit 1d59754 only.",
+      "Recorded test runs (memory notes, 2026-12-26) were not observed in this review and are cited as evidence only."
     ]
   },
   "calculation": {
@@ -455,7 +458,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-002",
@@ -480,7 +483,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-003",
@@ -510,7 +513,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-004",
@@ -540,7 +543,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-005",
@@ -570,7 +573,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-006",
@@ -600,7 +603,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-007",
@@ -630,7 +633,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-008",
@@ -660,7 +663,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-009",
@@ -685,7 +688,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-010",
@@ -715,7 +718,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-011",
@@ -735,17 +738,22 @@
           "type": "test",
           "location": "scripts/Tests/import_test.py",
           "detail": "Import test file present; not run"
+        },
+        {
+          "type": "test",
+          "location": "docs/progress (memory: .claude/memory/build-test-workflow.md)",
+          "detail": "Recorded 2026-12-26: import_test.py 12/12 on commit 1d59754 (not observed in this review)"
         }
       ],
       "verification": {
         "verified": false,
         "method": "static_inspection",
-        "detail": "Import test file exists; not run.",
+        "detail": "Recorded run: import_test.py 12/12 on 1d59754. Not re-run; uncommitted edits not covered.",
         "what_needs_checking": "Run import_test.py; import from each browser; pin a public GitHub user's repos; pin a VS Code folder."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-012",
@@ -775,7 +783,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-013",
@@ -800,7 +808,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-014",
@@ -830,7 +838,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-015",
@@ -860,7 +868,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-016",
@@ -890,7 +898,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-017",
@@ -915,7 +923,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-018",
@@ -945,7 +953,7 @@
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     },
     {
       "id": "TASK-019",
@@ -965,17 +973,22 @@
           "type": "doc",
           "location": ".claude/memory/known-issues.md",
           "detail": "Test flake recorded 2026-12-27"
+        },
+        {
+          "type": "test",
+          "location": "docs/progress (memory: .claude/memory/build-test-workflow.md)",
+          "detail": "Recorded 2026-12-26: core_test 93 pass, 0 fail, 3 skip on 1d59754; guard_test and cargo tests recorded on split-rust-lib branch only"
         }
       ],
       "verification": {
         "verified": false,
         "method": "none",
-        "detail": "No test run observed in this review.",
+        "detail": "Recorded runs exist for 1d59754 but are not observed here. Scan-timing flake (scanFillsCatalogOnlyOnDemand, catalogRefreshNeverTouchesUserCards) is open.",
         "what_needs_checking": "Run each suite; confirm scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
-      "last_updated_review_id": "rev-20261227-191552"
+      "last_updated_review_id": "rev-20261227-203505"
     }
   ],
   "branches": []
@@ -985,12 +998,12 @@
 {
   "schema_version": "2.0.0",
   "project_name": "Dockly",
-  "history_mode": "preserve",
+  "history_mode": "latest_only",
   "reviews": [
     {
-      "review_id": "rev-20261227-191552",
-      "reviewed_at": "2026-12-27T19:15:53+05:30",
-      "scope": "README feature set on checkout Claude/inspiring-murdock-014d4e; branch inventory only",
+      "review_id": "rev-20261227-203505",
+      "reviewed_at": "2026-12-27T20:35:05+05:30",
+      "scope": "Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed.",
       "calculation_method": "equal",
       "statistics": {
         "total_tasks": 19,
@@ -999,22 +1012,7 @@
         "needs_verification_count": 18,
         "verified_completion_pct": 0.0
       },
-      "status_changes": [
-        {
-          "task_id": "TASK-001",
-          "title": "Layouts: Honeycomb, Orbit, Classic Grid, Radial Ring",
-          "from_status": null,
-          "to_status": "needs_verification",
-          "reason": "First review; static inspection only"
-        },
-        {
-          "task_id": "TASK-013",
-          "title": "Favicon fetch for pinterest.com cards",
-          "from_status": null,
-          "to_status": "remaining",
-          "reason": "Open issue recorded in known-issues.md"
-        }
-      ],
+      "status_changes": [],
       "archive_path": null
     }
   ]

@@ -1,8 +1,8 @@
 # Dockly — Progress Checklist
 
 - **Scope:** Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed.
-- **Reviewed at:** 2026-12-27T19:15:53+05:30
-- **Review ID:** rev-20261227-191552
+- **Reviewed at:** 2026-12-27T20:35:05+05:30
+- **Review ID:** rev-20261227-203505
 - **Dashboard:** `docs/progress/progress.html`
 
 ## Summary
@@ -57,3 +57,5 @@ Not inspected in this review (see limitations in `progress.json`). Current check
 - Only the current checkout was inspected in depth, by static reading and grep. Other branches were not inspected (user selected all branches; this was not completed).
 - Branch enumeration output was truncated; the full list of local and remote refs is not recorded here.
 - Known-issues notes in .claude/memory/known-issues.md were used as context only and were not re-verified.
+- Uncommitted source edits exist (appcore.cpp, softwarescanner.cpp/.h, guardstartup_win.cpp) and were not verified; recorded test results apply to commit 1d59754 only.
+- Recorded test runs (memory notes, 2026-12-26) were not observed in this review and are cited as evidence only.

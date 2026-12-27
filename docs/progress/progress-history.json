@@ -1,12 +1,12 @@
 {
   "schema_version": "2.0.0",
   "project_name": "Dockly",
-  "history_mode": "preserve",
+  "history_mode": "latest_only",
   "reviews": [
     {
-      "review_id": "rev-20261227-191552",
-      "reviewed_at": "2026-12-27T19:15:53+05:30",
-      "scope": "README feature set on checkout Claude/inspiring-murdock-014d4e; branch inventory only",
+      "review_id": "rev-20261227-203505",
+      "reviewed_at": "2026-12-27T20:35:05+05:30",
+      "scope": "Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed.",
       "calculation_method": "equal",
       "statistics": {
         "total_tasks": 19,
@@ -15,10 +15,7 @@
         "needs_verification_count": 18,
         "verified_completion_pct": 0.0
       },
-      "status_changes": [
-        { "task_id": "TASK-001", "title": "Layouts: Honeycomb, Orbit, Classic Grid, Radial Ring", "from_status": null, "to_status": "needs_verification", "reason": "First review; static inspection only" },
-        { "task_id": "TASK-013", "title": "Favicon fetch for pinterest.com cards", "from_status": null, "to_status": "remaining", "reason": "Open issue recorded in known-issues.md" }
-      ],
+      "status_changes": [],
       "archive_path": null
     }
   ]
