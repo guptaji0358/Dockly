@@ -53,3 +53,13 @@ runs against the real machine, so its result depends on the installed software.
 
 - Same exe with different shortcut arguments stays as separate catalog/card entries.
 - Deleting a card never removes the catalog entry.
+
+## Test timing (flake, 2026-12-27)
+
+- `scanFillsCatalogOnlyOnDemand` and `catalogRefreshNeverTouchesUserCards` (core_test) wait 60 s for `catalogChanged`
+  after `refreshSoftware()`. Real-machine scans take about 6–8 s, also with 3 suites running at once.
+- Base `5063117` timed out in one round of 3 parallel runs (228–236 s, `catalogRefreshNeverTouchesUserCards`).
+  `fbee006` did not time out in 20 parallel rounds. Other failures under load were clipboard, icon and running-app
+  tests, on both builds.
+- Cause unknown. The scan-duration hypothesis was refuted in one overlapping run. Settling it needs a loaded run that
+  fails, with timestamps for the refresh call and for `catalogChanged`.
