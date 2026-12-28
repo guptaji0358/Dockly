@@ -1286,7 +1286,7 @@ bool AppCore::launchAsAdmin(const QString &id)
         return false;
     }
     if (isPackagedTarget(it.target)) {
-        emit message(QStringLiteral("\"%1\" can't be run as administrator (packaged Store apps can't be elevated from here).").arg(it.name), LH::AttentionMessage);
+        emit message(QStringLiteral("\"%1\" wasn't started as administrator.").arg(it.name), LH::AttentionMessage);
         return false;
     }
     if (computeStatus(it) != LH::Normal) {
