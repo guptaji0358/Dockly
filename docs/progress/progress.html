@@ -383,9 +383,9 @@
   },
   "statistics": {
     "total_tasks": 19,
-    "completed_count": 2,
+    "completed_count": 3,
     "remaining_count": 3,
-    "needs_verification_count": 14,
+    "needs_verification_count": 13,
     "categories": [
       {
         "name": "Interface",
@@ -398,10 +398,10 @@
       {
         "name": "Connectors",
         "total": 4,
-        "completed": 0,
+        "completed": 1,
         "remaining": 0,
-        "needs_verification": 4,
-        "verified_completion_pct": 0.0
+        "needs_verification": 3,
+        "verified_completion_pct": 25.0
       },
       {
         "name": "Motion and Sound",
@@ -568,7 +568,7 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Code and core_test pass. Run with Arguments and Copy Path not clicked live. Run as Administrator not tested (UAC needs user approval).",
+        "detail": "Code and core_test pass. Run with Arguments and Copy Path not clicked live. Run as Administrator not tested (UAC needs user approval). Re-checked 2026-12-28 by reading code: launchWithArgs, copyPath and runas (UAC) handlers present in appcore.cpp.",
         "what_needs_checking": "Trigger Run with Arguments, Copy Path and Run as Administrator on a sample program and link."
       },
       "dependencies": [],
@@ -713,7 +713,7 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Code review: listener bound to 127.0.0.1; pairing returns 401 without the token; shortcuts set to Alt+Shift+D/T. Extension load, pairing and shortcuts not run.",
+        "detail": "Code review: listener bound to 127.0.0.1; pairing returns 401 without the token; shortcuts set to Alt+Shift+D/T. Extension load, pairing and shortcuts not run. Re-checked 2026-12-28 by reading code: 127.0.0.1 listener, 401 when unpaired, Alt+Shift+D/T manifest shortcuts present.",
         "what_needs_checking": "Load the unpacked extension in Chrome or Edge; pair; save a page and all tabs; press Alt+Shift+D and Alt+Shift+T."
       },
       "dependencies": [],
@@ -724,7 +724,7 @@
       "id": "TASK-011",
       "title": "Browser bookmarks, GitHub and VS Code connectors",
       "description": "Import bookmarks from Chrome, Edge, Brave, Firefox; pin GitHub repos; pin VS Code folders.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Connectors",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -746,10 +746,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "import_test.py passes 15 of 15. In-app browser import, GitHub pinning and VS Code pinning not done (need a username and a folder).",
-        "what_needs_checking": "Provide a public GitHub username; pick a VS Code folder; run the browser import in the app."
+        "verified": true,
+        "method": "user_gui_run",
+        "detail": "User confirmed in Dockly 2026-12-28: GitHub import shows 49 repos for guptaji0358; VS Code list works after the fix in commit 1bba6cc; browser import returns Firefox 4, Chrome 3, Edge 1. Open follow-up: the VS Code list includes a drive-root \"c:\" entry, not a project.",
+        "what_needs_checking": "Follow-up only: filter the drive-root VS Code entry."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -833,7 +833,7 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Sound cue fails in this build: 'No QtMultimedia backends found'. Edge light on a real trigger and full-screen silence not checked.",
+        "detail": "Sound cue fails in this build: 'No QtMultimedia backends found'. Edge light on a real trigger and full-screen silence not checked. Re-checked 2026-12-28: no QtMultimedia reference in Cpp sources; cue failure not re-run live.",
         "what_needs_checking": "Fix or confirm the QtMultimedia backend first; then check the warning cue, edge light and full-screen silence."
       },
       "dependencies": [],
@@ -863,7 +863,7 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Software backend run without aurora; D3D11 run with aurora (earlier session). OpenGL after restart, glow and floating tiles not checked.",
+        "detail": "Software backend run without aurora; D3D11 run with aurora (earlier session). OpenGL after restart, glow and floating tiles not checked. Re-checked 2026-12-28: graphicsApi setting (opengl|d3d11|software, default software) present in appsettings.cpp; not run live.",
         "what_needs_checking": "Restart with OpenGL; check aurora, glow and floating tiles; needs the main window reopened."
       },
       "dependencies": [],
@@ -993,7 +993,7 @@
   ],
   "branches": []
 }
-  </script>
+</script>
   <script id="history-data" type="application/json">
 {
   "schema_version": "2.0.0",

@@ -8,13 +8,15 @@
 
 | Status (schema) | Count | Tasks |
 |---|---|---|
-| completed | 2 | TASK-017, TASK-019 |
-| needs_verification | 14 | TASK-001, 002, 004, 005, 006, 007, 008, 010, 011, 012, 013, 014, 015, 018 |
+| completed | 3 | TASK-011, TASK-017, TASK-019 |
+| needs_verification | 13 | TASK-001, 002, 004, 005, 006, 007, 008, 010, 012, 013, 014, 015, 018 |
 | remaining | 3 | TASK-003, TASK-009, TASK-016 |
 
-Verified completion: 10.5% (2 of 19). Needs verification: 73.7%. Remaining: 15.8%.
+Verified completion: 15.8% (3 of 19). Needs verification: 68.4%. Remaining: 15.8%.
 
 ## Completed
+
+- **TASK-011: Browser bookmarks, GitHub and VS Code connectors.** Confirmed by you in Dockly on 2026-12-28: GitHub list (49 repos), VS Code list (after fix commit 1bba6cc), and browser import counts. Open follow-up: drop the drive-root "c:" VS Code entry.
 
 - **TASK-017: Data files and legacy data.json migration.** Empty data folder and legacy migration checked in test folders.
 - **TASK-019: Automated test suites pass.** core_test 107 of 107 passing. guard_test, guard3_test and native_test pass. Named tests scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass.
@@ -29,7 +31,6 @@ Verified completion: 10.5% (2 of 19). Needs verification: 73.7%. Remaining: 15.8
 - **TASK-007: Colour themes and skins.** All seven colour themes and three skins applied in light mode; Neon in dark mode. Playful and Editorial in dark mode not checked. Custom accent works.
 - **TASK-008: Real website favicons with letter-tile fallback.** Code and unit tests pass. Live check with real cards not run (needs your approval for a scratch instance).
 - **TASK-010: Browser extension with pairing and localhost listener.** Code review confirms the listener binds 127.0.0.1 and pairing returns 401 without the token. Re-checked 2026-12-28 by code reading. Live extension load, pairing and shortcuts not run (needs your steps in Chrome/Edge).
-- **TASK-011: Browser bookmarks, GitHub and VS Code connectors.** import_test.py passes 15 of 15 (re-run 2026-12-28). GitHub pinning and VS Code pinning not done (needs a username and a folder from you).
 - **TASK-012: Smart sites grouping and 5-link suggestion.** Suggestion covered by a passing unit test. Live check and path/subdomain grouping modes not verified.
 - **TASK-014: Sound cues and accent edge lights.** Sound-cue test fails: log shows "No QtMultimedia backends found". Edge light on a real trigger and full-screen silence not checked.
 - **TASK-015: GPU effects levels and graphics backends.** Software backend run without aurora; D3D11 run with visible aurora (earlier session). OpenGL after restart, glow and floating tiles not checked.
