@@ -1278,8 +1278,21 @@ int AppCore::openWorkspace(const QString &collectionId, bool quiet)
 bool AppCore::launchAsAdmin(const QString &id)
 {
     const Item it = item(id);
-    if (it.id.isEmpty() || it.category != LH::Software || isPackagedTarget(it.target) || computeStatus(it) != LH::Normal)
-        return false; // packaged apps can't be elevated or given arguments from here
+    if (it.id.isEmpty())
+        return false;
+    // refused cases say why, so a click never fails silently
+    if (it.category != LH::Software) {
+        emit message(QStringLiteral("\"%1\" can't be run as administrator (only programs can).").arg(it.name), LH::AttentionMessage);
+        return false;
+    }
+    if (isPackagedTarget(it.target)) {
+        emit message(QStringLiteral("\"%1\" can't be run as administrator (packaged Store apps can't be elevated from here).").arg(it.name), LH::AttentionMessage);
+        return false;
+    }
+    if (computeStatus(it) != LH::Normal) {
+        emit message(QStringLiteral("\"%1\" can't be run as administrator (its file is missing or needs attention).").arg(it.name), LH::AttentionMessage);
+        return false;
+    }
 #ifdef Q_OS_WIN
     const QString path = QDir::toNativeSeparators(it.target);
     const QString dir = QDir::toNativeSeparators(QFileInfo(it.target).absolutePath());
