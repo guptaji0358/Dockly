@@ -81,8 +81,10 @@ Result parse(const QByteArray &reply)
         const QString target = e.value("target").toString();
         const QUrl url(target, QUrl::StrictMode);
         const QString scheme = url.scheme().toLower();
-        const bool usable = target.size() <= kMaxUrl && url.isValid() && !url.host().isEmpty()
-                            && (scheme == "http" || scheme == "https");
+        // web pages (http/https) and VS Code folders (vscode://file/...) are the two kinds the helpers emit
+        const bool vscodeFolder = scheme == "vscode" && url.host() == "file" && url.path().size() > 1;
+        const bool usable = target.size() <= kMaxUrl && url.isValid()
+                            && ((!url.host().isEmpty() && (scheme == "http" || scheme == "https")) || vscodeFolder);
         if (seen.contains(target))
             continue; // a duplicate is not an entry the user would lose, so it is not counted
         seen.insert(target);
