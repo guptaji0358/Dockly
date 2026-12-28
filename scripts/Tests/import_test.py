@@ -216,6 +216,50 @@ class VscodeTests(unittest.TestCase):
             self.assertEqual([e["name"] for e in reply["entries"]], ["proj", "ws"])
             self.assertEqual(reply["entries"][0]["target"], "vscode://file/c:/Users/me/proj")
 
+    def test_current_builds_are_read_from_storage_json(self):
+        # newer builds: state.vscdb has no recent-list key; storage.json lists opened folders/workspaces
+        with tempfile.TemporaryDirectory() as appdata:
+            folder = Path(appdata) / "Code" / "User" / "globalStorage"
+            folder.mkdir(parents=True)
+            db = sqlite3.connect(folder / "state.vscdb")
+            db.execute("CREATE TABLE ItemTable (key TEXT, value TEXT)")
+            db.execute("INSERT INTO ItemTable VALUES ('browser.history.entries.global', '[]')")
+            db.commit()
+            db.close()
+            (folder / "storage.json").write_text(json.dumps({
+                "profileAssociations": {"workspaces": {
+                    "file:///c%3A/Users/me/PyTorch%20Course": "__default__profile__",
+                    "file:///c%3A/Users/me/ws.code-workspace": "__default__profile__",
+                    "https://not-local.example/": "__default__profile__",
+                }},
+            }), encoding="utf-8")
+            old = os.environ.get("APPDATA")
+            os.environ["APPDATA"] = appdata
+            try:
+                reply = request("vscode")
+            finally:
+                if old is None:
+                    os.environ.pop("APPDATA", None)
+                else:
+                    os.environ["APPDATA"] = old
+            self.assertTrue(reply["ok"], reply)
+            self.assertEqual([e["name"] for e in reply["entries"]], ["PyTorch Course", "ws"])
+            self.assertEqual(reply["entries"][0]["target"], "vscode://file/c:/Users/me/PyTorch Course")
+
+    def test_no_recent_projects_is_reported(self):
+        with tempfile.TemporaryDirectory() as appdata:
+            old = os.environ.get("APPDATA")
+            os.environ["APPDATA"] = appdata
+            try:
+                reply = request("vscode")
+            finally:
+                if old is None:
+                    os.environ.pop("APPDATA", None)
+                else:
+                    os.environ["APPDATA"] = old
+            self.assertFalse(reply["ok"])
+            self.assertEqual(reply["error"], "No recent VS Code projects were found.")
+
 
 class GithubTests(unittest.TestCase):
     repos = [{"name": f"r{i}", "html_url": f"https://github.com/tester/r{i}", "description": ""}

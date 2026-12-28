@@ -253,13 +253,8 @@ def local_path_from_uri(uri):
     return path
 
 
-def import_vscode(_args):
-    appdata = os.environ.get("APPDATA")
-    if not appdata:
-        raise ImportFailed("No recent VS Code projects were found.")
-    db = Path(appdata) / "Code" / "User" / "globalStorage" / "state.vscdb"
-    if not db.is_file():
-        raise ImportFailed("No recent VS Code projects were found.")
+def read_vscode_recent_list(db):
+    """Older VS Code builds: the recent list stored under this key in state.vscdb."""
     # work on a copy: VS Code may be running and holding the file
     with tempfile.TemporaryDirectory(prefix="dockly_vscode_") as tmp:
         copy = Path(tmp) / "state.vscdb"
@@ -275,8 +270,38 @@ def import_vscode(_args):
         data = json.loads(row[0]) if row and row[0] else {}
     except (TypeError, ValueError):
         data = {}
+    return data.get("entries", []) if isinstance(data, dict) else []
+
+
+def read_vscode_opened_uris(storage):
+    """Current VS Code builds: state.vscdb has no recent list; storage.json keeps the opened
+    folders and workspaces as keys of profileAssociations.workspaces (file:/// addresses)."""
+    with tempfile.TemporaryDirectory(prefix="dockly_vscode_") as tmp:
+        copy = Path(tmp) / "storage.json"
+        shutil.copyfile(storage, copy)
+        try:
+            data = json.loads(copy.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            return []
+    assoc = data.get("profileAssociations") if isinstance(data, dict) else None
+    workspaces = assoc.get("workspaces") if isinstance(assoc, dict) else None
+    if not isinstance(workspaces, dict):
+        return []
+    return [{"folderUri": uri} for uri in workspaces]
+
+
+def import_vscode(_args):
+    appdata = os.environ.get("APPDATA")
+    if not appdata:
+        raise ImportFailed("No recent VS Code projects were found.")
+    base = Path(appdata) / "Code" / "User" / "globalStorage"
+    entries = []
+    if (base / "state.vscdb").is_file():
+        entries += read_vscode_recent_list(base / "state.vscdb")
+    if (base / "storage.json").is_file():
+        entries += read_vscode_opened_uris(base / "storage.json")
     out = Collector()
-    for e in data.get("entries", []) if isinstance(data, dict) else []:
+    for e in entries:
         if not isinstance(e, dict):
             continue
         path = local_path_from_uri(str(e.get("folderUri", "")))
