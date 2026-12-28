@@ -29,33 +29,33 @@
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 0.0,
+    "verified_completion_pct": 10.5,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 94.7,
-    "remaining_pct": 5.3,
+    "needs_verification_pct": 73.7,
+    "remaining_pct": 15.8,
     "weights_source": "none",
-    "notes": "Equal task weighting selected by the user. 0 of 19 tasks have verification evidence from runs observed in this review."
+    "notes": "Equal task weighting. Statuses hand-updated 2026-12-28 after the verification sessions; 2 of 19 tasks have verification evidence. No new progcheck review was run; review id unchanged."
   },
   "statistics": {
     "total_tasks": 19,
-    "completed_count": 0,
-    "remaining_count": 1,
-    "needs_verification_count": 18,
+    "completed_count": 2,
+    "remaining_count": 3,
+    "needs_verification_count": 14,
     "categories": [
       {
         "name": "Interface",
         "total": 9,
         "completed": 0,
-        "remaining": 0,
-        "needs_verification": 9,
+        "remaining": 2,
+        "needs_verification": 7,
         "verified_completion_pct": 0.0
       },
       {
         "name": "Connectors",
         "total": 4,
         "completed": 0,
-        "remaining": 1,
-        "needs_verification": 3,
+        "remaining": 0,
+        "needs_verification": 4,
         "verified_completion_pct": 0.0
       },
       {
@@ -69,18 +69,18 @@
       {
         "name": "Data and Storage",
         "total": 2,
-        "completed": 0,
-        "remaining": 0,
-        "needs_verification": 2,
-        "verified_completion_pct": 0.0
+        "completed": 1,
+        "remaining": 1,
+        "needs_verification": 0,
+        "verified_completion_pct": 50.0
       },
       {
         "name": "Native and Build",
         "total": 2,
-        "completed": 0,
+        "completed": 1,
         "remaining": 0,
-        "needs_verification": 2,
-        "verified_completion_pct": 0.0
+        "needs_verification": 1,
+        "verified_completion_pct": 50.0
       }
     ]
   },
@@ -107,9 +107,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Files exist; behaviour not run.",
-        "what_needs_checking": "Switch each layout, test pan/zoom and the ring shortcuts in the running app."
+        "method": "partial_run",
+        "detail": "Honeycomb layout seen working in the running app. Orbit, Classic Grid and Radial Ring switching and pan/zoom not checked.",
+        "what_needs_checking": "Switch to Orbit, Classic Grid and Radial Ring; test pan/zoom and the ring shortcuts."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -132,9 +132,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Shortcut wiring read statically.",
-        "what_needs_checking": "Press / and Ctrl+F; press Ctrl+1 to Ctrl+8 and confirm each tab."
+        "method": "partial_run",
+        "detail": "All eight Ctrl+1..8 tab jumps pass live. Typing '/' in the focused search box leaves one literal '/'. Closed-search case and Ctrl+F caret not checked.",
+        "what_needs_checking": "Check '/' and Ctrl+F with the search box closed and open; confirm the leak."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -144,7 +144,7 @@
       "id": "TASK-003",
       "title": "Global quick launcher (Alt+Space)",
       "description": "System-wide type-to-launch box with ranked matches; Enter opens, Ctrl+Enter shows in folder, Esc closes.",
-      "status": "needs_verification",
+      "status": "remaining",
       "category": "Interface",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -162,8 +162,8 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Components exist; behaviour not run.",
+        "method": "none",
+        "detail": "Not tested. Alt+Space over another window needs Chrome access and screen focus.",
         "what_needs_checking": "Press Alt+Space over another window; check ranking, recents and key actions."
       },
       "dependencies": [],
@@ -192,9 +192,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run.",
-        "what_needs_checking": "Launch a multi-item collection; set and clear Open at startup and restart."
+        "method": "partial_run",
+        "detail": "Code and core_test pass. Live workspace launch run in an isolated copy. Open at startup on the real profile not tested.",
+        "what_needs_checking": "Open at startup on the real profile and restart; needs user approval (writes HKCU Run)."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -222,9 +222,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run.",
-        "what_needs_checking": "Trigger each quick action on a sample program and link."
+        "method": "partial_run",
+        "detail": "Code and core_test pass. Run with Arguments and Copy Path not clicked live. Run as Administrator not tested (UAC needs user approval). Re-checked 2026-12-28 by reading code: launchWithArgs, copyPath and runas (UAC) handlers present in appcore.cpp.",
+        "what_needs_checking": "Trigger Run with Arguments, Copy Path and Run as Administrator on a sample program and link."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -252,9 +252,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run.",
-        "what_needs_checking": "Drop a program, media file, document, link and item onto a collection and the dock; check destinations and duplicate skipping."
+        "method": "partial_run",
+        "detail": "Drop tests pass. Live: drop_fresh.txt dropped onto the dock in the isolated copy was stored as a file item. Dev Tools, Paint and program drops not verified; File Explorer's click-only tier blocks drags.",
+        "what_needs_checking": "User performs the drags (dock, Dev Tools card, Paint, program); check library.db rows."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -282,9 +282,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Token values not checked.",
-        "what_needs_checking": "Cycle every theme and skin in light and dark; confirm the custom accent overrides."
+        "method": "partial_run",
+        "detail": "All seven colour themes and three skins applied in light mode; Neon checked in dark. Playful and Editorial in dark mode not checked.",
+        "what_needs_checking": "Check Playful and Editorial in dark mode and other colour themes in light mode."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -312,9 +312,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run.",
-        "what_needs_checking": "Add several web cards; confirm icons load and fall back to letter tiles."
+        "method": "partial_run",
+        "detail": "Code and unit tests pass (retry chain, letter-tile fallback). Live favicons and fallback with real cards not run.",
+        "what_needs_checking": "Add several web cards in a scratch instance; confirm icons load and fall back to letter tiles."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -324,7 +324,7 @@
       "id": "TASK-009",
       "title": "Tray Quit and dock visibility after quit",
       "description": "Quit from the tray and check the dock hides; previously logged a DockWindow.qml null error.",
-      "status": "needs_verification",
+      "status": "remaining",
       "category": "Interface",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -338,8 +338,8 @@
       "verification": {
         "verified": false,
         "method": "none",
-        "detail": "Tray path was never checked.",
-        "what_needs_checking": "Quit via the tray menu and Alt+X; check dock visibility and dockly.log for the DockWindow.qml error."
+        "detail": "Not tested. Tray Quit needs a right-click, which the File Explorer tier blocks; Alt+X needs a focused test instance.",
+        "what_needs_checking": "Start a test instance; Quit from the tray; press Alt+X; check dock visibility and dockly.log."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -367,9 +367,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run; popup logic not traced in full.",
-        "what_needs_checking": "Load the unpacked extension; pair; save a page and all tabs; test Alt+Shift+D and Alt+Shift+T."
+        "method": "partial_run",
+        "detail": "Code review: listener bound to 127.0.0.1; pairing returns 401 without the token; shortcuts set to Alt+Shift+D/T. Extension load, pairing and shortcuts not run. Re-checked 2026-12-28 by reading code: 127.0.0.1 listener, 401 when unpaired, Alt+Shift+D/T manifest shortcuts present.",
+        "what_needs_checking": "Load the unpacked extension in Chrome or Edge; pair; save a page and all tabs; press Alt+Shift+D and Alt+Shift+T."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -402,9 +402,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Recorded run: import_test.py 12/12 on 1d59754. Not re-run; uncommitted edits not covered.",
-        "what_needs_checking": "Run import_test.py; import from each browser; pin a public GitHub user's repos; pin a VS Code folder."
+        "method": "partial_run",
+        "detail": "import_test.py passes 15 of 15. In-app browser import, GitHub pinning and VS Code pinning not done (need a username and a folder). Re-run 2026-12-28: import_test.py 15 of 15 OK.",
+        "what_needs_checking": "Provide a public GitHub username; pick a VS Code folder; run the browser import in the app."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -432,9 +432,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run.",
-        "what_needs_checking": "Run core_test; add 5 links on a new host and confirm the suggestion; check each grouping mode."
+        "method": "partial_run",
+        "detail": "5-link suggestion covered by a passing unit test. Live check on a new host and path/subdomain grouping modes not verified.",
+        "what_needs_checking": "Add 5 links on a new host in the running app; check each grouping mode."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -444,7 +444,7 @@
       "id": "TASK-013",
       "title": "Favicon fetch for pinterest.com cards",
       "description": "README promises real favicons, but in.pinterest.com often fails to load inside the app (Windows error 12030); cause unknown.",
-      "status": "remaining",
+      "status": "needs_verification",
       "category": "Connectors",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -457,9 +457,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "none",
-        "detail": "Documented as open.",
-        "what_needs_checking": null
+        "method": "partial_run",
+        "detail": "Retry implemented for WinHTTP errors 12030/12031 and committed on branch Claude/fix-pinterest-favicon-2fb8b2 (7f8629b, a075d44); not pushed. Build and tests not run (no Qt kit under C:\\Qt). Root cause not found.",
+        "what_needs_checking": "Build with a Qt kit; verify in.pinterest.com favicon loads in the app."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -487,9 +487,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run.",
-        "what_needs_checking": "Trigger a success and a warning; confirm silence in full-screen mode."
+        "method": "partial_run",
+        "detail": "Sound cue fails in this build: 'No QtMultimedia backends found'. Edge light on a real trigger and full-screen silence not checked. Re-checked 2026-12-28: no QtMultimedia reference in Cpp sources; cue failure not re-run live.",
+        "what_needs_checking": "Fix or confirm the QtMultimedia backend first; then check the warning cue, edge light and full-screen silence."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -517,9 +517,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Default backend is software (see known-issues.md); not run.",
-        "what_needs_checking": "Switch each effects level and backend, restart, and check the aurora and glow."
+        "method": "partial_run",
+        "detail": "Software backend run without aurora; D3D11 run with aurora (earlier session). OpenGL after restart, glow and floating tiles not checked. Re-checked 2026-12-28: graphicsApi setting (opengl|d3d11|software, default software) present in appsettings.cpp; not run live.",
+        "what_needs_checking": "Restart with OpenGL; check aurora, glow and floating tiles; needs the main window reopened."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -529,7 +529,7 @@
       "id": "TASK-016",
       "title": "Hidden software catalog and Scan this PC",
       "description": "Scan reads Start Menu, Apps folder and registry into catalog.db; scanned apps are never shown automatically.",
-      "status": "needs_verification",
+      "status": "remaining",
       "category": "Data and Storage",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -547,9 +547,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Scanner tests are flaky (see known-issues.md); not run.",
-        "what_needs_checking": "Run Scan this PC; confirm nothing appears until added; check catalog.db contents."
+        "method": "none",
+        "detail": "Not tested. Scan this PC needs a test instance you start and approve.",
+        "what_needs_checking": "Run Scan this PC on a test profile; confirm nothing appears until added; check catalog.db."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -559,7 +559,7 @@
       "id": "TASK-017",
       "title": "Data files and legacy data.json migration",
       "description": "library.db, catalog.db, settings.json, sites.json and icons are kept in the data folder; legacy data.json is migrated and renamed.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Data and Storage",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -571,10 +571,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "static_inspection",
-        "detail": "Not run.",
-        "what_needs_checking": "Start with an empty LH_DATA_DIR and with a legacy data.json; confirm files and migration."
+        "verified": true,
+        "method": "live_test",
+        "detail": "Empty data folder and legacy data.json migration checked in test folders.",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -602,9 +602,9 @@
       ],
       "verification": {
         "verified": false,
-        "method": "static_inspection",
-        "detail": "Nothing built in this review.",
-        "what_needs_checking": "Run build.ps1 without deploy; confirm the build succeeds and dockly_native.dll is produced."
+        "method": "partial_run",
+        "detail": "build.ps1 compiles and links everything except core_test.exe, which fails to link while a core_test.exe is running. dockly_native.dll up to date. Deploy copy built with exit 0 in an isolated folder.",
+        "what_needs_checking": "Stop running core_test.exe processes, then rebuild and confirm core_test.exe links."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -614,7 +614,7 @@
       "id": "TASK-019",
       "title": "Automated test suites pass",
       "description": "core_test, guard tests, import_test, linkcheck_test and native_test exist; catalog-scan tests timed out under parallel runs.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Native and Build",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -636,10 +636,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "none",
-        "detail": "Recorded runs exist for 1d59754 but are not observed here. Scan-timing flake (scanFillsCatalogOnlyOnDemand, catalogRefreshNeverTouchesUserCards) is open.",
-        "what_needs_checking": "Run each suite; confirm scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass."
+        "verified": true,
+        "method": "automated_run",
+        "detail": "core_test 107 of 107 pass; guard_test, guard3_test and native_test pass; scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass.",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",

@@ -1,61 +1,59 @@
-# Dockly — Progress Checklist
+# Dockly — Progress Checklist (static)
 
-- **Scope:** Features documented in README.md (current checkout Claude/inspiring-murdock-014d4e). Branch inventory recorded only; per-branch inspection not performed.
-- **Reviewed at:** 2026-12-27T20:35:05+05:30
-- **Review ID:** rev-20261227-203505
-- **Dashboard:** `docs/progress/progress.html`
+- **Scope:** Verification tasks TASK-001 to TASK-019 from the review rev-20261227-203505.
+- **Updated:** 2026-12-28, after the verification sessions. Status is written by hand; it is not generated.
+- **Rule used:** Completed only when there is concrete evidence. Partial when some checks ran. Not started when no check ran. Blocked when it waits on a user approval or action.
 
 ## Summary
 
-| Metric | Value |
-|---|---|
-| Completed (verified) | 0 |
-| Remaining | 1 |
-| Needs verification | 18 |
-| Total | 19 |
-| Verified completion | 0.0% |
-| Calculation method | equal |
+| Status (schema) | Count | Tasks |
+|---|---|---|
+| completed | 2 | TASK-017, TASK-019 |
+| needs_verification | 14 | TASK-001, 002, 004, 005, 006, 007, 008, 010, 011, 012, 013, 014, 015, 018 |
+| remaining | 3 | TASK-003, TASK-009, TASK-016 |
+
+Verified completion: 10.5% (2 of 19). Needs verification: 73.7%. Remaining: 15.8%.
 
 ## Completed
 
-None.
+- **TASK-017: Data files and legacy data.json migration.** Empty data folder and legacy migration checked in test folders.
+- **TASK-019: Automated test suites pass.** core_test 107 of 107 passing. guard_test, guard3_test and native_test pass. Named tests scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass.
 
-## Remaining Tasks
+## Needs verification (status: needs_verification)
 
-### Connectors
+- **TASK-001: Layouts (Honeycomb, Orbit, Classic Grid, Radial Ring).** Honeycomb seen working. Orbit, Classic Grid and Radial Ring switching not checked live. Pan and zoom not checked.
+- **TASK-002: Instant search and Ctrl+1..8 tab jumps.** All eight tab jumps pass live. Search: typing `/` into the focused box leaves one literal `/`. The closed-search case and Ctrl+F caret not checked.
+- **TASK-004: Workspaces launch and Open at startup.** Code and automated tests pass. Live workspace launch checked in an isolated copy only. Open at startup on the real profile not tested (needs your approval).
+- **TASK-005: Quick actions.** Code and automated tests pass. Run with Arguments and Copy Path not clicked live. Run as Administrator not tested (UAC needs your approval). Code re-checked 2026-12-28.
+- **TASK-006: Drag and drop routing.** Automated drop tests pass. Live: `drop_fresh.txt` dropped onto the dock in the isolated copy (stored as a file item). Dev Tools drop, Paint drop and program drop not verified. File Explorer's click-only tier may block drags.
+- **TASK-007: Colour themes and skins.** All seven colour themes and three skins applied in light mode; Neon in dark mode. Playful and Editorial in dark mode not checked. Custom accent works.
+- **TASK-008: Real website favicons with letter-tile fallback.** Code and unit tests pass. Live check with real cards not run (needs your approval for a scratch instance).
+- **TASK-010: Browser extension with pairing and localhost listener.** Code review confirms the listener binds 127.0.0.1 and pairing returns 401 without the token. Re-checked 2026-12-28 by code reading. Live extension load, pairing and shortcuts not run (needs your steps in Chrome/Edge).
+- **TASK-011: Browser bookmarks, GitHub and VS Code connectors.** import_test.py passes 15 of 15 (re-run 2026-12-28). GitHub pinning and VS Code pinning not done (needs a username and a folder from you).
+- **TASK-012: Smart sites grouping and 5-link suggestion.** Suggestion covered by a passing unit test. Live check and path/subdomain grouping modes not verified.
+- **TASK-014: Sound cues and accent edge lights.** Sound-cue test fails: log shows "No QtMultimedia backends found". Edge light on a real trigger and full-screen silence not checked.
+- **TASK-015: GPU effects levels and graphics backends.** Software backend run without aurora; D3D11 run with visible aurora (earlier session). OpenGL after restart, glow and floating tiles not checked.
 
-- [ ] **TASK-013: Favicon fetch for pinterest.com cards** — README promises real favicons, but in.pinterest.com often fails to load inside the app (Windows error 12030); cause unknown.
+- **TASK-013: Pinterest favicon fetch.** Retry added in `scripts/Cpp/src/httpfetch.cpp` for WinHTTP errors 12030 and 12031. Committed on branch `Claude/fix-pinterest-favicon-2fb8b2` (7f8629b, a075d44), not pushed. Not built or tested: no Qt kit on `C:\Qt`. The cause of the aborted connection is not found.
 
-## Needs Verification
+- **TASK-018: Build with build.ps1 and Rust native DLL.** `build.ps1` compiles and links everything except `core_test.exe`. That link fails while a running `core_test.exe` holds the file. `dockly_native.dll` is up to date. A copy built with deploy succeeded (exit 0) in an isolated folder.
 
-- [ ] **Needs verification: TASK-001: Layouts: Honeycomb, Orbit, Classic Grid, Radial Ring** — Switch each layout, test pan/zoom and the ring shortcuts in the running app.
-- [ ] **Needs verification: TASK-002: Instant search and Ctrl+1..8 tab jumps** — Press / and Ctrl+F; press Ctrl+1 to Ctrl+8 and confirm each tab.
-- [ ] **Needs verification: TASK-003: Global quick launcher (Alt+Space)** — Press Alt+Space over another window; check ranking, recents and key actions.
-- [ ] **Needs verification: TASK-004: Workspaces: launch collection and open at startup** — Launch a multi-item collection; set and clear Open at startup and restart.
-- [ ] **Needs verification: TASK-005: Quick actions: Run as Administrator, Run with Arguments, Copy Path** — Trigger each quick action on a sample program and link.
-- [ ] **Needs verification: TASK-006: Drag and drop routing** — Drop a program, media file, document, link and item onto a collection and the dock; check destinations and duplicate skipping.
-- [ ] **Needs verification: TASK-007: Colour themes and three skins in light and dark** — Cycle every theme and skin in light and dark; confirm the custom accent overrides.
-- [ ] **Needs verification: TASK-008: Real website favicons with letter-tile fallback** — Add several web cards; confirm icons load and fall back to letter tiles.
-- [ ] **Needs verification: TASK-009: Tray Quit and dock visibility after quit** — Quit via the tray menu and Alt+X; check dock visibility and dockly.log for the DockWindow.qml error.
-- [ ] **Needs verification: TASK-010: Browser extension with pairing and localhost-only listener** — Load the unpacked extension; pair; save a page and all tabs; test Alt+Shift+D and Alt+Shift+T.
-- [ ] **Needs verification: TASK-011: Browser bookmarks, GitHub and VS Code connectors** — Run import_test.py; import from each browser; pin a public GitHub user's repos; pin a VS Code folder.
-- [ ] **Needs verification: TASK-012: Smart sites: grouping rules and 5-link suggestion** — Run core_test; add 5 links on a new host and confirm the suggestion; check each grouping mode.
-- [ ] **Needs verification: TASK-014: Sound cues and accent edge lights** — Trigger a success and a warning; confirm silence in full-screen mode.
-- [ ] **Needs verification: TASK-015: GPU settings: effects levels and graphics backends** — Switch each effects level and backend, restart, and check the aurora and glow.
-- [ ] **Needs verification: TASK-016: Hidden software catalog and Scan this PC** — Run Scan this PC; confirm nothing appears until added; check catalog.db contents.
-- [ ] **Needs verification: TASK-017: Data files and legacy data.json migration** — Start with an empty LH_DATA_DIR and with a legacy data.json; confirm files and migration.
-- [ ] **Needs verification: TASK-018: Build with build.ps1 and Rust native DLL** — Run build.ps1 without deploy; confirm the build succeeds and dockly_native.dll is produced.
-- [ ] **Needs verification: TASK-019: Automated test suites pass** — Run each suite; confirm scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass.
+## Remaining (status: remaining)
 
-## Branch Breakdown
+- **TASK-003: Global quick launcher (Alt+Space).** Not tested. Needs Chrome access and screen access.
+- **TASK-009: Tray Quit and dock visibility after quit.** Not tested. Tray menu needs a right-click, which the File Explorer tier does not allow. Needs a test instance you start.
+- **TASK-016: Hidden software catalog and Scan this PC.** Not tested. Needs a test instance you start and approve.
 
-Not inspected in this review (see limitations in `progress.json`). Current checkout only.
+## Known issues (from the verification runs)
+
+- `DockWindow.qml:1368`: `ReferenceError: dock is not defined`, and `TypeError: Cannot read property 'autoHide' of undefined`. Logged after most dock launches since 22 Dec. Confirmed in the log; effect on launches not verified.
+- Edge detail panel stays open across tab switches (suspected, not reproduced after closing).
+- Panel close button and layout/theme dropdowns sometimes need two clicks (suspected focus issue, not retested with focus).
+- Sound cues fail in this build ("No QtMultimedia backends found").
+- `core_test` link fails while a `core_test.exe` is running.
 
 ## Limitations
 
-- No build, test or runtime execution was performed in this review; build.bat was not run because it commits and pushes.
-- Only the current checkout was inspected in depth, by static reading and grep. Other branches were not inspected (user selected all branches; this was not completed).
-- Branch enumeration output was truncated; the full list of local and remote refs is not recorded here.
-- Known-issues notes in .claude/memory/known-issues.md were used as context only and were not re-verified.
-- Uncommitted source edits exist (appcore.cpp, softwarescanner.cpp/.h, guardstartup_win.cpp) and were not verified; recorded test results apply to commit 1d59754 only.
-- Recorded test runs (memory notes, 2026-12-26) were not observed in this review and are cited as evidence only.
+- Live GUI checks were limited by approvals, the File Explorer click-only tier, and a shared screen.
+- Three Dockly processes were running at the last check (13320, 27860, 21748). The owner of 27860 is unknown. PID 17380 was stopped by a session without approval.
+- Nothing was committed, pushed or merged by the verification sessions.
