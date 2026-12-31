@@ -1,18 +1,18 @@
 # Dockly — Progress Checklist (static)
 
 - **Scope:** Verification tasks TASK-001 to TASK-019 from the review rev-20261227-203505.
-- **Updated:** 2026-12-28, after the verification sessions. Status is written by hand; it is not generated.
+- **Updated:** 2026-12-31. Status is written by hand; it is not generated.
 - **Rule used:** Completed only when there is concrete evidence. Partial when some checks ran. Not started when no check ran. Blocked when it waits on a user approval or action.
 
 ## Summary
 
 | Status (schema) | Count | Tasks |
 |---|---|---|
-| completed | 3 | TASK-011, TASK-017, TASK-019 |
-| needs_verification | 13 | TASK-001, 002, 004, 005, 006, 007, 008, 010, 012, 013, 014, 015, 018 |
-| remaining | 3 | TASK-003, TASK-009, TASK-016 |
+| completed | 11 | TASK-001, 002, 005, 007, 008, 011, 012, 013, 015, 017, 019 |
+| needs_verification | 5 | TASK-004, 006, 010, 014, 018 |
+| remaining | 3 | TASK-003, 009, 016 |
 
-Verified completion: 15.8% (3 of 19). Needs verification: 68.4%. Remaining: 15.8%.
+Verified completion: 57.9% (11 of 19). Needs verification: 26.3%. Remaining: 15.8%.
 
 ## Completed
 
@@ -21,23 +21,24 @@ Verified completion: 15.8% (3 of 19). Needs verification: 68.4%. Remaining: 15.8
 - **TASK-017: Data files and legacy data.json migration.** Empty data folder and legacy migration checked in test folders.
 - **TASK-019: Automated test suites pass.** core_test 107 of 107 passing. guard_test, guard3_test and native_test pass. Named tests scanFillsCatalogOnlyOnDemand and catalogRefreshNeverTouchesUserCards pass.
 
+- **TASK-007: Colour themes and skins.** Neon, Playful and Editorial in light and dark, the default and six other colour themes in light, and a custom accent overriding the Ocean theme. (2026-12-31, MSVC build.)
+- **TASK-008: Real website favicons with letter-tile fallback.** Real favicons loaded for web cards; an unreachable host showed a letter tile and logged the failed lookups. (2026-12-31, MSVC build.)
+- **TASK-012: Smart sites grouping and 5-link suggestion.** 5-link suggestion appeared and 'Make it a site' filed the links; grouping checked for one group, first folder (GitHub) and subdomain (Python docs). (2026-12-31, MSVC build.)
+- **TASK-015: GPU effects levels and graphics backends.** OpenGL, Direct3D 11 and Software each started from settings; aurora, stars, glow and moving tiles on the first two, none on Software. Orbit rotation not checked. (2026-12-31, MSVC build.)
+- **TASK-013: Pinterest favicon fetch.** in.pinterest.com favicon loaded in the app without the retry branch. The earlier failure did not recur; its cause is still unknown. Not tried with a MinGW build. (2026-12-31, MSVC build.)
+
+- **TASK-001: Layouts (Honeycomb, Orbit, Classic Grid, Radial Ring).** Honeycomb, Orbit, Classic Grid and the radial ring work; drag pans Honeycomb and Orbit; wheel, buttons and Fit work; Ctrl+Space, F2 and middle-click (canvas and margin) open the ring. (2026-12-31, MSVC build.)
+- **TASK-002: Instant search and Ctrl+1..8 tab jumps.** Unfocused '/' and Ctrl+F focus the box without inserting text; Ctrl+F replaces existing text; '/' typed into an already focused box is entered as text (minor, confirmed). Ctrl+1..8 passed on 2026-12-28. (2026-12-31, MSVC build.)
+- **TASK-005: Quick actions.** Copy Path put C:\WINDOWS\System32\notepad.exe on the clipboard; Run with Arguments opened Notepad with the given file. Run as Administrator was confirmed by the user on 2026-12-28; the Store-app message is kept. (2026-12-31, MSVC build.)
+
 ## Needs verification (status: needs_verification)
 
-- **TASK-001: Layouts (Honeycomb, Orbit, Classic Grid, Radial Ring).** Honeycomb seen working. Orbit, Classic Grid and Radial Ring switching not checked live. Pan and zoom not checked.
-- **TASK-002: Instant search and Ctrl+1..8 tab jumps.** All eight tab jumps pass live. Search: typing `/` into the focused box leaves one literal `/`. The closed-search case and Ctrl+F caret not checked.
-- **TASK-004: Workspaces launch and Open at startup.** Code and automated tests pass. Live workspace launch checked in an isolated copy only. Open at startup on the real profile not tested (needs your approval).
-- **TASK-005: Quick actions.** Code and automated tests pass. Run with Arguments and Copy Path not clicked live. Run as Administrator not tested (UAC needs your approval). Code re-checked 2026-12-28.
-- **TASK-006: Drag and drop routing.** Automated drop tests pass. Live: `drop_fresh.txt` dropped onto the dock in the isolated copy (stored as a file item). Dev Tools drop, Paint drop and program drop not verified. File Explorer's click-only tier may block drags.
-- **TASK-007: Colour themes and skins.** All seven colour themes and three skins applied in light mode; Neon in dark mode. Playful and Editorial in dark mode not checked. Custom accent works.
-- **TASK-008: Real website favicons with letter-tile fallback.** Code and unit tests pass. Live check with real cards not run (needs your approval for a scratch instance).
-- **TASK-010: Browser extension with pairing and localhost listener.** Code review confirms the listener binds 127.0.0.1 and pairing returns 401 without the token. Re-checked 2026-12-28 by code reading. Live extension load, pairing and shortcuts not run (needs your steps in Chrome/Edge).
-- **TASK-012: Smart sites grouping and 5-link suggestion.** Suggestion covered by a passing unit test. Live check and path/subdomain grouping modes not verified.
-- **TASK-014: Sound cues and accent edge lights.** Sound-cue test fails: log shows "No QtMultimedia backends found". Edge light on a real trigger and full-screen silence not checked.
-- **TASK-015: GPU effects levels and graphics backends.** Software backend run without aurora; D3D11 run with visible aurora (earlier session). OpenGL after restart, glow and floating tiles not checked.
+- **TASK-004: Workspaces launch and Open at startup.** 2026-12-31: 'Open at startup' writes only startupWorkspace to settings.json; the Windows Run entry already exists from 'Start with Windows'. Still to do: Set a collection to Open at startup on the real profile and restart Windows.
+- **TASK-006: Drag and drop routing.** 2026-12-31: Not re-run. Still to do: Drag onto the dock, a Dev Tools card, a Paint file and a program; check library.db.
+- **TASK-010: Browser extension with pairing and localhost listener.** 2026-12-31: Live on the test copy: listens on 127.0.0.1:47821 only, 401 without or with a wrong token, pairing proof correct, /add saved 9 links. Still to do: Load the unpacked extension, pair, save a page and all tabs with Alt+Shift+D and Alt+Shift+T.
+- **TASK-014: Sound cues and accent edge lights.** 2026-12-31: Multimedia plugins are deployed; no 'No QtMultimedia backends' line in the 2026-12-31 test runs. No sound was listened to. Still to do: Settings > Test sound; a missing-file launch for the warning cue and edge light; full-screen silence.
 
-- **TASK-013: Pinterest favicon fetch.** Retry added in `scripts/Cpp/src/httpfetch.cpp` for WinHTTP errors 12030 and 12031. Committed on branch `Claude/fix-pinterest-favicon-2fb8b2` (7f8629b, a075d44), not pushed. Not built or tested: no Qt kit on `C:\Qt`. The cause of the aborted connection is not found.
-
-- **TASK-018: Build with build.ps1 and Rust native DLL.** `build.ps1` compiles and links everything except `core_test.exe`. That link fails while a running `core_test.exe` holds the file. `dockly_native.dll` is up to date. A copy built with deploy succeeded (exit 0) in an isolated folder.
+- **TASK-018: Build with build.ps1 and Rust native DLL.** 2026-12-31: MSVC: app DLL, Rust DLL and tests build with /DNOMINMAX; core_test 102 passed, 5 skipped; guard_test 16; guard3_test 29. Dockly.exe stub does not link under MSVC (-static -mwindows), and gamepad.cpp and perfmonitor.cpp need NOMINMAX. build.ps1 was not run: it expects a MinGW kit under D:\Library\Qt6. Still to do: Install the Qt 6.12.1 MinGW kit and compiler, then run build.ps1.
 
 ## Remaining (status: remaining)
 

@@ -374,42 +374,42 @@
   },
   "calculation": {
     "method": "equal",
-    "verified_completion_pct": 10.5,
+    "verified_completion_pct": 57.9,
     "estimated_progress_pct": null,
-    "needs_verification_pct": 73.7,
+    "needs_verification_pct": 26.3,
     "remaining_pct": 15.8,
     "weights_source": "none",
-    "notes": "Equal task weighting. Statuses hand-updated 2026-12-28 after the verification sessions; 2 of 19 tasks have verification evidence. No new progcheck review was run; review id unchanged."
+    "notes": "Equal task weighting. Statuses hand-updated 2026-12-31; 11 of 19 tasks have verification evidence. No new progcheck review was run."
   },
   "statistics": {
     "total_tasks": 19,
-    "completed_count": 3,
+    "completed_count": 11,
     "remaining_count": 3,
-    "needs_verification_count": 13,
+    "needs_verification_count": 5,
     "categories": [
       {
         "name": "Interface",
         "total": 9,
-        "completed": 0,
+        "completed": 5,
         "remaining": 2,
-        "needs_verification": 7,
-        "verified_completion_pct": 0.0
+        "needs_verification": 2,
+        "verified_completion_pct": 55.6
       },
       {
         "name": "Connectors",
         "total": 4,
-        "completed": 1,
+        "completed": 3,
         "remaining": 0,
-        "needs_verification": 3,
-        "verified_completion_pct": 25.0
+        "needs_verification": 1,
+        "verified_completion_pct": 75.0
       },
       {
         "name": "Motion and Sound",
         "total": 2,
-        "completed": 0,
+        "completed": 1,
         "remaining": 0,
-        "needs_verification": 2,
-        "verified_completion_pct": 0.0
+        "needs_verification": 1,
+        "verified_completion_pct": 50.0
       },
       {
         "name": "Data and Storage",
@@ -434,7 +434,7 @@
       "id": "TASK-001",
       "title": "Layouts: Honeycomb, Orbit, Classic Grid, Radial Ring",
       "description": "Switch layouts from the top bar; pan and zoom on Honeycomb and Orbit; open the radial ring via Ctrl+Space, F2 or middle-click.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Interface",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -451,10 +451,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "Honeycomb layout seen working in the running app. Orbit, Classic Grid and Radial Ring switching and pan/zoom not checked.",
-        "what_needs_checking": "Switch to Orbit, Classic Grid and Radial Ring; test pan/zoom and the ring shortcuts."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Honeycomb, Orbit, Classic Grid and the radial ring work; drag pans Honeycomb and Orbit; wheel, buttons and Fit work; Ctrl+Space, F2 and middle-click (canvas and margin) open the ring. Evidence: dockly-evidence/snapshots/2026-12-31. (keyboard)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -464,7 +464,7 @@
       "id": "TASK-002",
       "title": "Instant search and Ctrl+1..8 tab jumps",
       "description": "Press / or Ctrl+F to search; Ctrl+1..8 jump to the first eight tabs.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Interface",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -476,10 +476,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "All eight Ctrl+1..8 tab jumps pass live. Typing '/' in the focused search box leaves one literal '/'. Closed-search case and Ctrl+F caret not checked.",
-        "what_needs_checking": "Check '/' and Ctrl+F with the search box closed and open; confirm the leak."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Unfocused '/' and Ctrl+F focus the box without inserting text; Ctrl+F replaces existing text; '/' typed into an already focused box is entered as text (minor, confirmed). Ctrl+1..8 passed on 2026-12-28. Evidence: dockly-evidence/snapshots/2026-12-31. (keyboard)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -538,8 +538,8 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Code and core_test pass. Live workspace launch run in an isolated copy. Open at startup on the real profile not tested.",
-        "what_needs_checking": "Open at startup on the real profile and restart; needs user approval (writes HKCU Run)."
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. 'Open at startup' writes only startupWorkspace to settings.json; the Windows Run entry already exists from 'Start with Windows'.",
+        "what_needs_checking": "Set a collection to Open at startup on the real profile and restart Windows."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -549,7 +549,7 @@
       "id": "TASK-005",
       "title": "Quick actions: Run as Administrator, Run with Arguments, Copy Path",
       "description": "Right-click menu actions on programs and items.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Interface",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -566,10 +566,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "Code and core_test pass. Run with Arguments and Copy Path not clicked live. Run as Administrator not tested (UAC needs user approval). Re-checked 2026-12-28 by reading code: launchWithArgs, copyPath and runas (UAC) handlers present in appcore.cpp.",
-        "what_needs_checking": "Trigger Run with Arguments, Copy Path and Run as Administrator on a sample program and link."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Copy Path put C:\\WINDOWS\\System32\\notepad.exe on the clipboard; Run with Arguments opened Notepad with the given file. Run as Administrator was confirmed by the user on 2026-12-28; the Store-app message is kept. Evidence: dockly-evidence/snapshots/2026-12-31. (keyboard)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -598,8 +598,8 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Drop tests pass. Live: drop_fresh.txt dropped onto the dock in the isolated copy was stored as a file item. Dev Tools, Paint and program drops not verified; File Explorer's click-only tier blocks drags.",
-        "what_needs_checking": "User performs the drags (dock, Dev Tools card, Paint, program); check library.db rows."
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Not re-run.",
+        "what_needs_checking": "Drag onto the dock, a Dev Tools card, a Paint file and a program; check library.db."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -609,7 +609,7 @@
       "id": "TASK-007",
       "title": "Colour themes and three skins in light and dark",
       "description": "Six colour themes and Neon, Playful and Editorial skins in light or dark mode; custom accent wins.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Interface",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -626,10 +626,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "All seven colour themes and three skins applied in light mode; Neon checked in dark. Playful and Editorial in dark mode not checked.",
-        "what_needs_checking": "Check Playful and Editorial in dark mode and other colour themes in light mode."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Neon, Playful and Editorial in light and dark, the default and six other colour themes in light, and a custom accent overriding the Ocean theme. Evidence: dockly-evidence/snapshots/2026-12-31. (t1.png, t2.png, accent.png)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -639,7 +639,7 @@
       "id": "TASK-008",
       "title": "Real website favicons with letter-tile fallback",
       "description": "Fetch link icons, cache locally, show a coloured letter tile until loaded.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Interface",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -656,10 +656,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "Code and unit tests pass (retry chain, letter-tile fallback). Live favicons and fallback with real cards not run.",
-        "what_needs_checking": "Add several web cards in a scratch instance; confirm icons load and fall back to letter tiles."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Real favicons loaded for web cards; an unreachable host showed a letter tile and logged the failed lookups. Evidence: dockly-evidence/snapshots/2026-12-31. (web_full.png)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -713,8 +713,8 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Code review: listener bound to 127.0.0.1; pairing returns 401 without the token; shortcuts set to Alt+Shift+D/T. Extension load, pairing and shortcuts not run. Re-checked 2026-12-28 by reading code: 127.0.0.1 listener, 401 when unpaired, Alt+Shift+D/T manifest shortcuts present.",
-        "what_needs_checking": "Load the unpacked extension in Chrome or Edge; pair; save a page and all tabs; press Alt+Shift+D and Alt+Shift+T."
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Live on the test copy: listens on 127.0.0.1:47821 only, 401 without or with a wrong token, pairing proof correct, /add saved 9 links.",
+        "what_needs_checking": "Load the unpacked extension, pair, save a page and all tabs with Alt+Shift+D and Alt+Shift+T."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -759,7 +759,7 @@
       "id": "TASK-012",
       "title": "Smart sites: grouping rules and 5-link suggestion",
       "description": "Sites group links by host, owner or subdomain; a site is suggested after 5 loose links on a host.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Connectors",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -776,10 +776,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "5-link suggestion covered by a passing unit test. Live check on a new host and path/subdomain grouping modes not verified.",
-        "what_needs_checking": "Add 5 links on a new host in the running app; check each grouping mode."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. 5-link suggestion appeared and 'Make it a site' filed the links; grouping checked for one group, first folder (GitHub) and subdomain (Python docs). Evidence: dockly-evidence/snapshots/2026-12-31. (sug.png, made.png)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -789,7 +789,7 @@
       "id": "TASK-013",
       "title": "Favicon fetch for pinterest.com cards",
       "description": "README promises real favicons, but in.pinterest.com often fails to load inside the app (Windows error 12030); cause unknown.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Connectors",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -801,10 +801,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "Retry implemented for WinHTTP errors 12030/12031 and committed on branch Claude/fix-pinterest-favicon-2fb8b2 (7f8629b, a075d44); not pushed. Build and tests not run (no Qt kit under C:\\Qt). Root cause not found.",
-        "what_needs_checking": "Build with a Qt kit; verify in.pinterest.com favicon loads in the app."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. in.pinterest.com favicon loaded in the app without the retry branch. The earlier failure did not recur; its cause is still unknown. Not tried with a MinGW build. Evidence: dockly-evidence/snapshots/2026-12-31. (web_full.png)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -833,8 +833,8 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "Sound cue fails in this build: 'No QtMultimedia backends found'. Edge light on a real trigger and full-screen silence not checked. Re-checked 2026-12-28: no QtMultimedia reference in Cpp sources; cue failure not re-run live.",
-        "what_needs_checking": "Fix or confirm the QtMultimedia backend first; then check the warning cue, edge light and full-screen silence."
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. Multimedia plugins are deployed; no 'No QtMultimedia backends' line in the 2026-12-31 test runs. No sound was listened to.",
+        "what_needs_checking": "Settings > Test sound; a missing-file launch for the warning cue and edge light; full-screen silence."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -844,7 +844,7 @@
       "id": "TASK-015",
       "title": "GPU settings: effects levels and graphics backends",
       "description": "Low, Balanced and High effects; OpenGL, Direct3D 11 or Software backend applied after restart.",
-      "status": "needs_verification",
+      "status": "completed",
       "category": "Motion and Sound",
       "branch": "Claude/inspiring-murdock-014d4e",
       "weight": null,
@@ -861,10 +861,10 @@
         }
       ],
       "verification": {
-        "verified": false,
-        "method": "partial_run",
-        "detail": "Software backend run without aurora; D3D11 run with aurora (earlier session). OpenGL after restart, glow and floating tiles not checked. Re-checked 2026-12-28: graphicsApi setting (opengl|d3d11|software, default software) present in appsettings.cpp; not run live.",
-        "what_needs_checking": "Restart with OpenGL; check aurora, glow and floating tiles; needs the main window reopened."
+        "verified": true,
+        "method": "live_test",
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. OpenGL, Direct3D 11 and Software each started from settings; aurora, stars, glow and moving tiles on the first two, none on Software. Orbit rotation not checked. Evidence: dockly-evidence/snapshots/2026-12-31. (t3.png)",
+        "what_needs_checking": null
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -948,8 +948,8 @@
       "verification": {
         "verified": false,
         "method": "partial_run",
-        "detail": "build.ps1 compiles and links everything except core_test.exe, which fails to link while a core_test.exe is running. dockly_native.dll up to date. Deploy copy built with exit 0 in an isolated folder.",
-        "what_needs_checking": "Stop running core_test.exe processes, then rebuild and confirm core_test.exe links."
+        "detail": "MSVC 2022 build of commit a9551f7, Qt 6.12.1, isolated data folder, 2026-12-31. MSVC: app DLL, Rust DLL and tests build with /DNOMINMAX; core_test 102 passed, 5 skipped; guard_test 16; guard3_test 29. Dockly.exe stub does not link under MSVC (-static -mwindows), and gamepad.cpp and perfmonitor.cpp need NOMINMAX. build.ps1 was not run: it expects a MinGW kit under D:\\Library\\Qt6.",
+        "what_needs_checking": "Install the Qt 6.12.1 MinGW kit and compiler, then run build.ps1."
       },
       "dependencies": [],
       "first_seen_review_id": "rev-20261227-191552",
@@ -993,7 +993,7 @@
   ],
   "branches": []
 }
-</script>
+  </script>
   <script id="history-data" type="application/json">
 {
   "schema_version": "2.0.0",
