@@ -15,6 +15,8 @@ Inspect the complete project in scope and produce a precise, evidence-based view
 
 The primary user-facing deliverable is a synchronized, read-only HTML dashboard at `project-root/docs/progress/progress.html`, backed by a canonical JSON model (`progress.json`), a generated Markdown checklist (`progress.md`), and a review history log (`progress-history.json`).
 
+The dashboard also has **Known Bugs**, **Known Issues** and **Known Limitations** tabs. They record evidenced facts beside the task list and never change any progress count (definitions in [data/schema.md](data/schema.md)).
+
 **Scope boundary:** This skill must NOT become a general project audit, project-management system, architecture review, or project-health report. Do not include health scores, risk ratings, overall grades, generic recommendations, architecture summaries, technology-stack summaries, timelines, or release-readiness reports.
 
 ## Modular Architecture
@@ -46,7 +48,7 @@ Execute these steps in order (detailed rules in [workflows/review-workflow.md](w
 2. **Inspect requirements and project files** — Extract concrete, documented requirements. Never invent requirements.
 3. **Inspect actual implementation** — Trace calls, imports, wiring, configuration, and integration points; never rely on filenames or declarations alone.
 4. **Verify completed functionality** — Gather test results, build outputs, and runtime evidence.
-5. **Classify tasks** — Assign `completed`, `remaining`, or `needs_verification`, plus genuine task dependencies and feature/category groupings.
+5. **Classify tasks** — Assign `completed`, `remaining`, or `needs_verification`, plus genuine task dependencies and feature/category groupings. Record evidenced known bugs, known issues and known limitations separately.
 6. **Reconcile previous progress records** — Inspect existing `docs/progress/` files (if present) and perform smart merging per [data/merge-and-history.md](data/merge-and-history.md).
 7. **Resolve required user preferences through the Asking Window** — Collect dashboard complexity, progress calculation method, and (when prior records exist) history handling per [interaction/asking-window.md](interaction/asking-window.md).
 8. **Update canonical task data** — Build and validate `progress.json` (and weights/calculations per [data/progress-calculation.md](data/progress-calculation.md)).

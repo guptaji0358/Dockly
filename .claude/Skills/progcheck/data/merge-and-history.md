@@ -43,3 +43,8 @@ When prior progress or history records exist, ask the user in Step 7 which mode 
   - Copy the previous review's `progress.json` and `progress.html` (if present) into `project-root/docs/progress/archive/<previous-review_id>/` (e.g., `docs/progress/archive/rev-20261201-101500/progress.json` and `progress.html`).
 - Update `progress.json`, `progress.md`, and `progress.html` with the latest review.
 - Append the new review entry to `progress-history.json` `reviews[]` and set `archive_path` on the archived previous review entry to its relative archive directory.
+
+## Known Bugs, Issues and Limitations
+
+- Keep entry IDs stable across reviews.
+- Never silently drop an entry. When evidence shows it is fixed or no longer true, set `state` to `resolved` and add that evidence.

@@ -26,7 +26,10 @@
    - Displayed when one or more tasks have `dependencies[]`, showing which task blocks which and why.
 7. **Per-Branch Tabs & Sections** *(when multiple local/remote branches exist)*
    - When `branches[]` in `progress.json` contains inspected branches, render a **Branches** tab/section with per-branch selector tabs showing each branch's commit SHA, ref type (`local`/`remote`), completion statistics, and branch-specific task listings.
-8. **Review Information**
+8. **Known Bugs, Known Issues, Known Limitations**
+   - One tab and section each, from `known_bugs[]`, `known_issues[]`, `known_limitations[]`; always present, with an empty note when there are none.
+   - Not counted in progress statistics. The `simple` layout has no tabs and shows them as stacked sections.
+9. **Review Information**
    - Calculation method, history mode, interaction mode, any assumed defaults (`review.assumptions`), and any access/verification limitations (`review.limitations`).
    - Recent review history summary (from `progress-history.json`) when `detailed` complexity or history exists.
 
@@ -47,7 +50,7 @@ Ask the user for dashboard complexity for each project (defaulting to auto-detec
 | Complexity | Typical Project Size | Navigation & Layout |
 | :--- | :--- | :--- |
 | `simple` | ≤ 15 tasks, ≤ 3 categories | Single-column clean overview, compact stat bar, stacked Completed / Remaining / Needs Verification sections. No sidebar or tabs. |
-| `standard` | 16–50 tasks | Top section tabs (`Overview`, `Remaining`, `Needs Verification`, `Completed`, `Dependencies`) + read-only search & category filter bar. |
+| `standard` | 16–50 tasks | Top section tabs (`Overview`, `Remaining`, `Needs Verification`, `Completed`, `Dependencies`, `Known Bugs`, `Known Issues`, `Known Limitations`) + read-only search & category filter bar. |
 | `detailed` | > 50 tasks or > 6 categories | Sticky left navigation sidebar with category jump-links, read-only search & multi-filter controls, category progress breakdown grid, dependency list, and review history timeline. |
 
 ### Strict Read-Only Rule

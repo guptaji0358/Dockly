@@ -110,9 +110,39 @@
       },
       "tasks": []
     }
-  ]
+  ],
+  "known_bugs": [
+    {
+      "id": "BUG-001",
+      "title": "string",
+      "description": "string",
+      "state": "open | resolved",
+      "category": "string",
+      "workaround": "string or null",
+      "evidence": [{ "type": "code | test | build | runtime | doc", "location": "string", "detail": "string" }],
+      "first_seen_review_id": "rev-YYYYMMDD-HHMMSS",
+      "last_updated_review_id": "rev-YYYYMMDD-HHMMSS"
+    }
+  ],
+  "known_issues": [],
+  "known_limitations": []
 }
 ```
+
+### Known Bugs, Issues and Limitations
+All three arrays use the entry shape shown for `known_bugs`, with IDs `BUG-NNN`, `ISSUE-NNN` and `LIM-NNN`.
+
+| Array | What belongs there |
+| :--- | :--- |
+| `known_bugs` | A defect in the project's own behaviour: it does the wrong thing. |
+| `known_issues` | A confirmed problem that is not such a defect: environment, tooling, third-party, outdated configuration or documentation. |
+| `known_limitations` | Something the product intentionally or currently does not do, or a format or platform boundary. |
+
+- Every entry needs `evidence`. Never invent entries, and put each fact in one array only.
+- Do not add severity or risk ratings.
+- Entries are not tasks: they never count in `statistics` or `calculation`.
+- These are about the product. `review.limitations` stays for the limits of the review itself.
+- Older files without these arrays are read as empty arrays.
 
 ### Field Rules
 - `status` MUST be one of `completed`, `remaining`, `needs_verification`.
@@ -169,6 +199,7 @@
 4. **Remaining Tasks** section grouped by `category` (`- [ ] **TASK-ID: Title** — what is missing & file/module`).
 5. **Needs Verification** section (`- [ ] **Needs verification: TASK-ID: Title** — what must be checked`).
 6. **Task Dependencies** section (included only when `dependencies` exist).
-7. **Branch Breakdown** section (included when `branches[]` contains multiple local/remote branches, summarizing each branch's status and tasks).
+7. **Known Bugs**, **Known Issues** and **Known Limitations** sections (`- **ID: Title** (open/resolved) — description; workaround`), each stating plainly when empty.
+8. **Branch Breakdown** section (included when `branches[]` contains multiple local/remote branches, summarizing each branch's status and tasks).
 
 If a section has zero items, state so plainly. Do not include audit scores, health grades, or timelines.

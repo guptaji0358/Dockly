@@ -295,6 +295,7 @@
     .badge-completed { background: var(--completed-bg); color: var(--completed); border-color: var(--completed-border); }
     .badge-remaining { background: var(--remaining-bg); color: var(--remaining); border-color: var(--remaining-border); }
     .badge-needs_verification { background: var(--verify-bg); color: var(--verify); border-color: var(--verify-border); }
+    .task-card.status-known { border-left: 4px solid var(--text-muted); }
     .badge-cat { background: var(--surface-muted); color: var(--text-muted); border-color: var(--border); }
 
     .task-title { font-weight: 600; font-size: 0.96rem; }
@@ -373,7 +374,10 @@
       "categories": []
     },
     "tasks": [],
-    "branches": []
+    "branches": [],
+    "known_bugs": [],
+    "known_issues": [],
+    "known_limitations": []
   }
   </script>
   <script id="history-data" type="application/json">
@@ -444,13 +448,45 @@
         `;
       }
 
+      // Known bugs, issues and limitations. Informational: never counted in progress.
+      const knownSections = [
+        { key: "known_bugs", tab: "known_bugs", title: "Known Bugs", empty: "No known bugs recorded." },
+        { key: "known_issues", tab: "known_issues", title: "Known Issues", empty: "No known issues recorded." },
+        { key: "known_limitations", tab: "known_limitations", title: "Known Limitations", empty: "No known limitations recorded." }
+      ];
+      const tabLabel = {
+        all: "All Sections", remaining: "Remaining", needs_verification: "Needs Verification",
+        completed: "Completed", branches: "Branches", dependencies: "Dependencies",
+        known_bugs: "Known Bugs", known_issues: "Known Issues", known_limitations: "Known Limitations"
+      };
+
+      function renderKnownCard(k) {
+        const evItems = (k.evidence || []).map((e) =>
+          `<li><strong>${esc(e.type)}</strong> <code>${esc(e.location)}</code> — ${esc(e.detail)}</li>`
+        ).join("");
+        return `
+          <article class="task-card status-known">
+            <div class="task-head">
+              <span class="task-id">${esc(k.id)}</span>
+              <span class="badge badge-cat">${esc(k.state === "resolved" ? "Resolved" : "Open")}</span>
+              <span class="badge badge-cat">${esc(k.category || "General")}</span>
+              <span class="task-title">${esc(k.title)}</span>
+            </div>
+            <div class="task-desc">${esc(k.description)}</div>
+            ${k.workaround ? `<div class="task-desc"><strong>Workaround:</strong> ${esc(k.workaround)}</div>` : ""}
+            ${evItems ? `<details class="evidence-box"><summary>Evidence</summary><ul class="evidence-list">${evItems}</ul></details>` : ""}
+          </article>
+        `;
+      }
+
       function render() {
         const stats = data.statistics || {};
         const calc = data.calculation || {};
         const tasks = data.tasks || [];
         const branches = data.branches || [];
         if (branches.length && !activeBranch) activeBranch = branches[0].name;
-        const categories = Array.from(new Set(tasks.map((t) => t.category || "General")));
+        const known = knownSections.map((s) => ({ ...s, items: data[s.key] || [] }));
+        const categories = Array.from(new Set(tasks.concat(...known.map((k) => k.items)).map((t) => t.category || "General")));
 
         const filterTask = (t) => {
           if (categoryFilter !== "all" && (t.category || "General") !== categoryFilter) return false;
@@ -478,6 +514,7 @@
             <a class="nav-link" href="#sec-verify">Needs Verification <span>${stats.needs_verification_count ?? needsVerify.length}</span></a>
             <a class="nav-link" href="#sec-completed">Completed <span>${stats.completed_count ?? completed.length}</span></a>
             ${depTasks.length ? `<a class="nav-link" href="#sec-deps">Dependencies <span>${depTasks.length}</span></a>` : ""}
+            ${known.map((k) => `<a class="nav-link" href="#sec-${k.key}">${k.title} <span>${k.items.filter((i) => i.state !== "resolved").length}</span></a>`).join("")}
             <a class="nav-link" href="#sec-review">Review Info</a>
             <h2>Categories</h2>
             ${(stats.categories || []).map((c) => `
@@ -555,9 +592,9 @@
           </section>
 
           <div class="tabs">
-            ${["all", "remaining", "needs_verification", "completed", ...(branches.length ? ["branches"] : []), "dependencies"].map((tab) => `
+            ${["all", "remaining", "needs_verification", "completed", ...(branches.length ? ["branches"] : []), "dependencies", ...known.map((k) => k.tab)].map((tab) => `
               <button type="button" class="tab-btn ${activeTab === tab ? "active" : ""}" data-tab="${tab}">
-                ${tab === "all" ? "All Sections" : tab === "needs_verification" ? "Needs Verification" : tab.charAt(0).toUpperCase() + tab.slice(1)}
+                ${tabLabel[tab]}
               </button>
             `).join("")}
           </div>
@@ -660,6 +697,18 @@
               </div>
             </section>
           ` : ""}
+
+          ${known.filter((k) => showSection(k.tab)).map((k) => {
+            const items = k.items.filter(filterTask);
+            return `
+              <section class="section" id="sec-${k.key}">
+                <h2>${k.title} <span>${items.length}</span></h2>
+                <div class="task-list">
+                  ${items.length ? items.map(renderKnownCard).join("") : `<div class="empty-note">${k.items.length ? "Nothing matches the current filter." : k.empty}</div>`}
+                </div>
+              </section>
+            `;
+          }).join("")}
 
           <section class="section" id="sec-review">
             <h2>Review Information</h2>
