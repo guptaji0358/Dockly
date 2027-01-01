@@ -13,7 +13,7 @@ Item {
 
     // 0 = open at the corners' outer reach, 1 = closed in on the window
     property real pull: 0
-    readonly property bool shown: pull > 0.01
+    visible: active            // otherwise the open brackets sit on top of the title and the clock
 
     NumberAnimation on pull {
         id: closing

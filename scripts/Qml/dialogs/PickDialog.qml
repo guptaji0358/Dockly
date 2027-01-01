@@ -54,6 +54,7 @@ AppDialog {
                 color: dlg.th.text
                 verticalAlignment: Text.AlignVCenter
                 leftPadding: 4
+                rightPadding: parent.indicator.width + parent.spacing // long names must stop before the box
                 elide: Text.ElideRight
             }
         }

@@ -158,7 +158,7 @@ Item {
 
             // glowing core + guide rings of the orbit layout
             Item {
-                visible: root.mode === "orbit"
+                visible: root.mode === "orbit" && root.count > 0 // empty: the hub would sit under emptyText
                 Repeater {
                     model: root.mode === "orbit" ? 6 : 0
                     delegate: Rectangle {
