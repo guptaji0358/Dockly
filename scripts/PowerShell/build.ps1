@@ -6,7 +6,7 @@
 param([switch]$Deploy, [switch]$Native)
 Set-Location (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) # the repository root
 
-$qtRoot = 'D:\Library\Qt6'
+$qtRoot = 'E:\Tools\Frameworks\Qt' # E: is a removable drive
 # Use the newest installed Qt 6 MinGW kit and the newest MinGW compiler under Tools, so the script
 # follows what is installed instead of fixed version numbers.
 $qtKit = Get-ChildItem $qtRoot -Directory | Where-Object { $_.Name -match '^6\.\d+\.\d+$' -and (Test-Path "$($_.FullName)\mingw_64\bin\qmake.exe") } |
@@ -68,8 +68,16 @@ if ($Deploy) {
         $global:LASTEXITCODE = 0
         Set-Content $stamp $qt
     }
+    # Hashed with .NET, not Get-FileHash: Windows PowerShell started from PowerShell 7 (build.bat typed
+    # there) cannot load that command, and both sides then compare as equal, so nothing gets copied.
+    function Get-Sha256($path) {
+        $sha = [System.Security.Cryptography.SHA256]::Create()
+        $stream = [System.IO.File]::OpenRead((Convert-Path -LiteralPath $path -ErrorAction Stop))
+        try { [System.BitConverter]::ToString($sha.ComputeHash($stream)) }
+        finally { $stream.Dispose(); $sha.Dispose() }
+    }
     function Sync-IfChanged($from, $to) {
-        if (-not (Test-Path $to) -or (Get-FileHash $from).Hash -ne (Get-FileHash $to).Hash) {
+        if (-not (Test-Path $to) -or (Get-Sha256 $from) -ne (Get-Sha256 $to)) {
             try { Copy-Item $from $to -Force -ErrorAction Stop }
             catch { Write-Host "Cannot update $to - close the running Dockly.exe and run again."; exit 1 }
             Write-Host "updated $to"
