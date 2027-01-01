@@ -9,3 +9,5 @@
 - `AppCore::openFoldersAsTabs` (setting `folderTabs`, on) applies to every collection launch.
 - Daily group: settings `dailyCollection` (collection menu, key G) and `dailyHotkey` (Settings, General).
 - Not tried by hand: real context menus, the hotkey press, the menu row.
+- Folders tab (2027-01-01): `LH::Folder` (6, key "folder"). Directories added by drop, Explorer or "Add Folder" go
+  there; `Database` moves existing non-network folder documents on open. Files stay Documents.
