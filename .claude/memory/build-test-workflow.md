@@ -111,7 +111,8 @@ folder, scanner tests, dynamic software names.
 
 ## Qt moved; MSVC trial (2026-12-31)
 
-- Qt is at `E:\Tools\Frameworks\Qt` with MSVC kits only; `build.ps1` still needs a MinGW kit under `D:\Library\Qt6`, so it cannot run.
+- Qt is at `E:\Tools\Frameworks\Qt` (removable drive). Since 2027-01-01 it has `6.12.1\mingw_64` and `Tools\mingw1510_64`, and `build.ps1` points there, so `build.bat` works again (paths elsewhere in this file are older).
 - A scratch MSVC 2022 / Qt 6.12.1 CMake build works for `DocklyApp.dll`, the Rust DLL and the tests with `CMAKE_CXX_FLAGS` including `/DNOMINMAX` (needed by `gamepad.cpp`, `perfmonitor.cpp`).
 - The `Dockly.exe` stub does not link under MSVC (`-static -mwindows` in `scripts/Cpp/CMakeLists.txt`); reuse a MinGW-built stub.
 - UI checks without screen control: `--uiscript "wait:ms;click:x,y;right:x,y;shot:file;quit"` with `LH_DATA_DIR`; coordinates are screenshot pixels, no keyboard or drag steps.
+- `Sync-IfChanged` in `build.ps1` hashes with .NET on purpose: Windows PowerShell 5.1 started from PowerShell 7 cannot load `Get-FileHash`, which made the copy skip silently (fixed 2027-01-01).
