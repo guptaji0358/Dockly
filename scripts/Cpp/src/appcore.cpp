@@ -728,8 +728,13 @@ QString AppCore::addItem(int category, const QString &nameIn, const QString &tar
 QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QString &targetIn, const QString &args,
                                  const QString &installDir)
 {
-    const auto cat = LH::Category(category);
+    auto cat = LH::Category(category);
     QString target = cat == LH::Web ? normalizeUrl(targetIn) : QDir::toNativeSeparators(targetIn.trimmed());
+    if (cat == LH::Document && !onNetwork(target)) {
+        const QFileInfo fi(target);
+        if (fi.isDir() && !fi.isShortcut())
+            cat = LH::Folder;
+    }
     if (cat == LH::Collection)
         target.clear();
     else if (target.isEmpty())
@@ -1106,6 +1111,8 @@ QString AppCore::subtitleFor(const Item &it) const
         return QStringLiteral("%1 item(s)").arg(it.memberCount);
     case LH::Software:
         return QStringLiteral("Application");
+    case LH::Folder:
+        return QStringLiteral("Folder");
     default: {
         const QFileInfo fi(it.target);
         return fi.suffix().isEmpty() ? QStringLiteral("File") : fi.suffix().toUpper();
@@ -1401,7 +1408,8 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
         tagged = true;
         struct Cat { const char *key, *alias, *hint; int cat; };
         static const Cat cats[] = {{"software", "apps", "Installed programs", LH::Software},
-                                   {"documents", "docs", "Files and folders", LH::Document},
+                                   {"documents", "docs", "Files", LH::Document},
+                                   {"folders", "folder", "Folders", LH::Folder},
                                    {"entertainment", "media", "Music, video, games", LH::Entertainment},
                                    {"web", "links", "Websites and shortcuts", LH::Web},
                                    {"collections", "workspaces", "Groups of items", LH::Collection}};
@@ -1560,6 +1568,8 @@ QString AppCore::addDroppedItem(const QString &raw, int hintCategory, bool *isNe
         // a folder called "songs.mp3" is still a folder
         const QString ext = fi.isDir() && !fi.isShortcut() ? QString() : fi.suffix().toLower();
         cat = LH::Category(dn_drop_category(Rust::units(ext), Rust::length(ext), hintCategory));
+        if (cat == LH::Document && fi.isDir() && !fi.isShortcut())
+            cat = LH::Folder; // folders have a tab of their own
         norm = Item::normalizedTarget(QDir::toNativeSeparators(path));
     }
     *isNew = m_db.findByNorm(cat, norm).isEmpty();

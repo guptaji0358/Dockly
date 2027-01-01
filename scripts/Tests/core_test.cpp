@@ -1044,7 +1044,7 @@ private slots:
         dot.close();
         QCOMPARE(core->addDropped({d + "/songs.mp3", d + "/.gitignore"}), 2);
         auto named = [&](const QString &needle) {
-            return core->itemInfo(core->queryIds(LH::ModeCategory, LH::Document, needle, {}).value(0));
+            return core->itemInfo(core->queryIds(LH::ModeCategory, LH::AllCategories, needle, {}).value(0));
         };
         QCOMPARE(named("songs.mp3").value("name").toString(), QString("songs.mp3")); // a folder, not media
         QCOMPARE(named(".gitignore").value("name").toString(), QString(".gitignore"));
@@ -3078,6 +3078,26 @@ private slots:
         QVERIFY(rep.apps.isEmpty());
         QCOMPARE(rep.shellEntries, 0);
         QCOMPARE(rep.rejected.size(), 0);
+    }
+    // Folders have a category (and tab) of their own; files stay documents.
+    void foldersGetTheirOwnCategory()
+    {
+        QTemporaryDir dir;
+        QVERIFY(QDir(dir.path()).mkdir("pics"));
+        QFile file(dir.filePath("note.txt"));
+        QVERIFY(file.open(QIODevice::WriteOnly));
+        file.close();
+        core->addDropped({dir.filePath("pics"), file.fileName()}, -1);
+        const QStringList folders = core->queryIds(LH::ModeCategory, LH::Folder, {}, {});
+        QVERIFY(folders.size() >= 1);
+        QCOMPARE(core->addItem(LH::Document, {}, dir.filePath("pics")),
+                 core->addItem(LH::Folder, {}, dir.filePath("pics")));
+        const QString doc = core->addItem(LH::Document, {}, file.fileName());
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::Document, {}, {}).contains(doc));
+        QVERIFY(!folders.contains(doc));
+        for (const QString &id : core->queryIds(LH::ModeCategory, LH::Folder, {}, {}) + QStringList{doc})
+            core->removeItem(id);
+        QCOMPARE(Item::categoryFromKey(Item::categoryKey(LH::Folder)), LH::Folder);
     }
 };
 

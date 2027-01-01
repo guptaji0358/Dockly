@@ -54,6 +54,7 @@ ApplicationWindow {
         {icon: "software", name: "Software", full: "Software Hub"},
         {icon: "web", name: "Browsers", full: "Browsers"},
         {icon: "documents", name: "Documents", full: "Documents Hub"},
+        {icon: "collections", name: "Folders", full: "Folders Hub"},
         {icon: "entertainment", name: "Entertainment", full: "Entertainment Hub"},
         {icon: "web", name: "Web", full: "Web Shortcuts"},
         {icon: "collections", name: "Collections", full: "Collections"},
@@ -67,7 +68,8 @@ ApplicationWindow {
     readonly property var searchTags: [
         {key: "software", alias: "apps", cat: LH.Software, hint: "Installed programs"},
         {key: "browsers", alias: "browser", cat: LH.Browser, hint: "Installed web browsers"},
-        {key: "documents", alias: "docs", cat: LH.Document, hint: "Files and folders"},
+        {key: "documents", alias: "docs", cat: LH.Document, hint: "Files"},
+        {key: "folders", alias: "folder", cat: LH.Folder, hint: "Folders"},
         {key: "entertainment", alias: "media", cat: LH.Entertainment, hint: "Music, video, games"},
         {key: "web", alias: "links", cat: LH.Web, hint: "Websites and shortcuts"},
         {key: "collections", alias: "workspaces", cat: LH.Collection, hint: "Groups of cards"}
@@ -83,8 +85,8 @@ ApplicationWindow {
         userTags.filter(t => !searchTags.some(c => c.key === t.tag || c.alias === t.tag))
                 .map(t => ({key: t.tag, alias: "", cat: -1, tag: true, hint: "Tag  ·  " + t.count + " item(s)"})))
 
-    // Ctrl+1..9 -> tab index. Ctrl+1..8 keep their old tabs; Ctrl+9 is the new Browsers tab.
-    readonly property var shortcutTabs: [0, 1, 3, 4, 5, 6, 8, 9, 2]
+    // Ctrl+1..9 -> tab index. Ctrl+1..8 keep their old pages; Ctrl+9 is the Browsers tab.
+    readonly property var shortcutTabs: [0, 1, 3, 5, 6, 7, 9, 10, 2]
 
     // ---- actions shared by every page ---------------------------------
 
@@ -167,6 +169,11 @@ ApplicationWindow {
             itemDialog.openAddTarget(category, files[0], "") // one file: offer name + icon first
         else if (files.length > 1)
             core.addFiles(category, files) // several: added directly, icons via Edit
+    }
+    function addFolder() {
+        const dir = core.pickFolder("Add Folder")
+        if (dir !== "")
+            itemDialog.openAddTarget(LH.Folder, dir, "")
     }
     function addSoftware() { softwareDialog.openPicker(LH.Software) }
     function addBrowsers() { softwareDialog.openPicker(LH.Browser) }
@@ -612,13 +619,14 @@ ApplicationWindow {
         Loader { active: win.keep(1); sourceComponent: CategoryPage { host: win; category: LH.Software } }
         Loader { active: win.keep(2); sourceComponent: CategoryPage { host: win; category: LH.Browser } }
         Loader { active: win.keep(3); sourceComponent: CategoryPage { host: win; category: LH.Document } }
-        Loader { active: win.keep(4); sourceComponent: CategoryPage { host: win; category: LH.Entertainment } }
-        Loader { active: win.keep(5); sourceComponent: CategoryPage { host: win; category: LH.Web } }
-        Loader { active: win.keep(6); sourceComponent: CollectionsPage { host: win } }
-        Loader { active: win.keep(7); sourceComponent: DeckTabsPage { host: win } }
-        Loader { active: win.keep(8); sourceComponent: SitesPage { host: win } }
-        Loader { active: win.keep(9); sourceComponent: ConnectorsPage { host: win } }
-        Loader { active: win.keep(10); sourceComponent: SettingsPage { host: win } }
+        Loader { active: win.keep(4); sourceComponent: CategoryPage { host: win; category: LH.Folder } }
+        Loader { active: win.keep(5); sourceComponent: CategoryPage { host: win; category: LH.Entertainment } }
+        Loader { active: win.keep(6); sourceComponent: CategoryPage { host: win; category: LH.Web } }
+        Loader { active: win.keep(7); sourceComponent: CollectionsPage { host: win } }
+        Loader { active: win.keep(8); sourceComponent: DeckTabsPage { host: win } }
+        Loader { active: win.keep(9); sourceComponent: SitesPage { host: win } }
+        Loader { active: win.keep(10); sourceComponent: ConnectorsPage { host: win } }
+        Loader { active: win.keep(11); sourceComponent: SettingsPage { host: win } }
     }
 
     // ---- floating detail panel ---------------------------------------------------------
@@ -766,7 +774,7 @@ ApplicationWindow {
                 items.push(drop.text.trim())
             }
             // the tab you're on hints where files of an unknown type go
-            const hints = [-1, LH.Software, -1, LH.Document, LH.Entertainment, LH.Web, -1, -1, -1, -1, -1]
+            const hints = [-1, LH.Software, -1, LH.Document, -1, LH.Entertainment, LH.Web, -1, -1, -1, -1, -1]
             core.addDropped(items, hints[win.tab])
         }
     }

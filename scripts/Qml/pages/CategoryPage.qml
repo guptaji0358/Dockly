@@ -2,7 +2,7 @@ import QtQuick
 import QtQuick.Layouts
 import LH
 
-// One hub: Software, Documents, Entertainment or Web Shortcuts.
+// One hub: Software, Documents, Folders, Entertainment or Web Shortcuts.
 Item {
     id: page
     property var host
@@ -23,12 +23,14 @@ Item {
     readonly property string title: category === LH.Software ? "Software Hub"
                                   : category === LH.Browser ? "Browsers Hub"
                                   : category === LH.Document ? "Documents Hub"
+                                  : category === LH.Folder ? "Folders Hub"
                                   : category === LH.Entertainment ? "Entertainment Hub" : "Web Shortcuts"
     readonly property string empty: category === LH.Software
         ? "No programs added yet.\nClick \"Add Software\" to pick from the detected programs or browse for an .exe."
         : category === LH.Browser
         ? "No browsers added yet.\nClick \"Add Browser\" to pick from the browsers found by a scan or browse for an .exe."
         : category === LH.Document ? "No documents yet.\nClick \"Add Document\" to pin files here."
+        : category === LH.Folder ? "No folders yet.\nClick \"Add Folder\", drop a folder here or use \"Add to Dockly\" in File Explorer."
         : category === LH.Entertainment ? "No media yet.\nClick \"Add Media\" to add videos, music or images."
         : "No shortcuts yet.\nClick \"Add URL\" to pin a website."
 
@@ -69,6 +71,7 @@ Item {
                 text: page.category === LH.Software ? "Add Software"
                     : page.category === LH.Browser ? "Add Browser"
                     : page.category === LH.Document ? "Add Document"
+                    : page.category === LH.Folder ? "Add Folder"
                     : page.category === LH.Entertainment ? "Add Media" : "Add URL"
                 onClicked: {
                     if (page.category === LH.Web)
@@ -77,6 +80,8 @@ Item {
                         page.host.addSoftware()
                     else if (page.category === LH.Browser)
                         page.host.addBrowsers()
+                    else if (page.category === LH.Folder)
+                        page.host.addFolder()
                     else
                         page.host.addFiles(page.category)
                 }

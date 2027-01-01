@@ -14,6 +14,7 @@ QString Item::categoryKey(LH::Category c)
     case LH::Web: return QStringLiteral("web");
     case LH::Collection: return QStringLiteral("collection");
     case LH::Browser: return QStringLiteral("browser");
+    case LH::Folder: return QStringLiteral("folder");
     default: return QStringLiteral("software");
     }
 }
@@ -25,6 +26,7 @@ LH::Category Item::categoryFromKey(const QString &key)
     if (key == QLatin1String("web")) return LH::Web;
     if (key == QLatin1String("collection")) return LH::Collection;
     if (key == QLatin1String("browser")) return LH::Browser;
+    if (key == QLatin1String("folder")) return LH::Folder;
     return LH::Software;
 }
 
@@ -37,6 +39,7 @@ QString Item::categoryLabel(LH::Category c)
     case LH::Web: return QStringLiteral("Web");
     case LH::Collection: return QStringLiteral("Collection");
     case LH::Browser: return QStringLiteral("Browser");
+    case LH::Folder: return QStringLiteral("Folder");
     default: return QString();
     }
 }

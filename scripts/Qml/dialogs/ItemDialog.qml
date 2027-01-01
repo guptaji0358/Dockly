@@ -90,7 +90,7 @@ AppDialog {
         visible: dlg.category !== LH.Collection
         Field {
             id: targetField
-            placeholderText: dlg.category === LH.Web ? "https://example.com" : "Choose a file..."
+            placeholderText: dlg.category === LH.Web ? "https://example.com" : (dlg.category === LH.Folder ? "Choose a folder..." : "Choose a file...")
             onAccepted: save.clicked()
             onEditingFinished: dlg.previewTarget = text
         }
@@ -98,7 +98,8 @@ AppDialog {
             text: "Browse..."
             visible: dlg.isFile
             onClicked: {
-                const f = core.pickFiles("Choose file", core.fileFilter(dlg.category), false)
+                const f = dlg.category === LH.Folder ? [core.pickFolder("Choose folder")].filter(p => p !== "")
+                                   : core.pickFiles("Choose file", core.fileFilter(dlg.category), false)
                 if (f.length > 0) {
                     targetField.text = f[0]
                     dlg.previewTarget = f[0]

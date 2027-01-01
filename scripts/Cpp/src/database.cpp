@@ -1,4 +1,6 @@
 #include "database.h"
+
+#include <QFileInfo>
 #include "browserdiscovery.h"
 
 #include <algorithm>
@@ -77,6 +79,28 @@ bool Database::open(const QString &dir)
             mark.addBindValue(engine);
             mark.addBindValue(id);
             mark.exec();
+        }
+    }
+    // Folders saved as documents before the Folders tab existed move there (1 = Document, 6 = Folder).
+    // Network paths are left alone so that opening the library never waits on a share.
+    {
+        QSqlQuery scan(l);
+        QStringList found;
+        if (scan.exec("SELECT id,target FROM items WHERE category=1")) {
+            while (scan.next()) {
+                const QString target = scan.value(1).toString();
+                if (target.startsWith(QLatin1String("\\\\")))
+                    continue;
+                const QFileInfo fi(target);
+                if (fi.isDir() && !fi.isShortcut())
+                    found << scan.value(0).toString();
+            }
+        }
+        QSqlQuery move(l);
+        move.prepare("UPDATE items SET category=6 WHERE id=?");
+        for (const QString &id : std::as_const(found)) {
+            move.addBindValue(id);
+            move.exec();
         }
     }
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_cat ON items(category, name COLLATE NOCASE)");
