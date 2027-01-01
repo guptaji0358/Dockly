@@ -34,9 +34,9 @@ Item {
         const out = []
         if (mode === "strip") {
             for (let i = 0; i < n; ++i)
-                out.push({x: i * (tw + 8), y: 0, R: 0, a: 0, dir: 0})
+                out.push({x: i * (tw + 1), y: 0, R: 0, a: 0, dir: 0})
         } else if (mode === "hex") {
-            const sz = tr + 6
+            const sz = tr + 1
             const dirs = [[1, 0], [1, -1], [0, -1], [-1, 0], [-1, 1], [0, 1]]
             const cells = [[0, 0]]
             for (let k = 1; cells.length < n; ++k) {
@@ -53,20 +53,29 @@ Item {
                 out.push({x: sz * Math.sqrt(3) * (q + r / 2), y: sz * 1.5 * r, R: 0, a: 0, dir: 0})
             }
         } else {
-            const pitch = tw * 1.12
-            let ring = 0, placed = 0
-            while (placed < n) {
-                const R = tr * 2.5 + ring * (tr * 2.15)
-                const cap = Math.max(3, Math.floor(2 * Math.PI * R / pitch))
-                const take = Math.min(cap, n - placed)
+            // Rings turn against each other, so any two tiles can pass at any angle: keep their centres
+            // further apart than a tile is tall (2 * tr), along a ring and between rings.
+            const radii = [], caps = []
+            let room = 0
+            while (room < n) {
+                const R = tr * (2.6 + radii.length * 2.2)
+                radii.push(R)
+                caps.push(Math.floor(Math.PI / Math.asin(tr * 1.05 / R)))
+                room += caps[caps.length - 1]
+            }
+            // share the items out by capacity, so every ring is a complete, even circle
+            let placed = 0, before = 0
+            for (let ring = 0; ring < radii.length; ++ring) {
+                before += caps[ring]
+                const take = Math.round(n * before / room) - placed
+                const R = radii[ring]
                 const dir = ring % 2 === 0 ? 1 : -1
-                const a0 = -Math.PI / 2 + ring * 0.5
+                const a0 = -Math.PI / 2 + (ring % 2) * Math.PI / take
                 for (let j = 0; j < take; ++j) {
                     const a = a0 + 2 * Math.PI * j / take
                     out.push({x: R * Math.cos(a), y: R * Math.sin(a), R: R, a: a, dir: dir / (1 + ring * 0.35)})
                 }
                 placed += take
-                ++ring
             }
         }
         pts = out
@@ -91,14 +100,18 @@ Item {
             return
         }
         let x0 = -tr, x1 = tr, y0 = -tr, y1 = tr
-        const orbit = mode === "orbit"
         for (const p of pts) {
-            const reach = orbit ? 0 : 0
-            x0 = Math.min(x0, p.x - tw / 2 - reach); x1 = Math.max(x1, p.x + tw / 2 + reach)
-            y0 = Math.min(y0, p.y - tr); y1 = Math.max(y1, p.y + tr)
+            // an orbit tile travels its whole ring, so fit the ring rather than where it starts;
+            // this also keeps the hub and guide circles centred and uncut
+            const orbit = mode === "orbit"
+            const px = orbit ? p.R : p.x, py = orbit ? p.R : p.y
+            const nx = orbit ? -p.R : p.x, ny = orbit ? -p.R : p.y
+            x0 = Math.min(x0, nx - tw / 2); x1 = Math.max(x1, px + tw / 2)
+            y0 = Math.min(y0, ny - tr); y1 = Math.max(y1, py + tr)
         }
-        const bw = x1 - x0 + 60, bh = y1 - y0 + 60
-        const s = Math.max(0.3, Math.min(width / bw, height / bh, 1.1))
+        const pad = mode === "orbit" ? 24 : 60
+        const bw = x1 - x0 + pad, bh = y1 - y0 + pad
+        const s = Math.max(mode === "orbit" ? 0.15 : 0.3, Math.min(width / bw, height / bh, 1.1))
         fitting = Fx.animated
         world.scale = s
         world.x = width / 2 - (x0 + x1) / 2 * s
@@ -160,24 +173,21 @@ Item {
             Item {
                 visible: root.mode === "orbit" && root.count > 0 // empty: the hub would sit under emptyText
                 Repeater {
-                    model: root.mode === "orbit" ? 6 : 0
+                    // one guide circle for each ring in use
+                    model: root.mode === "orbit" ? root.pts.map(p => p.R).filter((R, i, all) => R > 0 && all.indexOf(R) === i) : []
                     delegate: Rectangle {
-                        required property int index
-                        readonly property real r: root.tr * 2.5 + index * (root.tr * 2.15)
-                        x: -r; y: -r; width: r * 2; height: r * 2
-                        radius: r
+                        required property real modelData
+                        x: -modelData; y: -modelData; width: modelData * 2; height: modelData * 2
+                        radius: modelData
                         color: "transparent"
                         border.width: 1
-                        border.color: Qt.rgba(core.theme.accent.r, core.theme.accent.g, core.theme.accent.b, 0.10)
-                        visible: root.pts.length > 0 && r < (root.pts.reduce((m, p) => Math.max(m, p.R), 0) + 1)
+                        border.color: Qt.rgba(core.theme.accent.r, core.theme.accent.g, core.theme.accent.b, 0.16)
                     }
                 }
                 Rectangle {
-                    x: -root.tr * 1.5; y: -root.tr * 1.5; width: root.tr * 3; height: root.tr * 3
+                    x: -root.tr * 1.35; y: -root.tr * 1.35; width: root.tr * 2.7; height: root.tr * 2.7
                     radius: width / 2
-                    color: Qt.rgba(core.theme.accent.r, core.theme.accent.g, core.theme.accent.b, 0.07)
-                    border.width: 2
-                    border.color: Qt.rgba(core.theme.accent.r, core.theme.accent.g, core.theme.accent.b, 0.35)
+                    color: Qt.rgba(core.theme.accent.r, core.theme.accent.g, core.theme.accent.b, 0.12)
                     Column {
                         anchors.centerIn: parent
                         spacing: 2
@@ -232,7 +242,7 @@ Item {
                 root.fitting = false
                 root.userMoved = true
                 const f = event.angleDelta.y > 0 ? 1.12 : 1 / 1.12
-                const ns = Math.max(0.25, Math.min(2.6, world.scale * f))
+                const ns = Math.max(0.15, Math.min(2.6, world.scale * f))
                 const px = point.position.x, py = point.position.y
                 const wx = (px - world.x) / world.scale, wy = (py - world.y) / world.scale
                 world.scale = ns
@@ -276,7 +286,7 @@ Item {
                             }
                             root.userMoved = true
                             root.fitting = true
-                            const ns = Math.max(0.25, Math.min(2.6, world.scale * (zb.modelData.k === "in" ? 1.25 : 0.8)))
+                            const ns = Math.max(0.15, Math.min(2.6, world.scale * (zb.modelData.k === "in" ? 1.25 : 0.8)))
                             const cx = canvas.width / 2, cy = canvas.height / 2
                             const wx = (cx - world.x) / world.scale, wy = (cy - world.y) / world.scale
                             world.scale = ns
