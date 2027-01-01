@@ -98,7 +98,7 @@ Item {
         // outer halo
         ShapePath {
             strokeWidth: 6
-            strokeColor: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.20 * root.lit + (Fx.haloGlow ? 0.06 : 0))
+            strokeColor: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.20 * root.lit)
             fillColor: "transparent"
             joinStyle: ShapePath.RoundJoin
             startX: root.hexW / 2; startY: -1
@@ -111,8 +111,7 @@ Item {
         }
         // glass body
         ShapePath {
-            strokeWidth: 1.5 + root.lit
-            strokeColor: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, 0.45 + 0.55 * root.lit)
+            strokeColor: "transparent"
             joinStyle: ShapePath.RoundJoin
             fillGradient: LinearGradient {
                 y1: 0; y2: root.hexH
@@ -136,12 +135,13 @@ Item {
     }
 
     // icon and label are centred together on the hexagon's middle, where it is widest
-    readonly property real labelGap: 8
+    readonly property bool compact: radius < 60     // small tiles (the Recent strip)
+    readonly property real labelGap: Math.round(radius * 0.05)
 
     // icon (moves against the tilt for parallax depth)
     Item {
         id: iconBox
-        readonly property real sz: root.radius * 0.78
+        readonly property real sz: root.radius * (root.compact ? 0.88 : 0.98)
         width: sz
         height: sz
         x: Math.round((root.hexW - sz) / 2 - (Fx.tilt ? root.mx * 7 * root.t : 0))
@@ -169,18 +169,14 @@ Item {
         id: label
         text: root.name
         color: root.th.text
-        font.pixelSize: root.radius < 60 ? 11 : 13
+        font.pixelSize: root.compact ? 11 : 13
         font.weight: Font.DemiBold
-        // shrink the font until the label fits two lines inside the hexagon's lower, tapering half
-        fontSizeMode: Text.Fit
-        minimumPixelSize: 7
+        // one line at a fixed, readable size that elides, so the icon gets the room
         horizontalAlignment: Text.AlignHCenter
-        verticalAlignment: Text.AlignTop
-        wrapMode: Text.WrapAtWordBoundaryOrAnywhere
-        maximumLineCount: 2
+        wrapMode: Text.NoWrap
+        maximumLineCount: 1
         elide: Text.ElideRight
-        width: root.hexW * 0.62
-        height: root.radius * 0.42
+        width: root.hexW * 0.76
         x: (root.hexW - width) / 2
         y: iconBox.y + iconBox.sz + root.labelGap
     }
@@ -192,8 +188,6 @@ Item {
         x: root.hexW / 2 - 4
         y: root.hexH - 13
         color: root.accent
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.7)
     }
 
     // favourite mark / toggle
