@@ -179,7 +179,13 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     QCommandLineOption nativeReport("native-report", "Write hardware and memory information as JSON to this file and exit (diagnostics; includes device ids).", "file");
     cli.addOption(nativeReport);
 #endif
+    cli.addPositionalArgument("paths", "Files, folders or links to add to Dockly (File Explorer sends these).", "[paths...]");
     cli.process(app);
+
+    // made absolute here: the Dockly that receives them has another working folder
+    QStringList incoming;
+    for (const QString &arg : cli.positionalArguments())
+        incoming << (arg.contains(QLatin1String("://")) ? arg : QFileInfo(arg).absoluteFilePath());
 
 #ifdef DOCKLY_NATIVE
     // answered before the single-instance check: it only reads the machine and touches no profile
@@ -211,10 +217,14 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
             QLocalSocket probe;
             probe.connectToServer(instanceKey);
             if (probe.waitForConnected(250)) { // someone is there: never open a second copy
-                if (!cli.isSet(minimized)) {
-                    probe.write("show\n");
+                // "add <base64 path>" lines closed by "go", or just "show"
+                for (const QString &path : incoming)
+                    probe.write("add " + path.toUtf8().toBase64() + '\n');
+                if (!incoming.isEmpty() || !cli.isSet(minimized)) {
+                    probe.write(incoming.isEmpty() ? "show\n" : "go\n");
                     probe.waitForBytesWritten(500);
-                    probe.waitForReadyRead(5000);
+                    // the running copy may still be loading: paths are worth a longer wait
+                    probe.waitForReadyRead(incoming.isEmpty() ? 5000 : 30000);
                 }
                 return 0;
             }
@@ -374,6 +384,25 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
     });
     applyHotkey();
 
+    // the daily group: one shortcut opens everything in the chosen collection
+    GlobalHotkey dailyHotkey(0x4447); // "DG"
+    auto applyDailyHotkey = [&dailyHotkey, core] {
+        const QString seq = core->settings()->text("dailyHotkey");
+        if (!dailyHotkey.setSequence(seq))
+            core->message(QStringLiteral("The daily group shortcut %1 is taken by another program. Change it in Settings.").arg(seq),
+                          LH::AttentionMessage);
+    };
+    QObject::connect(&dailyHotkey, &GlobalHotkey::triggered, core, [core] {
+        if (core->launchAll(core->settings()->text("dailyCollection")) == 0)
+            core->message(QStringLiteral("No daily group to open. Right-click a collection and choose \"Daily group\"."),
+                          LH::AttentionMessage);
+    });
+    QObject::connect(core->settings(), &AppSettings::changed, &app, [applyDailyHotkey](const QString &k) {
+        if (k == QLatin1String("dailyHotkey"))
+            applyDailyHotkey();
+    });
+    applyDailyHotkey();
+
     // the quick launcher: a type-to-launch box over whatever you are doing, opened by its own system-wide shortcut
     auto *launcherWin = qobject_cast<QQuickWindow *>(engine.rootObjects().at(2));
     launcherWin->setPersistentSceneGraph(false);
@@ -403,19 +432,53 @@ extern "C" __declspec(dllexport) int dockly_main(int argc, char *argv[])
             QMetaObject::invokeMethod(win, "launch", Q_ARG(QVariant, id));
     });
 
-    const auto answerInstances = [&instanceServer, core, revealDock] {
-        while (QLocalSocket *c = instanceServer.nextPendingConnection()) {
+    const auto addIncoming = [core, revealDock](const QStringList &paths) {
+        if (paths.isEmpty())
+            return;
+        core->addDropped(paths);
+        if (core->settings()->boolean("dockEnabled"))
+            revealDock();
+    };
+    const auto readInstance = [core, revealDock, addIncoming](QLocalSocket *c) {
+        while (c->canReadLine()) {
+            const QByteArray line = c->readLine().trimmed();
+            QStringList paths = c->property("paths").toStringList();
+            if (line.startsWith("add ")) {
+                paths << QString::fromUtf8(QByteArray::fromBase64(line.mid(4)));
+                c->setProperty("paths", paths);
+                continue;
+            }
+            c->setProperty("paths", QStringList());
+            if (line == "go")
+                addIncoming(paths);
+            else if (line == "show" && core->settings()->boolean("dockEnabled"))
+                revealDock(); // OFF: do nothing
             c->write("ok\n");
             c->flush();
             c->disconnectFromServer();
-            c->deleteLater();
-            if (core->settings()->boolean("dockEnabled"))
-                revealDock(); // OFF: do nothing
+        }
+    };
+    const auto answerInstances = [&instanceServer, readInstance, addIncoming, win] {
+        while (QLocalSocket *c = instanceServer.nextPendingConnection()) {
+            QObject::connect(c, &QLocalSocket::readyRead, win, [c, readInstance] { readInstance(c); });
+            // a sender that gave up waiting has still delivered its paths
+            QObject::connect(c, &QLocalSocket::disconnected, win, [c, readInstance, addIncoming] {
+                readInstance(c);
+                addIncoming(c->property("paths").toStringList());
+                c->deleteLater();
+            });
+            readInstance(c);
+            if (c->state() == QLocalSocket::UnconnectedState) {
+                addIncoming(c->property("paths").toStringList());
+                c->setProperty("paths", QStringList());
+                c->deleteLater();
+            }
         }
     };
     QObject::connect(&instanceServer, &QLocalServer::newConnection, win, answerInstances);
     // connections made during loading were signalled before anyone listened: serve them now
     QTimer::singleShot(0, win, answerInstances);
+    QTimer::singleShot(0, win, [addIncoming, incoming] { addIncoming(incoming); });
 
     const bool diagnostics = cli.isSet(page) || cli.isSet(ring) || cli.isSet(dialog) || cli.isSet(window) || cli.isSet(uiScript);
     if (cli.isSet(dockShot)) {

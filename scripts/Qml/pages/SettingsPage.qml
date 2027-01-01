@@ -115,6 +115,16 @@ Item {
                     iconName: "settings"
                     SettingCheck { key: "startWithWindows"; iconName: "power"; text: "Start with Windows" }
                     SettingCheck { key: "minimizeToTray"; iconName: "tray"; text: "Minimize to system tray" }
+                    SettingCheck { key: "explorerMenu"; iconName: "open"; text: "File Explorer: \"Add to Dockly\" in right-click and Send to" }
+                    SettingCheck { key: "folderTabs"; iconName: "columns"; text: "Open a collection's folders as tabs of one window" }
+                    SettingCombo {
+                        key: "dailyHotkey"; iconName: "keyboard"; label: "Daily group shortcut"
+                        options: [{text: "None", value: ""}, {text: "Ctrl + Alt + O", value: "Ctrl+Alt+O"},
+                                  {text: "Ctrl + Alt + W", value: "Ctrl+Alt+W"}, {text: "Ctrl + Shift + O", value: "Ctrl+Shift+O"}]
+                    }
+                    SettingHint {
+                        text: "To choose the daily group, right-click a collection and pick \"Daily group\"."
+                    }
                     SettingCombo {
                         key: "defaultTab"; iconName: "home"; label: "Default tab"
                         options: [{text: "Home", value: "home", icon: "home"}, {text: "Software", value: "software", icon: "software"},

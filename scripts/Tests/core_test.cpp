@@ -1,3 +1,4 @@
+#include "shellintegration.h"
 #include "appcore.h"
 #include "httpfetch.h"
 #include <QBuffer>
@@ -60,6 +61,27 @@ class CoreTest : public QObject
     }
 
 private slots:
+    void explorerEntriesAreAddedAndRemoved()
+    {
+        const QString key = QStringLiteral("HKEY_CURRENT_USER\\Software\\DocklyTest-shell");
+        QTemporaryDir sendTo;
+        const QString exe = QCoreApplication::applicationFilePath();
+        QVERIFY(ShellIntegration::apply(true, exe, key, sendTo.path()));
+        QSettings added(key, QSettings::NativeFormat);
+        for (const char *type : {"*", "Directory"}) {
+            const QString verb = QLatin1String(type) + QStringLiteral("/shell/Dockly");
+            QCOMPARE(added.value(verb + "/MUIVerb").toString(), QStringLiteral("Add to Dockly"));
+            QCOMPARE(added.value(verb + "/command/.").toString(),
+                     QStringLiteral("\"%1\" \"%2\"").arg(QDir::toNativeSeparators(exe), QStringLiteral("%1")));
+        }
+        QVERIFY(QFile::exists(sendTo.filePath("Dockly.lnk")));
+        QVERIFY(ShellIntegration::apply(false, exe, key, sendTo.path()));
+        added.sync();
+        QVERIFY(!added.contains("*/shell/Dockly/MUIVerb"));
+        QVERIFY(!added.contains("Directory/shell/Dockly/MUIVerb"));
+        QVERIFY(!QFile::exists(sendTo.filePath("Dockly.lnk")));
+        QSettings(QStringLiteral("HKEY_CURRENT_USER\\Software"), QSettings::NativeFormat).remove("DocklyTest-shell");
+    }
     // The Rust keys and tags (native/src/item.rs) must equal what the Qt code produced before:
     // they are stored in library.db.
     void rustItemTextMatchesQt()

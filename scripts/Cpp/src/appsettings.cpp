@@ -24,6 +24,10 @@ QVariantMap AppSettings::defaults()
         {"launcherPos", ""},     // where the box opens, "x,y" as fractions of the work area (set by dragging it); empty = top centre
         {"workspaceDelay", 400},  // ms between the items of a collection launched together; 0 = all at once
         {"startupWorkspace", ""}, // id of a collection launched when Dockly starts; empty = none
+        {"folderTabs", true},     // folders of a collection open as tabs of one File Explorer window
+        {"dailyCollection", ""},  // id of the collection that dailyHotkey opens
+        {"dailyHotkey", ""},      // system-wide shortcut for it; empty = none
+        {"explorerMenu", false},  // "Add to Dockly" in File Explorer's right-click and Send to menus
         {"recentEnabled", true},
         {"maxRecent", 12},
         {"confirmDelete", true},

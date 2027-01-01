@@ -308,6 +308,8 @@ private:
     void syncRunning();                                       // tells RunningApps which programs to look for
     int launchImpl(const QString &id, bool focusIfRunning);
     int openItem(const QString &id, bool focusIfRunning);
+    int openFoldersAsTabs(QStringList *queue);
+    void applyExplorerMenu();
     int openWorkspace(const QString &collectionId, bool quiet); // quiet: the one run at startup
     bool m_inWorkspace = false;
     bool m_batching = false; // several items are being added: changed() waits

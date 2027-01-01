@@ -7,6 +7,8 @@
 #include <vector>
 #include "browserdiscovery.h"
 #include "connectors.h"
+#include "explorertabs.h"
+#include "shellintegration.h"
 #include "httpfetch.h"
 #include "iconpack.h"
 #include "pyhelper.h"
@@ -334,6 +336,8 @@ AppCore::AppCore(QObject *parent)
     connect(m_settings, &AppSettings::changed, this, [this](const QString &key) {
         if (key == "startWithWindows") {
             applyStartWithWindows();
+        } else if (key == "explorerMenu") {
+            applyExplorerMenu();
         } else if (key == "maxRecent" || key == "recentEnabled") {
             m_db.trimRecents(m_settings->integer("maxRecent"));
             changed();
@@ -495,6 +499,8 @@ void AppCore::init()
     changed();
 
     // a workspace the user asked for opens a few seconds after start, once the desktop has settled
+    if (m_settings->boolean("explorerMenu"))
+        applyExplorerMenu(); // Dockly may have been moved since the entries were written
     const QString startup = m_settings->text("startupWorkspace");
     if (!startup.isEmpty() && exists(startup))
         QTimer::singleShot(4000, this, [this, startup] {
@@ -1226,6 +1232,46 @@ int AppCore::openItem(const QString &id, bool focusIfRunning)
     return LH::Launched;
 }
 
+// Two or more folders go into one File Explorer window as tabs; they are taken out of the queue.
+int AppCore::openFoldersAsTabs(QStringList *queue)
+{
+    if (!m_settings->boolean("folderTabs"))
+        return 0;
+    QStringList ids;
+    std::vector<std::wstring> folders;
+    for (const QString &id : std::as_const(*queue)) {
+        const Item it = item(id);
+        if (it.category == LH::Web || it.category == LH::Software || it.category == LH::Browser)
+            continue;
+        const QFileInfo fi(it.target);
+        if (!fi.isDir() || fi.isShortcut())
+            continue;
+        ids << id;
+        folders.push_back(QDir::toNativeSeparators(fi.absoluteFilePath()).toStdWString());
+    }
+    if (ids.size() < 2)
+        return 0;
+    ExplorerTabs::open(std::move(folders));
+    for (const QString &id : std::as_const(ids)) {
+        queue->removeOne(id);
+        m_db.setLastOpened(id);
+        if (m_settings->boolean("recentEnabled"))
+            m_db.touchRecent(id);
+    }
+    m_db.trimRecents(m_settings->integer("maxRecent"));
+    changed();
+    return ids.size();
+}
+
+void AppCore::applyExplorerMenu()
+{
+    // like autostart: a separate profile (LH_DATA_DIR) does not own the user's Explorer entries
+    if (!qEnvironmentVariableIsEmpty("LH_DATA_DIR"))
+        return;
+    if (!ShellIntegration::apply(m_settings->boolean("explorerMenu"), QCoreApplication::applicationFilePath()))
+        emit message(QStringLiteral("Couldn't update the File Explorer entries."), LH::FailureMessage);
+}
+
 // A collection works as a workspace: everything in it opens in order, spaced by the "workspaceDelay"
 // setting so a dozen programs don't fight for the disk and the foreground at once.
 // Returns how many items were queued (the first one opens right away).
@@ -1246,7 +1292,7 @@ int AppCore::openWorkspace(const QString &collectionId, bool quiet)
             queue << m;
     }
     const int delay = qMax(0, m_settings->integer("workspaceDelay"));
-    int ok = 0;
+    int ok = openFoldersAsTabs(&queue);
     for (int i = 0; i < queue.size(); ++i) {
         const QString id = queue.at(i);
         if (i == 0 || delay == 0) {
@@ -2403,7 +2449,7 @@ bool AppCore::restoreFrom(const QString &path)
     QJsonObject incoming = o["settings"].toObject();
     const QJsonObject mine = m_settings->toJson();
     for (const char *key : {"startWithWindows", "startupWorkspace", "defaultBrowser", "bridgeEnabled", "bridgePort",
-                            "startupManagement", "guardEnabled"})
+                            "startupManagement", "guardEnabled", "explorerMenu", "dailyCollection", "dailyHotkey"})
         incoming[QLatin1String(key)] = mine.value(QLatin1String(key));
     if (o["settings"].isObject())
         m_settings->fromJson(incoming);

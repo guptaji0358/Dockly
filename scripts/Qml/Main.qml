@@ -889,6 +889,15 @@ ApplicationWindow {
             height: applies ? implicitHeight : 0
             onTriggered: core.settings.set("startupWorkspace", on ? "" : win.ctx.id)
         }
+        Entry {
+            readonly property bool applies: win.ctx.category === LH.Collection
+            readonly property bool on: core.settings.values.dailyCollection === win.ctx.id
+            text: on ? "✓  Daily group" : "Daily group"
+            key: "G"
+            visible: applies
+            height: applies ? implicitHeight : 0
+            onTriggered: core.settings.set("dailyCollection", on ? "" : win.ctx.id)
+        }
         Sep {}
         Entry {
             readonly property bool applies: win.ctx.category === LH.Software && win.ctx.running === true
