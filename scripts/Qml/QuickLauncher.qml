@@ -224,8 +224,6 @@ Window {
         height: bar.height + (ql.expanded ? list.height + hint.height + 18 : 0)
         radius: th.radius === 0 ? 0 : 18
         color: Qt.alpha(ql.th.surface, 0.97)
-        border.width: 1
-        border.color: Qt.rgba(ql.th.accent.r, ql.th.accent.g, ql.th.accent.b, 0.5)
         clip: true
 
         // search field
@@ -389,9 +387,7 @@ Window {
                     width: tagText.implicitWidth + 16
                     height: 22
                     radius: ql.th.radius === 0 ? 0 : 11
-                    color: Qt.rgba(1, 1, 1, ql.th.dark ? 0.07 : 0.0)
-                    border.width: ql.th.dark ? 0 : 1
-                    border.color: ql.th.border
+                    color: ql.th.dark ? Qt.rgba(1, 1, 1, 0.07) : Qt.rgba(0, 0, 0, 0.06)
                     Text {
                         textFormat: Text.PlainText
                         id: tagText

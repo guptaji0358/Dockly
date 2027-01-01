@@ -60,7 +60,6 @@ Item {
             id: badge
             x: 20; y: 20; width: 48; height: 48; radius: 24
             color: Qt.rgba(page.th.accent.r, page.th.accent.g, page.th.accent.b, 0.16)
-            border.width: 1.5; border.color: page.th.accent
             Icon { anchors.centerIn: parent; name: card.iconName; size: 24; color: page.th.accent }
         }
         Column {
@@ -79,7 +78,6 @@ Item {
             radius: 13
             readonly property color tone: card.lamp === "on" ? "#3ddc97" : (card.lamp === "soon" ? page.th.warning : page.th.subtext)
             color: Qt.rgba(tone.r, tone.g, tone.b, 0.14)
-            border.width: 1; border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.5)
             Rectangle { x: 10; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: parent.tone }
             Text { textFormat: Text.PlainText; id: st; x: 24; anchors.verticalCenter: parent.verticalCenter; text: card.stateText
                    color: parent.tone; font.pixelSize: 12 }

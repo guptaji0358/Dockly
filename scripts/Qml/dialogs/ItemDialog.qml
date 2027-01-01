@@ -75,7 +75,6 @@ AppDialog {
         background: Rectangle {
             radius: 8
             color: dlg.th.bg
-            border.color: parent.activeFocus ? dlg.th.accent : dlg.th.border
         }
     }
 
@@ -124,7 +123,6 @@ AppDialog {
             implicitHeight: 64
             radius: 12
             color: dlg.th.bg
-            border.color: dlg.th.border
             Image {
                 id: img
                 anchors.centerIn: parent

@@ -109,3 +109,8 @@ Root-level `EditWindow.qml` also exists (not listed in the window table above).
 
 Per-page internals (`CategoryPage`, `SettingsPage`, dialogs) and the full dock layout maths were
 not read in detail in the initial pass.
+
+## Style rule: no borders
+
+The user wants no outlines on buttons, chips, fields, menus, tiles or cards; separate them by fill.
+Exceptions: checkboxes/radios, selected colour swatch, drag-and-drop targets, orbit guide circles.

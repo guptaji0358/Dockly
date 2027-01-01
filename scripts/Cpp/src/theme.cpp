@@ -90,7 +90,7 @@ void Theme::update()
         }
         defaultAccent = "#ff5d8f";
     } else { // editorial
-        m_radius = 0; m_borderWidth = 3; m_glow = false; m_tinted = false; m_hardShadow = true;
+        m_radius = 0; m_borderWidth = 0; m_glow = false; m_tinted = false; m_hardShadow = true;
         m_headingFont = "Georgia";
         if (m_dark) {
             m_bg = "#121212"; m_surface = "#1a1a1a"; m_card = "#1a1a1a"; m_cardHover = "#2a2a2a";

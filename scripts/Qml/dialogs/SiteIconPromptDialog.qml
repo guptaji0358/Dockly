@@ -40,7 +40,6 @@ AppDialog {
         implicitHeight: 150
         radius: 10
         color: dlg.th.bg
-        border.color: dlg.th.border
         ScrollView {
             anchors.fill: parent
             anchors.margins: 2

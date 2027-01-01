@@ -94,7 +94,6 @@ SettingRow {
         background: Rectangle {
             radius: 8
             color: row.th.bg
-            border.color: combo.activeFocus || combo.hovered ? row.th.accent : row.th.border
         }
         indicator: Text {
             textFormat: Text.PlainText
@@ -139,7 +138,7 @@ SettingRow {
                 model: combo.popup.visible ? combo.delegateModel : null
                 currentIndex: combo.highlightedIndex
             }
-            background: Rectangle { color: row.th.surface; border.color: row.th.border; radius: 8 }
+            background: Rectangle { color: row.th.surface; radius: 8 }
         }
     }
     SettingSpin {

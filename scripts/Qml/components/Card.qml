@@ -81,19 +81,6 @@ Item {
         opacity: 0.22 * Math.max(root.t, root.restShadow)
     }
     // neon: soft halo around the lit card
-    Repeater {
-        model: root.th.glow ? 3 : 0
-        Rectangle {
-            required property int index
-            anchors.fill: bg
-            anchors.margins: -(index + 1) * 2
-            radius: bg.radius + (index + 1) * 2
-            color: "transparent"
-            border.width: 2
-            border.color: Qt.rgba(root.accent.r, root.accent.g, root.accent.b, (0.30 - index * 0.09) * root.lit)
-        }
-    }
-
     Rectangle {
         id: bg
         anchors.fill: parent
@@ -102,11 +89,8 @@ Item {
         color: Qt.tint(root.th.cardColor(root.category, false),
                        Qt.rgba(root.th.cardColor(root.category, true).r, root.th.cardColor(root.category, true).g,
                                root.th.cardColor(root.category, true).b, root.lit))
-        border.width: root.dropHover ? 3 : (root.th.borderWidth > 0 ? root.th.borderWidth : (root.lit > 0.4 ? 2 : 0))
-        border.color: root.dropHover ? root.th.accent
-                      : (root.lit > 0.01 && !root.th.hardShadow
-                         ? Qt.tint(root.th.border, Qt.rgba(root.accent.r, root.accent.g, root.accent.b, root.lit))
-                         : root.th.border)
+        border.width: root.dropHover ? 3 : 0     // outline only while a file is dragged onto it
+        border.color: root.th.accent
     }
 
     LaunchPulse {
@@ -158,8 +142,6 @@ Item {
         x: iconBox.x + (iconBox.width - width) / 2
         y: root.grid ? iconBox.y + iconBox.height + 3 : iconBox.y + iconBox.height - 2
         color: root.accent
-        border.width: 1
-        border.color: Qt.rgba(1, 1, 1, 0.7)
     }
 
     Text {
@@ -229,8 +211,6 @@ Item {
                 visible: shown
                 radius: root.th.radius === 0 ? 0 : 8
                 color: root.hovered ? (btnMouse.containsMouse ? root.th.cardHover : root.th.surface) : "transparent"
-                border.width: root.hovered && root.th.hardShadow ? 2 : 0
-                border.color: root.th.border
                 Icon {
                     anchors.centerIn: parent
                     size: 16

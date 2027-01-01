@@ -193,8 +193,6 @@ Glass {
             readonly property color tone: panel.info.status === 2 ? panel.th.missing
                                         : panel.info.status === 1 ? panel.th.warning : "#3ddc97"
             color: Qt.rgba(tone.r, tone.g, tone.b, 0.14)
-            border.width: 1
-            border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.5)
             Rectangle { x: 11; anchors.verticalCenter: parent.verticalCenter; width: 8; height: 8; radius: 4; color: parent.tone }
             Text {
                 textFormat: Text.PlainText

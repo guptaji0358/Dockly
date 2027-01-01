@@ -54,7 +54,6 @@ Item {
         Layout.preferredHeight: 52
         radius: 14
         tint: 0.6
-        border.color: Qt.rgba(page.th.accent.r, page.th.accent.g, page.th.accent.b, 0.5)
         RowLayout {
             anchors.fill: parent
             anchors.leftMargin: 16
@@ -93,7 +92,6 @@ Item {
                 Layout.preferredHeight: 38
                 radius: 19
                 tint: 0.5
-                border.color: find.activeFocus ? page.th.accent : edge
                 Icon { x: 13; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 15; color: page.th.subtext }
                 TextField {
                     id: find
@@ -135,8 +133,6 @@ Item {
                     width: chipRow.implicitWidth + 28
                     radius: 17
                     color: on ? Qt.alpha(modelData.color, 0.25) : Qt.rgba(1, 1, 1, 0.06)
-                    border.width: 1
-                    border.color: on || cm.containsMouse ? modelData.color : Qt.rgba(1, 1, 1, 0.16)
                     Row {
                         id: chipRow
                         anchors.centerIn: parent
@@ -260,7 +256,6 @@ Item {
                                     height: page.asGrid ? 64 : (page.style === "compact" ? 34 : 52)
                                     radius: page.asGrid ? 16 : (page.style === "compact" ? 8 : 12)
                                     tint: 0.5
-                                    border.color: tm.containsMouse ? page.th.accent : edge
                                     SiteIcon { x: 16; anchors.verticalCenter: parent.verticalCenter
                                            image: page.cur ? page.cur.image : ""
                                            name: page.cur ? page.cur.icon : "web"; size: page.style === "compact" ? 16 : 22

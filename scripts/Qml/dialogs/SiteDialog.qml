@@ -63,7 +63,6 @@ AppDialog {
         background: Rectangle {
             radius: 8
             color: dlg.th.bg
-            border.color: parent.activeFocus ? dlg.th.accent : dlg.th.border
         }
     }
 
@@ -102,7 +101,6 @@ AppDialog {
         background: Rectangle {
             radius: 8
             color: dlg.th.bg
-            border.color: combo.activeFocus || combo.hovered ? dlg.th.accent : dlg.th.border
         }
         indicator: Text {
             textFormat: Text.PlainText
@@ -136,7 +134,7 @@ AppDialog {
                 model: combo.popup.visible ? combo.delegateModel : null
                 currentIndex: combo.highlightedIndex
             }
-            background: Rectangle { color: dlg.th.surface; border.color: dlg.th.border; radius: 8 }
+            background: Rectangle { color: dlg.th.surface; radius: 8 }
         }
     }
 

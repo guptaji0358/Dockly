@@ -48,9 +48,7 @@ Button {
         Behavior on scale { enabled: Fx.animated; NumberAnimation { duration: 90 } }
         gradient: b.primary ? primaryGradient : null
         color: b.primary ? "transparent"
-               : (b.hovered ? Qt.rgba(b.fgTone.r, b.fgTone.g, b.fgTone.b, 0.16) : b.tint(0.06))
-        border.width: 1
-        border.color: (b.hovered || b.primary) ? b.fgTone : b.tint(0.16)
+               : (b.hovered ? Qt.rgba(b.fgTone.r, b.fgTone.g, b.fgTone.b, 0.16) : b.tint(0.09))
         Gradient {
             id: primaryGradient
             orientation: Gradient.Horizontal

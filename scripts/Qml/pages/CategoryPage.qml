@@ -97,9 +97,7 @@ Item {
                     height: 26
                     width: chipText.implicitWidth + 20
                     radius: core.theme.radius === 0 ? 0 : 13
-                    color: on ? core.theme.accent : (chipMouse.containsMouse ? core.theme.cardHover : "transparent")
-                    border.width: 1
-                    border.color: on ? core.theme.accent : core.theme.border
+                    color: on ? core.theme.accent : (chipMouse.containsMouse ? core.theme.cardHover : core.theme.surface)
                     Text {
                         textFormat: Text.PlainText
                         id: chipText

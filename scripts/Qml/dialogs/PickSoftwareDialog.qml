@@ -101,7 +101,6 @@ AppDialog {
             Layout.preferredHeight: 40
             radius: 20
             tint: 0.5
-            border.color: search.activeFocus ? dlg.th.accent : edge
             Icon { x: 14; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 16; color: dlg.th.subtext }
             TextField {
                 id: search
@@ -170,8 +169,6 @@ AppDialog {
                 Behavior on scale { enabled: Fx.animated; NumberAnimation { duration: 110 } }
                 color: cell.on ? Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.22)
                               : Qt.rgba(1, 1, 1, tm.containsMouse ? 0.09 : 0.045)
-                border.width: cell.on ? 2 : 1
-                border.color: cell.on ? dlg.th.accent : Qt.rgba(1, 1, 1, tm.containsMouse ? 0.3 : 0.12)
                 Behavior on color { enabled: Fx.animated; ColorAnimation { duration: 120 } }
 
                 Rectangle {   // letter tile while (or if) the shell has no icon
@@ -273,7 +270,6 @@ AppDialog {
                     required property string modelData
                     width: 38; height: 38; radius: 19
                     color: Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.18)
-                    border.width: 1; border.color: dlg.th.accent
                     Image {
                         anchors.centerIn: parent
                         width: 22; height: 22

@@ -149,8 +149,6 @@ AppDialog {
         implicitWidth: chipRow.implicitWidth + 16
         radius: height / 2
         color: Qt.rgba(tone.r, tone.g, tone.b, 0.14)
-        border.width: 1
-        border.color: Qt.rgba(tone.r, tone.g, tone.b, 0.45)
         RowLayout {
             id: chipRow
             anchors.centerIn: parent
@@ -197,7 +195,6 @@ AppDialog {
             background: Rectangle {
                 radius: 8
                 color: dlg.th.bg
-                border.color: filter.activeFocus ? dlg.th.accent : dlg.th.border
             }
         }
     }
@@ -275,8 +272,6 @@ AppDialog {
                             radius: 10
                             color: row.down ? Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.16)
                                  : row.hovered && row.enabled ? Qt.rgba(1, 1, 1, 0.06) : "transparent"
-                            border.width: row.on ? 1 : 0
-                            border.color: Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.5)
                         }
                         contentItem: RowLayout {
                             spacing: 12

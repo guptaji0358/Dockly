@@ -188,8 +188,6 @@ Item {
             anchors.fill: parent
             radius: 64
             color: Qt.rgba(ring.th.accent.r, ring.th.accent.g, ring.th.accent.b, 0.16)
-            border.width: 2
-            border.color: ring.th.accent
         }
         Icon { anchors.horizontalCenter: parent.horizontalCenter; y: 26; name: "logo"; size: 40; color: ring.th.accent }
         Text {
@@ -228,8 +226,6 @@ Item {
                 anchors.fill: parent
                 radius: 38
                 color: node.on ? ring.th.accent : Qt.rgba(ring.th.surface.r, ring.th.surface.g, ring.th.surface.b, 0.92)
-                border.width: nm.containsMouse || node.aimed ? 3 : 1
-                border.color: nm.containsMouse || node.on || node.aimed ? ring.th.accent : ring.th.border
             }
             Icon {
                 anchors.centerIn: parent
@@ -282,8 +278,6 @@ Item {
                 anchors.fill: parent
                 radius: 27
                 color: Qt.rgba(ring.th.surface.r, ring.th.surface.g, ring.th.surface.b, 0.92)
-                border.width: fav.aimed ? 3 : 1
-                border.color: fm.containsMouse || fav.aimed ? ring.th.favorite : ring.th.border
             }
             Image {
                 anchors.centerIn: parent

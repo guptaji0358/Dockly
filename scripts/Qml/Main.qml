@@ -45,7 +45,7 @@ ApplicationWindow {
         highlightedText: "white"
         placeholderText: th.subtext
         mid: th.border
-        dark: th.border
+        dark: th.surface
         light: th.cardHover
     }
 
@@ -415,7 +415,6 @@ ApplicationWindow {
             width: Math.max(180, Math.min(560, parent.width - 2 * (Math.max(brand.width, tools.width) + 24)))
             height: 42
             radius: 21
-            border.color: search.activeFocus ? win.th.accent : edge
             tint: 0.5
             Icon { x: 16; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 18; color: win.th.subtext }
             TextField {
@@ -479,7 +478,6 @@ ApplicationWindow {
             width: searchBox.width
             height: col.height + 12
             color: win.th.surface
-            border.color: win.th.border
             radius: win.th.radius === 0 ? 0 : 12
 
             Column {
@@ -677,8 +675,6 @@ ApplicationWindow {
                 GradientStop { position: 0; color: Qt.lighter(win.th.accent, 1.35) }
                 GradientStop { position: 1; color: Qt.darker(win.th.accent, 1.3) }
             }
-            border.width: 2
-            border.color: Qt.rgba(1, 1, 1, 0.35)
         }
         Icon { anchors.centerIn: parent; name: "logo"; size: 32; color: "white" }
         MouseArea {
@@ -867,7 +863,6 @@ ApplicationWindow {
         delegate: Entry { arrow: Text { x: parent.width - width - 14; y: (parent.height - height) / 2; text: "\u203a"; color: win.th.subtext; font.pixelSize: 18 } }
         background: Rectangle {
             color: win.th.surface
-            border.color: win.th.border
             radius: win.th.radius === 0 ? 0 : 8
         }
     }

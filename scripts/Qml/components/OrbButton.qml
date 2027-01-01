@@ -30,9 +30,7 @@ Item {
     Rectangle {
         anchors.fill: parent
         radius: width / 2
-        color: b.primary ? b.tone : (m.containsMouse ? Qt.rgba(b.tone.r, b.tone.g, b.tone.b, 0.2) : Qt.rgba(1, 1, 1, 0.06))
-        border.width: 1
-        border.color: b.primary || m.containsMouse ? b.tone : Qt.rgba(1, 1, 1, 0.16)
+        color: b.primary ? b.tone : (m.containsMouse ? Qt.rgba(b.tone.r, b.tone.g, b.tone.b, 0.2) : Qt.rgba(1, 1, 1, 0.09))
         Behavior on color { enabled: Fx.animated; ColorAnimation { duration: 120 } }
     }
     Icon {

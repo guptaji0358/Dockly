@@ -1085,7 +1085,6 @@ Window {
         delegate: Entry {} // the row that opens a submenu
         background: Rectangle {
             color: dock.th.surface
-            border.color: dock.th.border
             radius: dock.th.radius === 0 ? 0 : 8
         }
         // the dock window never takes focus, so without this the menu's Alt+keys would go to the other program

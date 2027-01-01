@@ -101,7 +101,6 @@ AppDialog {
         background: Rectangle {
             radius: 8
             color: dlg.th.bg
-            border.color: parent.activeFocus ? dlg.th.accent : dlg.th.border
         }
     }
 
@@ -134,7 +133,6 @@ AppDialog {
                 background: Rectangle {
                     radius: 8
                     color: dlg.th.bg
-                    border.color: iconPick.activeFocus ? dlg.th.accent : dlg.th.border
                 }
                 contentItem: RowLayout {
                     anchors.fill: parent

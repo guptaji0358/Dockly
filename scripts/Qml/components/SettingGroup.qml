@@ -12,7 +12,6 @@ Rectangle {
     implicitHeight: col.implicitHeight + 30
     radius: 12
     color: core.theme.surface
-    border.color: core.theme.border
 
     ColumnLayout {
         id: col

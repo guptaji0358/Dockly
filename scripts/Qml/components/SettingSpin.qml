@@ -59,6 +59,5 @@ SpinBox {
     background: Rectangle {
         radius: 8
         color: spin.th.bg
-        border.color: spin.activeFocus || spin.hovered ? spin.th.accent : spin.th.border
     }
 }

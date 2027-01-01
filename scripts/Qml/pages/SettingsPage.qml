@@ -255,7 +255,7 @@ Item {
                                     width: 34; height: 34; radius: 17
                                     // "Skin default" shows the skin's own accent
                                     color: sw.modelData.accent !== "" ? sw.modelData.accent : page.th.accent
-                                    border.width: sw.on ? 3 : 1
+                                    border.width: sw.on ? 3 : 0
                                     border.color: sw.on ? page.th.text : page.th.border
                                     scale: swMouse.containsMouse ? 1.1 : 1
                                     Behavior on scale { NumberAnimation { duration: 90 } }

@@ -13,8 +13,6 @@ Rectangle {
     implicitHeight: 46
     radius: th.radius === 0 ? 0 : 12
     color: th.surface
-    border.width: th.style === "editorial" ? 2 : 1
-    border.color: th.border
 
     RowLayout {
         id: row

@@ -33,7 +33,6 @@ AppDialog {
         background: Rectangle {
             radius: 8
             color: dlg.th.bg
-            border.color: filter.activeFocus ? dlg.th.accent : dlg.th.border
         }
     }
     ListView {

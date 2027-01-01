@@ -74,7 +74,6 @@ AppDialog {
             Layout.preferredHeight: 38
             radius: 19
             tint: 0.5
-            border.color: filter.activeFocus ? dlg.th.accent : edge
             Icon { x: 13; anchors.verticalCenter: parent.verticalCenter; name: "search"; size: 15; color: dlg.th.subtext }
             TextField {
                 id: filter
@@ -117,8 +116,6 @@ AppDialog {
             radius: 14
             color: on ? Qt.rgba(dlg.th.accent.r, dlg.th.accent.g, dlg.th.accent.b, 0.2)
                       : Qt.rgba(1, 1, 1, rm.containsMouse ? 0.08 : 0.04)
-            border.width: on ? 1.5 : 1
-            border.color: on ? dlg.th.accent : Qt.rgba(1, 1, 1, 0.1)
 
             Rectangle {
                 id: dot
