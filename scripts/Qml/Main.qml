@@ -765,7 +765,8 @@ ApplicationWindow {
     Ring {
         id: ring
         anchors.fill: parent
-        z: 30
+        anchors.topMargin: titleBar.height // the window buttons stay usable
+        z: 48                              // above the search bar, which would cut through the outer circle
         tabs: win.tabs
         current: win.tab
         host: win
