@@ -276,7 +276,7 @@ Window {
         {name: "Apps", cat: 0, icon: "software", col: "#4C8DFF"},
         {name: "Browsers", cat: 5, icon: "browser", col: "#38BDF8"},
         {name: "Documents", cat: 1, icon: "documents", col: "#FFA94D"},
-        {name: "Folders", cat: 6, icon: "collections", col: "#FACC15"},
+        {name: "Folders", cat: 6, icon: "qrc:/lh/folder-small.png", col: "#5B8CFF"},
         {name: "Entertainment", cat: 2, icon: "entertainment", col: "#F06595"},
         {name: "Web", cat: 3, icon: "web", col: "#3DDC97"},
         {name: "Collections", cat: 4, icon: "collections", col: "#A78BFA"}

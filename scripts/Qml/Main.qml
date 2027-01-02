@@ -54,7 +54,7 @@ ApplicationWindow {
         {icon: "software", name: "Software", full: "Software Hub"},
         {icon: "web", name: "Browsers", full: "Browsers"},
         {icon: "documents", name: "Documents", full: "Documents Hub"},
-        {icon: "collections", name: "Folders", full: "Folders Hub"},
+        {icon: "qrc:/lh/folder-small.png", name: "Folders", full: "Folders Hub"},
         {icon: "entertainment", name: "Entertainment", full: "Entertainment Hub"},
         {icon: "web", name: "Web", full: "Web Shortcuts"},
         {icon: "collections", name: "Collections", full: "Collections"},

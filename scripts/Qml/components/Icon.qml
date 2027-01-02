@@ -16,6 +16,7 @@ Image {
     // a name with a path separator is an uploaded picture (a Deck tab's own icon), shown as it is
     readonly property bool isFile: name.indexOf("/") >= 0 || name.indexOf("\\") >= 0
     source: name === "" ? ""
+        : name.startsWith("qrc:") ? name   // built-in colour art, not tinted
         : isFile ? "file:///" + name.split("\\").join("/")
         : "image://icon/" + name + "?c=" + color.toString().substring(1)
 }

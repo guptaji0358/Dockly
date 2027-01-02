@@ -11,3 +11,6 @@
 - Not tried by hand: real context menus, the hotkey press, the menu row.
 - Folders tab (2027-01-01): `LH::Folder` (6, key "folder"). Directories added by drop, Explorer or "Add Folder" go
   there; `Database` moves existing non-network folder documents on open. Files stay Documents.
+- Folder cards show Dockly's art (`scripts/Cpp/assets/folder.png`, resource `:/lh/folder.png`), inside Dockly only.
+  Drive roots and folders with a `desktop.ini` icon keep the Windows icon. Collection cards use the same art.
+  The Folders tab and dock icon is the simpler `assets/folder-small.png` (`Icon.qml` shows `qrc:` names untinted).
