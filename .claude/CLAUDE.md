@@ -1,5 +1,9 @@
 # Dockly – working notes for Claude
 
+## Ask before acting on unclear requests
+
+- Do not work automatically on a line that is not clear. If it is clear, go ahead; if not, show an asking window (`AskUserQuestion`) and wait for the answer.
+
 ## Build and commit
 
 - Build with `build.bat` in the repo root (`build.bat nodeploy` skips the deploy step).
