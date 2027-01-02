@@ -46,26 +46,6 @@ Glass {
         }
     }
     Component.onCompleted: load()
-    property bool relocating: false
-    function pickLocation() {
-        const f = core.pickFiles("Locate " + nameField.text, core.fileFilter(panel.info.category), false)
-        if (f.length > 0)
-            core.updateItem(panel.info.id, nameField.text, f[0])
-        panel.load()
-    }
-
-    Connections {
-        target: core
-        function onRelocateFinished(id, found) {
-            if (!panel.relocating || id !== panel.info.id)
-                return
-            panel.relocating = false
-            panel.load()
-            if (!found)
-                panel.pickLocation()
-        }
-    }
-
     Connections {
         target: core
         function onSelectionChanged() { panel.load() }
@@ -278,13 +258,7 @@ Glass {
                 visible: panel.info.status !== 0 && !panel.web && !panel.collection
                 iconName: "locate"
                 tip: "Locate again…"
-                onClicked: {
-                    // the search runs off the UI thread; onRelocateFinished below reloads or asks for a file
-                    if (core.autoRelocate(panel.info.id))
-                        panel.relocating = true
-                    else
-                        panel.pickLocation()
-                }
+                onClicked: panel.host.locateAgain(panel.info.id, panel.info.name, panel.info.category)
             }
             OrbButton {
                 iconName: "edit"

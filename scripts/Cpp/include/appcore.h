@@ -125,7 +125,8 @@ public:
     Q_INVOKABLE void clearItemIcon(const QString &id);                         // back to the automatic icon
     Q_INVOKABLE QString imageFilter() const;                                   // every readable image type
     Q_INVOKABLE bool updateItem(const QString &id, const QString &name, const QString &target);
-    Q_INVOKABLE bool autoRelocate(const QString &id); // starts a search for the moved file off the UI thread; true = started, outcome comes via relocateFinished
+    Q_INVOKABLE bool autoRelocate(const QString &id); // searches off the UI thread; true = started, outcome comes via relocateFinished
+    Q_INVOKABLE bool relocateTo(const QString &id, const QString &path); // points the card at path and says so
     Q_INVOKABLE void removeItem(const QString &id);
     Q_INVOKABLE void setFavorite(const QString &id, bool favorite);
     // Tags: free labels on any item ("work", "client-a"). Text is split on commas / spaces; a leading # is ignored.
@@ -253,7 +254,8 @@ signals:
     void guardActions(const QString &id, const QVariantList &records); // outcomes of a user-triggered run
     void itemsChanged();
     void iconsChanged();
-    void relocateFinished(const QString &id, bool found); // result of autoRelocate(), delivered on the UI thread
+    // found: the card was fixed. Otherwise `choices` holds the likely places (may be empty) for the user to pick.
+    void relocateFinished(const QString &id, bool found, const QStringList &choices);
     void scanningChanged();
     void catalogChanged();
     void selectionChanged();
@@ -329,6 +331,7 @@ private:
     int m_iconVersion = 0;
     bool m_scanning = false;
     bool m_checking = false;
+    QSet<QString> m_relocating; // cards with a search under way
     bool m_closed = false;
 
     QFileIconProvider m_iconProvider;

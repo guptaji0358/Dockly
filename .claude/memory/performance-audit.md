@@ -16,7 +16,7 @@ the UI thread just as well.
 | 1 | Sites grouping and site-group checks | `sites.cpp` | Query per site per collection, items loaded one by one (dock refresh, Sites page, bridge `/ping`) |
 | 2 | Icon loading and cache | `itemimageprovider.cpp`, `appcore.cpp` | Extraction and PNG writes on the UI thread; disk cache wiped at every start and on each favicon |
 | 3 | Quick launcher search | `appcore.cpp` `quickSearch` | `SELECT` per match; `isSiteGroup` queries members even for non-collections |
-| 4 | Locate Again | `appcore.cpp` `autoRelocate` | Directory walk on the UI thread, 4 s budget |
+| 4 | Locate Again | `relocate.cpp` | Done: runs on a worker thread |
 | 5 | Software scan | `softwarescanner.cpp` | Sequential collectors; same version info read repeatedly |
 | 6 | Missing-item check | `appcore.cpp` `checkItems` | Sequential, so one slow share delays all |
 | 7 | Running-app poll | `runningapps.cpp` | Every 2 s on the UI thread; window events could replace it |

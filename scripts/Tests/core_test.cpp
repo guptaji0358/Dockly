@@ -1,5 +1,6 @@
 #include "shellintegration.h"
 #include "appcore.h"
+#include "relocate.h"
 #include "httpfetch.h"
 #include <QBuffer>
 #include <QRandomGenerator>
@@ -842,6 +843,67 @@ private slots:
             previous = stored;
         }
         core->removeItem(id);
+    }
+
+    // Relocate::find: installed programs first, then the disk; anything doubtful is only offered.
+    void relocateFindsMovedProgramsAndFolders()
+    {
+        QTemporaryDir tmp;
+        const auto make = [&](const QString &rel) {
+            const QString path = tmp.path() + '/' + rel;
+            QDir().mkpath(QFileInfo(path).path());
+            QFile f(path);
+            if (f.open(QIODevice::WriteOnly))
+                f.write("x");
+            return path;
+        };
+        Relocate::Request r;
+        r.program = true;
+        r.roots = {tmp.path() + "/disk"};
+
+        // a renamed exe is found through the installed program's name
+        const QString renamed = make("apps/code/code-desktop.exe");
+        r.name = "Code";
+        r.oldTarget = tmp.path() + "/apps/code/Code.exe";
+        r.apps = {{"Code", renamed, tmp.path() + "/apps/code"}};
+        Relocate::Result res = Relocate::find(r);
+        QVERIFY(res.certain);
+        QCOMPARE(res.paths.value(0), renamed);
+
+        // a card that pointed at an installer is offered the program, and asked about
+        const QString app = make("vendor/drive/drive.exe");
+        const QString setup = make("vendor/drive/2.0/drivesetup.exe");
+        r.name = "Microsoft Drive";
+        r.oldTarget = tmp.path() + "/vendor/drive/1.0/drivesetup.exe";
+        r.apps = {{"Microsoft Drive", setup, tmp.path() + "/vendor/drive/2.0"},
+                  {"Drive", app, tmp.path() + "/vendor/drive"}};
+        res = Relocate::find(r);
+        QVERIFY(!res.certain);
+        QCOMPARE(res.paths.value(0), app);
+
+        // two copies on disk: offered, never chosen
+        make("disk/a/tool.exe");
+        make("disk/b/tool.exe");
+        r.name = "Tool";
+        r.oldTarget = tmp.path() + "/gone/tool.exe";
+        r.apps.clear();
+        res = Relocate::find(r);
+        QVERIFY(!res.certain);
+        QCOMPARE(res.paths.size(), 2);
+
+        // a folder card finds a folder, not a file of the same name
+        QDir().mkpath(tmp.path() + "/disk/moved/Photos");
+        make("disk/c/Photos");
+        r.program = false;
+        r.folder = true;
+        r.oldTarget = tmp.path() + "/disk/old/Photos"; // moved inside the searched tree: sure
+        res = Relocate::find(r);
+        QVERIFY(res.certain);
+        QCOMPARE(res.paths, QStringList{tmp.path() + "/disk/moved/Photos"});
+        r.oldTarget = tmp.path() + "/gone/Photos"; // from elsewhere, and the search stopped early: asked
+        res = Relocate::find(r);
+        QVERIFY(!res.certain);
+        QCOMPARE(res.paths.size(), 1);
     }
 
     // "Locate Again" walks the disk off the UI thread and reports through relocateFinished. A file

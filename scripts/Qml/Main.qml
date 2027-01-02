@@ -112,29 +112,54 @@ ApplicationWindow {
 
     function edit(id) { itemDialog.openEdit(id) }
 
-    // "Locate Again": the search runs off the UI thread; the file picker opens only if it finds nothing.
-    property var relocating: null
+    // "Locate Again": the search runs off the UI thread. A sure match is applied by the core, likely
+    // ones are offered one at a time, and the picker opens only when there is nothing to offer.
+    property var relocating: ({})
     function locateAgain(id, name, category) {
-        if (core.autoRelocate(id)) {
-            relocating = {id: id, name: name, category: category}
-            return
+        relocating[id] = {name: name, category: category}
+        if (!core.autoRelocate(id)) {
+            delete relocating[id]
+            pickLocation(id, name, category)
         }
-        pickLocation(id, name, category)
     }
     function pickLocation(id, name, category) {
-        const f = core.pickFiles("Locate " + name, core.fileFilter(category), false)
-        if (f.length > 0)
-            core.updateItem(id, name, f[0])
+        let path = ""
+        if (category === LH.Folder) {
+            path = core.pickFolder("Locate " + name)
+        } else {
+            const f = core.pickFiles("Locate " + name, core.fileFilter(category), false)
+            if (f.length > 0)
+                path = f[0]
+        }
+        if (path !== "")
+            core.relocateTo(id, path)
+    }
+    function offerLocation(id, r, choices, k) {
+        const more = choices.length > 1
+        const labels = more ? ["Use this", "Next", "Browse", "Cancel"] : ["Use this", "Browse", "Cancel"]
+        const count = more ? " (" + (k + 1) + " of " + choices.length + ")" : ""
+        choice.ask("Is this it?" + count, "\"" + r.name + "\" may now be here:\n\n" + choices[k], labels, b => {
+            if (labels[b] === "Use this")
+                core.relocateTo(id, choices[k])
+            else if (labels[b] === "Next")
+                Qt.callLater(offerLocation, id, r, choices, (k + 1) % choices.length)
+            else if (labels[b] === "Browse")
+                pickLocation(id, r.name, r.category)
+        })
     }
     Connections {
         target: core
-        function onRelocateFinished(id, found) {
-            const r = win.relocating
-            if (!r || r.id !== id)
+        function onRelocateFinished(id, found, choices) {
+            const r = win.relocating[id]
+            if (!r)
                 return
-            win.relocating = null
-            if (!found)
-                win.pickLocation(r.id, r.name, r.category)
+            delete win.relocating[id]
+            if (found)
+                return
+            if (choices.length > 0)
+                win.offerLocation(id, r, choices, 0)
+            else
+                win.pickLocation(id, r.name, r.category)
         }
     }
 

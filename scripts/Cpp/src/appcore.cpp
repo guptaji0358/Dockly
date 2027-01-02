@@ -37,6 +37,7 @@
 #include <QSettings>
 #include <QStandardPaths>
 #include <QUrl>
+#include "relocate.h"
 #include <QUuid>
 #include <QtConcurrent>
 #include <QThreadPool>
@@ -877,80 +878,61 @@ bool AppCore::updateItem(const QString &id, const QString &name, const QString &
     return true;
 }
 
-namespace {
-// Walks the likely folders for a file called `wanted` (breadth first, 5 levels, 4 s budget). Only
-// touches the file system, so it is safe on a worker thread. Empty when nothing is found.
-QString findMovedFile(const QStringList &roots, const QString &wanted)
-{
-    QElapsedTimer clock;
-    clock.start();
-    constexpr int kMaxDepth = 5, kBudgetMs = 4000;
-    QSet<QString> seen;
-    for (const QString &root : roots) {
-        if (root.isEmpty() || !QDir(root).exists())
-            continue;
-        QList<QPair<QString, int>> queue{{root, 0}};
-        for (int q = 0; q < queue.size(); ++q) {
-            if (clock.elapsed() > kBudgetMs)
-                return {};
-            const auto [dir, depth] = queue.at(q);
-            const QString key = QDir(dir).canonicalPath().toLower();
-            if (seen.contains(key))
-                continue;
-            seen.insert(key);
-            const QFileInfoList entries = QDir(dir).entryInfoList(QDir::AllEntries | QDir::NoDotAndDotDot);
-            for (const QFileInfo &e : entries)
-                if (e.fileName().compare(wanted, Qt::CaseInsensitive) == 0)
-                    return e.absoluteFilePath();
-            if (depth < kMaxDepth)
-                for (const QFileInfo &e : entries)
-                    if (e.isDir() && !e.isSymLink() && !e.isHidden())
-                        queue.append({e.absoluteFilePath(), depth + 1});
-        }
-    }
-    return {};
-}
-} // namespace
-
 bool AppCore::autoRelocate(const QString &id)
 {
     const Item it = item(id);
-    if (it.id.isEmpty() || it.category == LH::Web || it.category == LH::Collection)
+    if (it.id.isEmpty() || it.category == LH::Web || it.category == LH::Collection || it.target.isEmpty())
         return false;
+    if (m_relocating.contains(id))
+        return true; // already searching: the one outcome serves both callers
 
-    const QFileInfo old(QDir::fromNativeSeparators(it.target));
-    const QString wanted = old.fileName();
-    if (wanted.isEmpty())
-        return false;
+    Relocate::Request req;
+    req.name = it.name;
+    req.oldTarget = it.target;
+    req.folder = it.category == LH::Folder;
+    req.program = it.category == LH::Software || it.category == LH::Browser;
+    if (req.program) {
+        // the database belongs to this thread, so the catalog is copied before the worker starts
+        const QVariantList rows = m_db.catalog({}, 100000);
+        for (const QVariant &v : rows) {
+            const QVariantMap m = v.toMap();
+            req.apps.append({m.value("name").toString(), m.value("target").toString(), m.value("installDir").toString()});
+        }
+        for (const char *root : {"APPDATA", "ProgramData"}) {
+            const QString base = qEnvironmentVariable(root);
+            if (!base.isEmpty())
+                req.shortcutDirs << base + QStringLiteral("/Microsoft/Windows/Start Menu/Programs");
+        }
+    }
 
-    // Roots: the nearest folder that still exists above the old location, then the usual suspects.
-    QStringList roots;
-    QDir up = old.dir();
-    while (!up.exists() && up.cdUp()) {}
-    if (up.exists() && !up.isRoot())
-        roots << up.absolutePath();
-    for (auto loc : {QStandardPaths::DesktopLocation, QStandardPaths::DocumentsLocation,
-                     QStandardPaths::DownloadLocation, QStandardPaths::MusicLocation,
-                     QStandardPaths::MoviesLocation, QStandardPaths::PicturesLocation,
-                     QStandardPaths::HomeLocation})
-        roots << QStandardPaths::writableLocation(loc);
-    if (it.category == LH::Software)
-        roots << qEnvironmentVariable("ProgramFiles") << qEnvironmentVariable("ProgramFiles(x86)")
-              << qEnvironmentVariable("LOCALAPPDATA") + QStringLiteral("/Programs");
-
-    // The walk touches only the disk: it runs on a worker, and the result is applied back here.
-    auto *watcher = new QFutureWatcher<QString>(this);
-    connect(watcher, &QFutureWatcher<QString>::finished, this,
-            [this, watcher, id, name = it.name] {
-                const QString found = watcher->result();
+    m_relocating.insert(id);
+    emit message(QStringLiteral("Looking for \"%1\"...").arg(it.name), LH::InfoMessage);
+    auto *watcher = new QFutureWatcher<Relocate::Result>(this);
+    connect(watcher, &QFutureWatcher<Relocate::Result>::finished, this,
+            [this, watcher, id, oldTarget = it.target] {
+                const Relocate::Result res = watcher->result();
                 watcher->deleteLater();
-                if (m_closed)
+                m_relocating.remove(id);
+                if (m_closed || item(id).target != oldTarget) // removed or edited while searching
                     return;
-                const bool ok = !found.isEmpty() && updateItem(id, name, found);
-                emit relocateFinished(id, ok);
+                const bool ok = res.certain && relocateTo(id, res.paths.first());
+                QStringList choices;
+                if (!ok)
+                    for (const QString &p : res.paths)
+                        choices << QDir::toNativeSeparators(p);
+                emit relocateFinished(id, ok, choices);
             });
-    watcher->setFuture(QtConcurrent::run(findMovedFile, roots, wanted));
+    watcher->setFuture(QtConcurrent::run(Relocate::find, req));
     return true; // the search has started; the outcome comes via relocateFinished
+}
+
+bool AppCore::relocateTo(const QString &id, const QString &path)
+{
+    const QString name = item(id).name;
+    if (!updateItem(id, name, path))
+        return false;
+    emit message(QStringLiteral("\"%1\" now opens from %2").arg(name, QDir::toNativeSeparators(path)), LH::SuccessMessage);
+    return true;
 }
 
 // Deletes a replaced custom icon, but only Dockly's own copy: the stored path comes from the database,

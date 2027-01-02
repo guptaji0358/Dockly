@@ -13,6 +13,7 @@ approximate sizes at time of analysis.
 | `itemmodel` | `QAbstractListModel` over id lists; properties category/mode/search/collectionId/tag; roles include Running and Tags. Registered to QML as `LH.ItemModel` |
 | `theme` | Resolves skin (neon/playful/editorial), dark/light, palette, accent and shape tokens into QML-bindable properties; `palettes()`, `categoryColor()`, `cardColor()` |
 | `softwarescanner` | Program discovery and naming (software-scanner.md) |
+| `relocate` | "Locate Again": finds a moved program, file or folder (pure, runs on a worker) |
 | `sites` | User-editable site rules stored in `sites.json`; hides Deck-placed links from site views (`Sites::groups`, sites.cpp:248) (connectors-and-sites.md) |
 | `connectors` | Loopback HTTP bridge + Chromium/VS Code/GitHub/Firefox importers (connectors-and-sites.md) |
 | `pyhelper` | Runs `connectors/python/dockly_import.py` and the bundled Python (connectors-and-sites.md, python-integration.md) |
@@ -51,6 +52,14 @@ approximate sizes at time of analysis.
   (2026-12-07: 500 files went from ~36 s / 3 GiB to ~2.5 s / 260 MiB).
 - Lite mode (`applyLite`) slows Dockly's own background checks and lightens icons.
 - Backup/restore: `backupTo`/`restoreFrom` use `Database::exportAll/importAll` (replaces library).
+
+## Locate Again (2027-01-02)
+
+`AppCore::autoRelocate` copies the catalog, then `Relocate::find` runs on a worker: catalog plus
+same-named Start menu shortcuts first (programs), else a level-by-level disk search (10 s, local
+drives, AppData for programs). A sure match is applied (`relocateTo`, with a toast); otherwise
+`relocateFinished(id, false, choices)` and `Main.qml::offerLocation` asks. Installers are never
+applied without asking.
 
 ## Conventions seen in code
 

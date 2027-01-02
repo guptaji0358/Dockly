@@ -16,6 +16,7 @@ add_library(lhcore STATIC
     ${LH_INCLUDE}/appsettings.h ${LH_SRC}/appsettings.cpp
     ${LH_INCLUDE}/iconpack.h ${LH_SRC}/iconpack.cpp
     ${LH_INCLUDE}/database.h ${LH_SRC}/database.cpp
+    ${LH_INCLUDE}/relocate.h ${LH_SRC}/relocate.cpp
     ${LH_INCLUDE}/theme.h ${LH_SRC}/theme.cpp
     ${LH_INCLUDE}/softwarescanner.h ${LH_SRC}/softwarescanner.cpp
     ${LH_INCLUDE}/appcore.h ${LH_SRC}/appcore.cpp
