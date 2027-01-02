@@ -159,6 +159,30 @@ bool onNetwork(const QString &target)
     return false;
 }
 
+// A folder the user gave an icon of its own in Explorer (desktop.ini), or a whole drive, keeps it.
+bool hasOwnFolderIcon(const QString &path)
+{
+    if (QFileInfo(path).isRoot())
+        return true;
+#ifdef Q_OS_WIN
+    const QString ini = QDir::toNativeSeparators(path + QStringLiteral("/desktop.ini"));
+    for (const wchar_t *key : {L"IconResource", L"IconFile"}) {
+        wchar_t value[8] = {};
+        if (GetPrivateProfileStringW(L".ShellClassInfo", key, L"", value, 8,
+                                     reinterpret_cast<LPCWSTR>(ini.utf16())) > 0)
+            return true;
+    }
+#endif
+    return false;
+}
+
+// Dockly's folder art, in place of the yellow Windows folder.
+QPixmap docklyFolder(int size)
+{
+    return QPixmap(QStringLiteral(":/lh/folder.png"))
+        .scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
+}
+
 QString autoName(LH::Category c, const QString &target)
 {
     if (c == LH::Web) {
@@ -457,8 +481,10 @@ void AppCore::init()
 
     // a separate profile keeps its icon cache to itself: the cache is cleared at start
     m_pixDir = qEnvironmentVariableIsEmpty("LH_DATA_DIR")
-                   ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix"
-                   : m_dataDir + "/cache/pix";
+                   ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix2" // bump when built-in art changes
+                   : m_dataDir + "/cache/pix2";
+    if (qEnvironmentVariableIsEmpty("LH_DATA_DIR"))
+        QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix").removeRecursively();
     m_pixCache.setMaxCost(4096); // KB
     applyIdleTrim();
     // The disk icon cache is kept across starts; a stale icon is evicted per item when its target changes.
@@ -2256,9 +2282,12 @@ QPixmap AppCore::originalPixmap(const Item &it, int size)
         break;
     }
     case LH::Collection:
-        pm = m_iconProvider.icon(QFileIconProvider::Folder).pixmap(size);
+        pm = docklyFolder(size);
         break;
     default: {
+        // the network check comes first: reading desktop.ini on a dead share would hang
+        if (it.category == LH::Folder && (onNetwork(it.target) || !hasOwnFolderIcon(it.target)))
+            return docklyFolder(size);
         if (onNetwork(it.target)) // the shell icon would have to read the share
             return m_iconProvider.icon(QFileIconProvider::File).pixmap(size);
         const QFileInfo fi(it.target);

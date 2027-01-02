@@ -796,7 +796,7 @@ private slots:
     // item's PNG stays where it was: a single change no longer wipes the whole cache.
     void iconEvictionTouchesOnlyTheChangedItem()
     {
-        const QString pixDir = m_dir.path() + "/cache/pix";
+        const QString pixDir = m_dir.path() + "/cache/pix2";
         const auto pngFor = [&](const QString &key) {
             return pixDir + '/' + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + ".png";
         };
@@ -3090,6 +3090,13 @@ private slots:
         core->addDropped({dir.filePath("pics"), file.fileName()}, -1);
         const QStringList folders = core->queryIds(LH::ModeCategory, LH::Folder, {}, {});
         QVERIFY(folders.size() >= 1);
+        // a plain folder shows Dockly's art, and the resource made it into the binary
+        const QImage art(QStringLiteral(":/lh/folder.png"));
+        QVERIFY(!art.isNull());
+        QCOMPARE(core->pixmapForNew(LH::Folder, dir.filePath("pics"), "pics", 64).toImage(),
+                 QPixmap::fromImage(art).scaled(64, 64, Qt::KeepAspectRatio, Qt::SmoothTransformation).toImage());
+        QCOMPARE(core->pixmapForNew(LH::Collection, {}, "group", 64).toImage(),
+                 core->pixmapForNew(LH::Folder, dir.filePath("pics"), "pics", 64).toImage());
         QCOMPARE(core->addItem(LH::Document, {}, dir.filePath("pics")),
                  core->addItem(LH::Folder, {}, dir.filePath("pics")));
         const QString doc = core->addItem(LH::Document, {}, file.fileName());

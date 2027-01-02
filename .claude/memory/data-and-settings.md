@@ -17,7 +17,7 @@ data migration is skipped when it is set).
 | `icons\`, `backups\` | favicon / thumbnail cache; exported backups |
 | `data.json` | legacy store; imported once when `library.db` is new, then renamed `data.json.migrated` |
 
-Rendered-icon disk cache is separate: Qt `CacheLocation\pix`, or `<data>\cache\pix` when `LH_DATA_DIR` is set (`appcore.cpp:387-388`).
+Rendered-icon disk cache is separate: Qt `CacheLocation\pix2`, or `<data>\cache\pix2` when `LH_DATA_DIR` is set (`appcore.cpp:387-388`).
 Single-instance lock: `<data>\dockly.lock` (`app_main.cpp:203`).
 
 Evidence: `database.cpp` lines ~44-80, `appcore.cpp::init`, `app_main.cpp`.
