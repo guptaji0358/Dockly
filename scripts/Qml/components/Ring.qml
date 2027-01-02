@@ -132,8 +132,8 @@ Item {
     readonly property real fit: Math.max(0.1, Math.min(1, Math.min(width, height) / 760))
     readonly property real cx: width / fit / 2
     readonly property real cy: height / fit / 2
-    readonly property real r1: Math.min(width, height) / fit * 0.25
-    readonly property real r2: r1 + 112
+    readonly property real r1: Math.min(width, height) / fit * 0.26
+    readonly property real r2: r1 + 104
 
     ItemModel { id: favs; mode: LH.ModeFavorites }
 
@@ -226,22 +226,24 @@ Item {
                 readonly property real ang: -Math.PI / 2 + 2 * Math.PI * index / ring.tabs.length
                 readonly property bool on: ring.current === index
                 readonly property bool aimed: ring.fRing === 0 && ring.fIdx === index
-                width: 76; height: 76
+                // Size and radius leave each label clear of the next circle, also when the node is enlarged.
+                width: 64; height: 64
+                z: nm.containsMouse || aimed ? 1 : 0
                 x: ring.cx + Math.cos(ang) * ring.r1 * ring.p - width / 2
                 y: ring.cy + Math.sin(ang) * ring.r1 * ring.p - height / 2
                 opacity: Math.min(1, ring.p * 1.4)
-                scale: (0.4 + 0.6 * ring.p) * (nm.containsMouse || aimed ? 1.14 : 1)
+                scale: (0.4 + 0.6 * ring.p) * (nm.containsMouse || aimed ? 1.1 : 1)
                 Behavior on scale { enabled: Fx.animated; NumberAnimation { duration: 120 } }
 
                 Rectangle {
                     anchors.fill: parent
-                    radius: 38
+                    radius: 32
                     color: node.on ? ring.th.accent : Qt.rgba(ring.th.surface.r, ring.th.surface.g, ring.th.surface.b, 0.92)
                 }
                 Icon {
                     anchors.centerIn: parent
                     name: node.modelData.icon
-                    size: 30
+                    size: 26
                     color: node.on ? "white" : ring.th.text
                 }
                 Text {
