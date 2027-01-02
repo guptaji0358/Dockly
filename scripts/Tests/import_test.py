@@ -231,6 +231,7 @@ class VscodeTests(unittest.TestCase):
                     "file:///c%3A/Users/me/PyTorch%20Course": "__default__profile__",
                     "file:///c%3A/Users/me/ws.code-workspace": "__default__profile__",
                     "https://not-local.example/": "__default__profile__",
+                    "file:///c%3A/": "__default__profile__",
                 }},
             }), encoding="utf-8")
             old = os.environ.get("APPDATA")

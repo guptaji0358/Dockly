@@ -308,8 +308,8 @@ def import_vscode(_args):
         if not path:
             ws = e.get("workspace") if isinstance(e.get("workspace"), dict) else {}
             path = local_path_from_uri(str(ws.get("configPath", "")))
-        if not path:
-            continue
+        if not path or re.match(r"^[A-Za-z]:/?$", path):
+            continue  # a whole drive is not a project
         leaf = path.rstrip("/").rsplit("/", 1)[-1]
         name = leaf.rsplit(".code-workspace", 1)[0] if path.endswith(".code-workspace") else (leaf or path)
         native = path.replace("/", "\\") if os.name == "nt" else path
