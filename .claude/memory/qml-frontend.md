@@ -105,6 +105,11 @@ Root-level `EditWindow.qml` also exists (not listed in the window table above).
 - Keyboard: `Ctrl+Space`/`F2` ring, `/` or `Ctrl+F` search, `Ctrl+1..8` tabs (9 tabs; Settings has no shortcut), `F2` edit card
   (README), `Enter`/double-click opens an item.
 
+## Ring (2027-01-02 layout)
+
+- `Ring.qml` is laid out for 760 px of height and scales as a whole below that (`fit`). `Main.qml` stacks it
+  above the search bar (`z: 48`) and below the title bar (`topMargin`).
+
 ## Unverified
 
 Per-page internals (`CategoryPage`, `SettingsPage`, dialogs) and the full dock layout maths were
