@@ -27,6 +27,7 @@ Sources: `scripts/Cpp/include/connectors.h`, `sites.h`, `scripts/Cpp/src/connect
   `browserBookmarks(browser)`, `bookmarksFromFile(path)` (Chrome-format JSON). Only each browser's
   `Default` profile is read (`bookmarksFile`, lines 55-59). Not Python yet.
 - VS Code (C++): `vscodeRecent()` (line 466) - folders/workspaces opened via `vscode://`.
+- VS Code cards (`vscode://file/...`, category Web) open through `openVsCodeProject` in `appcore.cpp`: the registered Code.exe gets the path; only http/https go to `defaultBrowser`. Drive roots are skipped by the importer. Since 2027-01-02 they are their own category `LH::VSCode` (7) with a VS Code tab (page 7); old Web rows move when the library opens.
 - GitHub (C++): `fetchGithub(user)` (line 528) -> `githubReady(entries, error)`; public repos, no sign-in.
   One request with `per_page=100` (line 539); no paging, so at most 100 repos.
 - None of these report a skipped count. Only Firefox has a Python helper (below).
@@ -55,7 +56,11 @@ Files: `manifest.json`, `background.js` (69 lines), `dockly.js` (API client: `pi
 tabs; host permission `http://127.0.0.1/*`. Shortcuts `Alt+Shift+D` (add page) and `Alt+Shift+T`
 (add all tabs). Pairing is stored in `chrome.storage.local` as `pair`. The extension is copied
 next to the build (`DocklyApp` post-build step) and into `out\dist\resources\connectors` on deploy;
-users load it unpacked via `chrome://extensions`.
+users load it unpacked via `chrome://extensions`, or in Firefox as a temporary add-on via
+`about:debugging` (unsigned, so gone after a restart). Firefox has no MV3 service workers (fixed
+2027-01-02): the manifest lists `background.scripts` beside `service_worker` and sets the gecko id
+`connector@dockly`; `background.js` calls `importScripts` only where it exists. Firefox 162 reaches
+`http://127.0.0.1` with the default CSP (checked headless).
 Placement values sent to `/add`: `""` follow site rules, `"__none__"` leave loose, else a group name.
 
 ## Sites (`Sites`, `sites.json`)
