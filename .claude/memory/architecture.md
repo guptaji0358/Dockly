@@ -79,5 +79,5 @@ moved up into `resources\` by `build.ps1` after `windeployqt`.
 
 Views keep only lists of row ids; each visible card is fetched from SQLite (`m_cache` row cache,
 cleared on every change). Icons: small RAM `QCache` (4 MB) in front of a PNG-per-icon disk cache
-under the Qt cache location (`.../pix2`). Idle trim (`memoryIdleTrim` seconds) drops caches and
+under the Qt cache location (`.../pix3`). Idle trim (`memoryIdleTrim` seconds) drops caches and
 QML pages, then `engine.trimComponentCache()` + `collectGarbage()`.

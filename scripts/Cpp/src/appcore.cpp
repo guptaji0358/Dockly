@@ -482,10 +482,11 @@ void AppCore::init()
 
     // a separate profile keeps its icon cache to itself: the cache is cleared at start
     m_pixDir = qEnvironmentVariableIsEmpty("LH_DATA_DIR")
-                   ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix2" // bump when built-in art changes
-                   : m_dataDir + "/cache/pix2";
+                   ? QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix3" // bump when built-in art changes
+                   : m_dataDir + "/cache/pix3";
     if (qEnvironmentVariableIsEmpty("LH_DATA_DIR"))
-        QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + "/pix").removeRecursively();
+        for (const char *old : {"/pix", "/pix2"})
+            QDir(QStandardPaths::writableLocation(QStandardPaths::CacheLocation) + QLatin1String(old)).removeRecursively();
     m_pixCache.setMaxCost(4096); // KB
     applyIdleTrim();
     // The disk icon cache is kept across starts; a stale icon is evicted per item when its target changes.
@@ -2075,9 +2076,8 @@ void AppCore::storeIcon(const QString &host, const QImage &img)
         if (!saved || m_closed)
             return; // a repeat lookup that brings nothing better changes nothing
         // Redraw only this site's cards: emptying the whole cache redrew every icon on the UI thread.
-        const QStringList owners = m_pixIndex.uniqueKeys();
-        for (const QString &owner : owners) {
-            const QString id = owner.startsWith(QLatin1String("o:")) ? owner.mid(2) : owner;
+        const QStringList ids = m_db.queryIds(LH::ModeCategory, LH::Web, {}, {}, 0);
+        for (const QString &id : ids) {
             const Item it = item(id);
             if (it.category == LH::Web && QUrl(it.target).host() == host)
                 evictIcon(id, true);
@@ -2124,12 +2124,26 @@ QPixmap AppCore::letterTile(const QString &seed, const QString &label, int size)
     return pm;
 }
 
+namespace {
+QString pixOwnerName(const QString &owner)
+{
+    return QString::fromLatin1(QCryptographicHash::hash(owner.toUtf8(), QCryptographicHash::Sha1).toHex());
+}
+
+// "<owner>|<size>" -> "<hash of owner>-<size>.png"
+QString pixFileName(const QString &key)
+{
+    const qsizetype bar = key.lastIndexOf(QLatin1Char('|'));
+    return pixOwnerName(key.left(bar)) + QLatin1Char('-') + key.mid(bar + 1) + QStringLiteral(".png");
+}
+} // namespace
+
 QPixmap AppCore::cachedPixmap(const QString &key)
 {
     if (const QPixmap *p = m_pixCache.object(key))
         return *p;
     QPixmap pm;
-    if (!m_pixDir.isEmpty() && pm.load(m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png"), "PNG")) {
+    if (!m_pixDir.isEmpty() && pm.load(m_pixDir + QLatin1Char('/') + pixFileName(key), "PNG")) {
         m_pixCache.insert(key, new QPixmap(pm), qMax(1, pm.width() * pm.height() * 4 / 1024));
         return pm;
     }
@@ -2146,7 +2160,7 @@ void AppCore::storePixmap(const QString &key, const QPixmap &pm)
     if (m_pixDir.isEmpty())
         return;
     // QPixmap is GUI-bound: convert here, write the PNG on a worker.
-    const QString file = m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png");
+    const QString file = m_pixDir + QLatin1Char('/') + pixFileName(key);
     const QString dir = m_pixDir;
     QThreadPool::globalInstance()->start([dir, file, image = pm.toImage()] {
         QDir().mkpath(dir);
@@ -2161,14 +2175,18 @@ void AppCore::evictIcon(const QString &id, bool includeOriginal)
         owners << QStringLiteral("o:") + id;
     for (const QString &owner : std::as_const(owners)) {
         const QStringList keys = m_pixIndex.values(owner);
-        for (const QString &key : keys) {
+        for (const QString &key : keys)
             m_pixCache.remove(key);
-            if (!m_pixDir.isEmpty()) {
-                const QString file = m_pixDir + QLatin1Char('/') + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + QStringLiteral(".png");
-                QThreadPool::globalInstance()->start([file] { QFile::remove(file); });
-            }
-        }
         m_pixIndex.remove(owner);
+        if (m_pixDir.isEmpty())
+            continue;
+        // the disk holds sizes from earlier runs too, which the index of this run knows nothing about
+        QDir dir(m_pixDir);
+        const QStringList files = dir.entryList({pixOwnerName(owner) + QStringLiteral("-*.png")}, QDir::Files);
+        for (const QString &file : files) {
+            m_pixCache.remove(owner + QLatin1Char('|') + file.section(QLatin1Char('-'), 1).chopped(4));
+            dir.remove(file);
+        }
     }
 }
 
@@ -2233,7 +2251,11 @@ QPixmap AppCore::pixmapOriginal(const QString &id, int size)
     if (const QPixmap c = cachedPixmap(key); !c.isNull())
         return c;
     const QPixmap pm = originalPixmap(it, size);
-    storePixmap(key, pm);
+    // the stand-in for a file that is gone must not outlive it: it may come back under the same path
+    const bool standIn = it.category != LH::Web && it.category != LH::Collection && !isPackagedTarget(it.target)
+                         && !onNetwork(it.target) && !QFileInfo::exists(it.target);
+    if (!standIn)
+        storePixmap(key, pm);
     return pm;
 }
 

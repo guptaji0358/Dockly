@@ -797,9 +797,11 @@ private slots:
     // item's PNG stays where it was: a single change no longer wipes the whole cache.
     void iconEvictionTouchesOnlyTheChangedItem()
     {
-        const QString pixDir = m_dir.path() + "/cache/pix2";
+        const QString pixDir = m_dir.path() + "/cache/pix3";
         const auto pngFor = [&](const QString &key) {
-            return pixDir + '/' + QString::fromLatin1(QCryptographicHash::hash(key.toUtf8(), QCryptographicHash::Sha1).toHex()) + ".png";
+            const qsizetype bar = key.lastIndexOf('|');
+            return pixDir + '/' + QString::fromLatin1(QCryptographicHash::hash(key.left(bar).toUtf8(), QCryptographicHash::Sha1).toHex())
+                   + '-' + key.mid(bar + 1) + ".png";
         };
         QImage red(32, 32, QImage::Format_RGB32);
         red.fill(Qt::red);
@@ -815,8 +817,11 @@ private slots:
         QTRY_VERIFY(QFile::exists(pngFor(a + "|48")));
         QTRY_VERIFY(QFile::exists(pngFor(b + "|48")));
 
+        // a size saved by an earlier run, which this run never loaded, has to go too
+        QVERIFY(red.save(pngFor(a + "|110"), "PNG"));
         QVERIFY(core->setItemIcon(a, png)); // only a's entries go
         QTRY_VERIFY(!QFile::exists(pngFor(a + "|48")));
+        QVERIFY(!QFile::exists(pngFor(a + "|110")));
         QVERIFY(QFile::exists(pngFor(b + "|48")));
         QVERIFY(!core->pixmapFor(b, 48).isNull());
         core->removeItem(a);
