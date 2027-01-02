@@ -60,19 +60,9 @@ Item {
 
     HoverHandler { id: hover }
 
-    // editorial: hard offset shadow
-    Rectangle {
-        visible: root.th.hardShadow
-        x: bg.x + 4 + root.t
-        y: bg.y + 4 + root.t
-        width: bg.width
-        height: bg.height
-        color: "#000000"   // not the ink colour: on dark that is a glaring white edge
-        opacity: 0.45
-    }
     // soft shadow that grows with the lift
     Rectangle {
-        visible: !root.th.hardShadow && Math.max(root.t, root.restShadow) > 0.02
+        visible: Math.max(root.t, root.restShadow) > 0.02
         x: bg.x
         y: bg.y + 6 * Math.max(root.t, root.restShadow)
         width: bg.width
@@ -86,12 +76,23 @@ Item {
         id: bg
         anchors.fill: parent
         anchors.margins: 5
-        radius: root.th.radius
+        radius: root.th.hardShadow ? 14 : root.th.radius   // editorial: rounded here, not square
         color: Qt.tint(root.th.cardColor(root.category, false),
                        Qt.rgba(root.th.cardColor(root.category, true).r, root.th.cardColor(root.category, true).g,
                                root.th.cardColor(root.category, true).b, root.lit))
         border.width: root.dropHover ? 3 : 0     // outline only while a file is dragged onto it
         border.color: root.th.accent
+
+        // editorial: a soft light fading from the top edge into the card
+        Rectangle {
+            visible: root.th.hardShadow
+            anchors.fill: parent
+            radius: parent.radius
+            gradient: Gradient {
+                GradientStop { position: 0.0; color: Qt.rgba(1, 1, 1, root.th.dark ? 0.09 : 0.5) }
+                GradientStop { position: 0.6; color: "transparent" }
+            }
+        }
     }
 
     LaunchPulse {
