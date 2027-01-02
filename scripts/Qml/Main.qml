@@ -57,9 +57,9 @@ ApplicationWindow {
         {icon: "qrc:/lh/folder-small.png", name: "Folders", full: "Folders Hub"},
         {icon: "entertainment", name: "Entertainment", full: "Entertainment Hub"},
         {icon: "web", name: "Web", full: "Web Shortcuts"},
-        {icon: "code", name: "VS Code", full: "VS Code Projects"},
+        {icon: "qrc:/lh/vscode.png", name: "VS Code", full: "VS Code Projects"},
         {icon: "collections", name: "Collections", full: "Collections"},
-        {icon: "collections", name: "Deck Tabs", full: "Deck Tabs"},
+        {icon: "layers", name: "Deck Tabs", full: "Deck Tabs"},
         {icon: "sites", name: "Sites", full: "Sites"},
         {icon: "connector", name: "Connectors", full: "Connectors"},
         {icon: "settings", name: "Settings", full: "Settings"}

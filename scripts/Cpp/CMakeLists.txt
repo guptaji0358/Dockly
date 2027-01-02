@@ -46,7 +46,7 @@ add_library(lhcore STATIC
 )
 
 # Dockly's own folder icon, shown instead of the yellow Windows folder.
-qt_add_resources(lhcore lhassets PREFIX "/lh" BASE assets FILES assets/folder.png assets/folder-small.png)
+qt_add_resources(lhcore lhassets PREFIX "/lh" BASE assets FILES assets/folder.png assets/folder-small.png assets/vscode.png)
 target_include_directories(lhcore PUBLIC ${LH_INCLUDE})
 target_compile_definitions(lhcore PUBLIC LH_VERSION="${PROJECT_VERSION}")
 target_link_libraries(lhcore PUBLIC Qt6::Core Qt6::Gui Qt6::Widgets Qt6::Network Qt6::Concurrent Qt6::Sql Qt6::Svg Qt6::Multimedia)

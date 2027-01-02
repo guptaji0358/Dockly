@@ -303,7 +303,7 @@ AppDialog {
                                 Icon {   // default while the icon loads or when none exists
                                     anchors.centerIn: parent
                                     visible: rowIcon.status !== Image.Ready
-                                    name: modelData.cat === LH.VSCode ? "code" : modelData.cat === LH.Web ? "web" : modelData.cat === LH.Browser ? "browser" : "software"
+                                    name: modelData.cat === LH.VSCode ? "qrc:/lh/vscode.png" : modelData.cat === LH.Web ? "web" : modelData.cat === LH.Browser ? "browser" : "software"
                                     size: 22
                                     color: dlg.th.subtext
                                 }

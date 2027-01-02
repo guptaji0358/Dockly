@@ -1483,7 +1483,7 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
                                    {"folders", "folder", "Folders", LH::Folder},
                                    {"entertainment", "media", "Music, video, games", LH::Entertainment},
                                    {"web", "links", "Websites and shortcuts", LH::Web},
-                                   {"vscode", "code", "VS Code projects", LH::VSCode},
+                                   {"vscode", "qrc:/lh/vscode.png", "VS Code projects", LH::VSCode},
                                    {"collections", "workspaces", "Groups of items", LH::Collection}};
         // the trailing space matters: "#web" is still being typed, "#web " has picked the filter
         uint32_t picked = 0, needleStart = 0, needleLength = 0;
@@ -2350,14 +2350,9 @@ QPixmap AppCore::originalPixmap(const Item &it, int size)
             pm = letterTile(QUrl(it.target).host(), it.name, size);
         break;
     }
-    case LH::VSCode: {
-        const QString exe = vsCodeExe();
-        if (!exe.isEmpty())
-            pm = m_iconProvider.icon(QFileInfo(exe)).pixmap(size);
-        if (pm.isNull())
-            pm = letterTile(it.name, it.name, size);
+    case LH::VSCode: // bundled, so a project never falls back to a letter tile
+        pm = QPixmap(QStringLiteral(":/lh/vscode.png")).scaled(size, size, Qt::KeepAspectRatio, Qt::SmoothTransformation);
         break;
-    }
     case LH::Collection:
         pm = docklyFolder(size);
         break;

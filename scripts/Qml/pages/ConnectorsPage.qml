@@ -259,7 +259,7 @@ Item {
                 ConnectorCard {
                     title: "Visual Studio Code"
                     blurb: "Pin your recent VS Code folders and workspaces. They open in VS Code itself."
-                    iconName: "software"
+                    iconName: "qrc:/lh/vscode.png"
                     lamp: "off"
                     stateText: "On demand"
 
