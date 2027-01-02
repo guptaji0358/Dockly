@@ -15,6 +15,7 @@ QString Item::categoryKey(LH::Category c)
     case LH::Collection: return QStringLiteral("collection");
     case LH::Browser: return QStringLiteral("browser");
     case LH::Folder: return QStringLiteral("folder");
+    case LH::VSCode: return QStringLiteral("vscode");
     default: return QStringLiteral("software");
     }
 }
@@ -27,6 +28,7 @@ LH::Category Item::categoryFromKey(const QString &key)
     if (key == QLatin1String("collection")) return LH::Collection;
     if (key == QLatin1String("browser")) return LH::Browser;
     if (key == QLatin1String("folder")) return LH::Folder;
+    if (key == QLatin1String("vscode")) return LH::VSCode;
     return LH::Software;
 }
 
@@ -40,6 +42,7 @@ QString Item::categoryLabel(LH::Category c)
     case LH::Collection: return QStringLiteral("Collection");
     case LH::Browser: return QStringLiteral("Browser");
     case LH::Folder: return QStringLiteral("Folder");
+    case LH::VSCode: return QStringLiteral("VS Code");
     default: return QString();
     }
 }
@@ -113,6 +116,8 @@ Item Item::fromJson(const QJsonObject &o)
     it.category = categoryFromKey(o["category"].toString());
     it.name = o["name"].toString();
     it.target = o["target"].toString();
+    if (it.category == LH::Web && it.target.startsWith(QLatin1String("vscode://file/")))
+        it.category = LH::VSCode; // backups written before VS Code had its own category
     it.favorite = o["favorite"].toBool();
     it.guard = o["guard"].toBool(true); // older backups have no key: on
     it.ownList = o["own"].toBool(false);

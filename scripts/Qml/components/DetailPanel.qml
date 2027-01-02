@@ -12,7 +12,7 @@ Glass {
     property var info: ({})
     property bool dirty: false
     readonly property bool collection: info.category === LH.Collection
-    readonly property bool web: info.category === LH.Web
+    readonly property bool web: info.category === LH.Web || info.category === LH.VSCode
     readonly property color accent: info.category === undefined ? th.accent : th.accentOf(info.category)
 
     readonly property bool shown: info.name !== undefined

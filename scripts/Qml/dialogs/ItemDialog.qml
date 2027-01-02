@@ -10,6 +10,7 @@ AppDialog {
     property string itemId: ""
     readonly property bool editing: itemId !== ""
     readonly property bool isFile: category !== LH.Web && category !== LH.Collection
+    readonly property bool pickFolderTarget: category === LH.Folder || category === LH.VSCode
     signal created(string newId)
 
     // Icon: the automatic one is always shown first; a custom image only replaces it when the user picks one.
@@ -90,7 +91,7 @@ AppDialog {
         visible: dlg.category !== LH.Collection
         Field {
             id: targetField
-            placeholderText: dlg.category === LH.Web ? "https://example.com" : (dlg.category === LH.Folder ? "Choose a folder..." : "Choose a file...")
+            placeholderText: dlg.category === LH.Web ? "https://example.com" : (dlg.pickFolderTarget ? "Choose a folder..." : "Choose a file...")
             onAccepted: save.clicked()
             onEditingFinished: dlg.previewTarget = text
         }
@@ -98,7 +99,7 @@ AppDialog {
             text: "Browse..."
             visible: dlg.isFile
             onClicked: {
-                const f = dlg.category === LH.Folder ? [core.pickFolder("Choose folder")].filter(p => p !== "")
+                const f = dlg.pickFolderTarget ? [core.pickFolder("Choose folder")].filter(p => p !== "")
                                    : core.pickFiles("Choose file", core.fileFilter(dlg.category), false)
                 if (f.length > 0) {
                     targetField.text = f[0]

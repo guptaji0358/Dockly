@@ -103,6 +103,8 @@ bool Database::open(const QString &dir)
             move.exec();
         }
     }
+    // VS Code projects saved as web shortcuts before they had their own tab move there (3 = Web, 7 = VSCode)
+    q.exec("UPDATE items SET category=7 WHERE category=3 AND target LIKE 'vscode://file/%'");
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_cat ON items(category, name COLLATE NOCASE)");
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_norm ON items(category, norm)");
     q.exec("CREATE INDEX IF NOT EXISTS idx_items_fav ON items(favorite)");
@@ -672,7 +674,8 @@ bool Database::isPlaceable(const QString &itemId) const
     if (!getItem(itemId, it))
         return false;
     // only the built-in lists that custom tabs take resources from: Software, Browsers and Web
-    if (it.category != LH::Software && it.category != LH::Browser && it.category != LH::Web)
+    if (it.category != LH::Software && it.category != LH::Browser && it.category != LH::Web
+        && it.category != LH::VSCode)
         return false;
     if (it.category == LH::Web) { // a site-grouped link is placeable only when its site allows it
         QSqlQuery q(lib());
@@ -733,7 +736,7 @@ QVariantList Database::placementCandidates() const
     if (!q.exec("SELECT i.id,i.name,i.category,i.browser_type,"
                 " (SELECT p.tab_id FROM deck_placements p WHERE p.item_id=i.id),"
                 " EXISTS(SELECT 1 FROM members m WHERE m.item_id=i.id), i.target"
-                " FROM items i WHERE i.category IN (0,3,5) ORDER BY i.name COLLATE NOCASE"))
+                " FROM items i WHERE i.category IN (0,3,5,7) ORDER BY i.name COLLATE NOCASE"))
         return out;
     while (q.next()) {
         // a legacy browser saved as software (category 0 with browser_type) returns to the Browsers list
@@ -743,7 +746,7 @@ QVariantList Database::placementCandidates() const
         const bool member = q.value(5).toInt() != 0 && cat == LH::Web;
         const SiteRule rule = member ? siteRuleOf(q.value(6).toString()) : SiteRule{};
         out.append(QVariantMap{{"id", q.value(0)}, {"name", q.value(1)},
-                               {"cat", browser ? int(LH::Browser) : cat == LH::Web ? int(LH::Web) : int(LH::Software)},
+                               {"cat", browser ? int(LH::Browser) : cat == LH::Web || cat == LH::VSCode ? cat : int(LH::Software)},
                                {"grouped", member && !rule.placeLinks},
                                {"tabId", q.value(4).toString()},
                                {"site", member ? rule.name : QString()},

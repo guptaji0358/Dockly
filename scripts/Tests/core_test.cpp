@@ -3146,6 +3146,21 @@ private slots:
         QCOMPARE(rep.shellEntries, 0);
         QCOMPARE(rep.rejected.size(), 0);
     }
+    // VS Code projects have their own category, whether they arrive as a link or a picked folder.
+    void vsCodeProjectsGetTheirOwnCategory()
+    {
+        QTemporaryDir dir;
+        const QString link = "vscode://file/" + QDir::fromNativeSeparators(dir.path());
+        const QString id = core->addItem(LH::Web, "proj", link); // what the Connectors import sends
+        QVERIFY(core->queryIds(LH::ModeCategory, LH::VSCode, {}, {}).contains(id));
+        QVERIFY(!core->queryIds(LH::ModeCategory, LH::Web, {}, {}).contains(id));
+        QCOMPARE(core->addItem(LH::VSCode, {}, dir.path()), id); // picking the same folder is the same card
+        QCOMPARE(core->findWeb(link), id);
+        QVERIFY(core->updateItem(id, "renamed", link));
+        QCOMPARE(core->itemInfo(id).value("target").toString(), link);
+        core->removeItem(id);
+        QCOMPARE(Item::categoryFromKey(Item::categoryKey(LH::VSCode)), LH::VSCode);
+    }
     // Folders have a category (and tab) of their own; files stay documents.
     void foldersGetTheirOwnCategory()
     {

@@ -60,6 +60,15 @@ namespace {
 constexpr int kBackupFormatVersion = 2;
 constexpr int kCacheCap = 400;
 
+// What a VS Code card stores: the project's link. A picked folder or workspace file is turned into it.
+QString vsCodeLink(const QString &target)
+{
+    const QString t = target.trimmed();
+    if (t.isEmpty() || t.contains(QLatin1String("://")))
+        return t;
+    return QDir::isAbsolutePath(t) ? QStringLiteral("vscode://file/") + QDir::fromNativeSeparators(t) : QString();
+}
+
 QString newId() { return QUuid::createUuid().toString(QUuid::WithoutBraces); }
 
 QString normalizeUrl(const QString &raw) // native/src/add_item.rs
@@ -192,6 +201,10 @@ QString autoName(LH::Category c, const QString &target)
             return dn_web_name(Rust::units(host), Rust::length(host), Rust::units(target), Rust::length(target), out,
                                capacity, count);
         });
+    }
+    if (c == LH::VSCode) {
+        const QString leaf = QUrl(target).path().section(QLatin1Char('/'), -1, -1, QString::SectionSkipEmpty);
+        return leaf.isEmpty() ? target : leaf;
     }
     const QFileInfo fi(target);
     const bool network = onNetwork(target);
@@ -661,6 +674,7 @@ LH::Status AppCore::computeStatus(const Item &it)
 {
     switch (it.category) {
     case LH::Web:
+    case LH::VSCode:
         return isValidWebUrl(it.target) ? LH::Normal : LH::Warning;
     case LH::Collection:
         return LH::Normal;
@@ -676,7 +690,7 @@ bool AppCore::isNetworkTarget(const QString &target) { return onNetwork(target);
 // For the interface thread: a network target keeps what the last background check found.
 LH::Status AppCore::quickStatus(const Item &it)
 {
-    if (it.category != LH::Web && it.category != LH::Collection && onNetwork(it.target))
+    if (it.category != LH::Web && it.category != LH::VSCode && it.category != LH::Collection && onNetwork(it.target))
         return it.status;
     return computeStatus(it);
 }
@@ -757,7 +771,11 @@ QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QStr
                                  const QString &installDir)
 {
     auto cat = LH::Category(category);
-    QString target = cat == LH::Web ? normalizeUrl(targetIn) : QDir::toNativeSeparators(targetIn.trimmed());
+    QString target = cat == LH::Web ? normalizeUrl(targetIn)
+                     : cat == LH::VSCode ? vsCodeLink(targetIn)
+                                         : QDir::toNativeSeparators(targetIn.trimmed());
+    if (cat == LH::Web && target.startsWith(QLatin1String("vscode://file/")))
+        cat = LH::VSCode; // VS Code projects have a tab of their own
     if (cat == LH::Document && !onNetwork(target)) {
         const QFileInfo fi(target);
         if (fi.isDir() && !fi.isShortcut())
@@ -803,7 +821,7 @@ QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QStr
     if (!m_db.insertItem(it))
         return {};
     changed();
-    if (cat != LH::Web && cat != LH::Collection && onNetwork(it.target))
+    if (cat != LH::Web && cat != LH::VSCode && cat != LH::Collection && onNetwork(it.target))
         checkItems(); // verified on a worker thread
     if (cat == LH::Web && m_autoFile)
         m_sites->autoFile(it.id); // files it into its site's group when a site matches
@@ -812,7 +830,9 @@ QString AppCore::addItemWithArgs(int category, const QString &nameIn, const QStr
 
 QString AppCore::findWeb(const QString &url) const
 {
-    return m_db.findByNorm(LH::Web, Item::normalizedTarget(normalizeUrl(url)));
+    const QString link = normalizeUrl(url);
+    const auto cat = link.startsWith(QLatin1String("vscode://file/")) ? LH::VSCode : LH::Web;
+    return m_db.findByNorm(cat, Item::normalizedTarget(link));
 }
 
 QStringList AppCore::addFiles(int category, const QStringList &paths)
@@ -858,7 +878,9 @@ bool AppCore::updateItem(const QString &id, const QString &name, const QString &
     Item it = item(id);
     if (it.id.isEmpty())
         return false;
-    QString t = it.category == LH::Web ? normalizeUrl(target) : QDir::toNativeSeparators(target.trimmed());
+    QString t = it.category == LH::Web ? normalizeUrl(target)
+                : it.category == LH::VSCode ? vsCodeLink(target)
+                                            : QDir::toNativeSeparators(target.trimmed());
     if (it.category == LH::Collection)
         t.clear();
     else if (t.isEmpty())
@@ -870,7 +892,7 @@ bool AppCore::updateItem(const QString &id, const QString &name, const QString &
     it.status = quickStatus(it);
     if (!m_db.updateItem(it))
         return false;
-    if (it.category != LH::Web && it.category != LH::Collection && onNetwork(it.target))
+    if (it.category != LH::Web && it.category != LH::VSCode && it.category != LH::Collection && onNetwork(it.target))
         checkItems();
     evictIcon(id, true); // only this item's icons: the target may have changed
     ++m_iconVersion;
@@ -882,7 +904,8 @@ bool AppCore::updateItem(const QString &id, const QString &name, const QString &
 bool AppCore::autoRelocate(const QString &id)
 {
     const Item it = item(id);
-    if (it.id.isEmpty() || it.category == LH::Web || it.category == LH::Collection || it.target.isEmpty())
+    if (it.id.isEmpty() || it.category == LH::Web || it.category == LH::VSCode || it.category == LH::Collection
+        || it.target.isEmpty())
         return false;
     if (m_relocating.contains(id))
         return true; // already searching: the one outcome serves both callers
@@ -1118,6 +1141,8 @@ QString AppCore::subtitleFor(const Item &it) const
     }
     case LH::Collection:
         return QStringLiteral("%1 item(s)").arg(it.memberCount);
+    case LH::VSCode:
+        return QStringLiteral("VS Code");
     case LH::Software:
         return QStringLiteral("Application");
     case LH::Folder:
@@ -1134,10 +1159,45 @@ QString AppCore::subtitleFor(const Item &it) const
 // ---------------------------------------------------------------------------
 
 namespace {
+// VS Code's program, taken from its registered link handler; empty when it is not installed.
+QString vsCodeExe()
+{
+#ifdef Q_OS_WIN
+    const QSettings handler(QStringLiteral("HKEY_CLASSES_ROOT\\vscode\\shell\\open\\command"), QSettings::NativeFormat);
+    const QString exe = QProcess::splitCommand(handler.value(QStringLiteral(".")).toString()).value(0);
+    if (QFileInfo(exe).isFile())
+        return exe;
+#endif
+    return {};
+}
+
+// A pinned VS Code project (vscode://file/<path>) is handed to VS Code itself as a path: going through the
+// link would make VS Code ask for confirmation every time.
+bool openVsCodeProject(const QUrl &url)
+{
+#ifdef Q_OS_WIN
+    const QString exe = vsCodeExe();
+    QString path = url.path();
+    if (path.size() > 2 && path.at(0) == QLatin1Char('/') && path.at(2) == QLatin1Char(':'))
+        path.remove(0, 1); // "/c:/..." -> "c:/..."
+    // a project that is gone would make VS Code open an empty file under its name
+    if (!exe.isEmpty())
+        return QFileInfo(path).isAbsolute() && QFileInfo::exists(path)
+               && QProcess::startDetached(exe, {QDir::toNativeSeparators(path)});
+#endif
+    return QDesktopServices::openUrl(url);
+}
+
 // Opens a URL in the chosen browser (a browser card's target: an exe path or an Apps-folder entry),
 // falling back to the system default. `fellBack` says the chosen browser could not be used.
 bool openWeb(const QString &url, const QString &browser, bool *fellBack)
 {
+    // only web pages belong in a browser; other links go to the program that handles them
+    const QUrl link(url);
+    if (link.scheme() == QLatin1String("vscode") && link.host() == QLatin1String("file"))
+        return openVsCodeProject(link);
+    if (link.scheme() != QLatin1String("http") && link.scheme() != QLatin1String("https"))
+        return QDesktopServices::openUrl(link);
     const QString exe = isPackagedTarget(browser) ? packagedAppExe(browser) : browser;
     if (!exe.isEmpty() && QFileInfo::exists(exe) && QProcess::startDetached(exe, {url}))
         return true;
@@ -1209,6 +1269,7 @@ int AppCore::openItem(const QString &id, bool focusIfRunning)
     const OwnDllDirectoryHidden hidden;
     bool ok = false;
     switch (it.category) {
+    case LH::VSCode:
     case LH::Web: {
         bool fellBack = false;
         ok = openWeb(it.target, m_settings->text("defaultBrowser"), &fellBack);
@@ -1257,7 +1318,8 @@ int AppCore::openFoldersAsTabs(QStringList *queue)
     std::vector<std::wstring> folders;
     for (const QString &id : std::as_const(*queue)) {
         const Item it = item(id);
-        if (it.category == LH::Web || it.category == LH::Software || it.category == LH::Browser)
+        if (it.category == LH::Web || it.category == LH::VSCode || it.category == LH::Software
+            || it.category == LH::Browser)
             continue;
         const QFileInfo fi(it.target);
         if (!fi.isDir() || fi.isShortcut())
@@ -1398,8 +1460,8 @@ void AppCore::copyPath(const QString &id)
     const Item it = item(id);
     if (it.id.isEmpty() || it.category == LH::Collection)
         return;
-    QGuiApplication::clipboard()->setText(it.category == LH::Web ? it.target : QDir::toNativeSeparators(it.target));
-    emit message(it.category == LH::Web ? QStringLiteral("Link copied.") : QStringLiteral("Path copied."));
+    QGuiApplication::clipboard()->setText(it.category == LH::Web || it.category == LH::VSCode ? it.target : QDir::toNativeSeparators(it.target));
+    emit message(it.category == LH::Web || it.category == LH::VSCode ? QStringLiteral("Link copied.") : QStringLiteral("Path copied."));
 }
 
 QVariantList AppCore::quickSearch(const QString &query, int limit) const
@@ -1421,6 +1483,7 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
                                    {"folders", "folder", "Folders", LH::Folder},
                                    {"entertainment", "media", "Music, video, games", LH::Entertainment},
                                    {"web", "links", "Websites and shortcuts", LH::Web},
+                                   {"vscode", "code", "VS Code projects", LH::VSCode},
                                    {"collections", "workspaces", "Groups of items", LH::Collection}};
         // the trailing space matters: "#web" is still being typed, "#web " has picked the filter
         uint32_t picked = 0, needleStart = 0, needleLength = 0;
@@ -1542,7 +1605,7 @@ QVariantList AppCore::quickSearch(const QString &query, int limit) const
 void AppCore::showInFolder(const QString &id)
 {
     const Item it = item(id);
-    if (it.id.isEmpty() || it.category == LH::Web || it.category == LH::Collection)
+    if (it.id.isEmpty() || it.category == LH::Web || it.category == LH::VSCode || it.category == LH::Collection)
         return;
 #ifdef Q_OS_WIN
     const OwnDllDirectoryHidden hidden;
@@ -2252,7 +2315,7 @@ QPixmap AppCore::pixmapOriginal(const QString &id, int size)
         return c;
     const QPixmap pm = originalPixmap(it, size);
     // the stand-in for a file that is gone must not outlive it: it may come back under the same path
-    const bool standIn = it.category != LH::Web && it.category != LH::Collection && !isPackagedTarget(it.target)
+    const bool standIn = it.category != LH::Web && it.category != LH::VSCode && it.category != LH::Collection && !isPackagedTarget(it.target)
                          && !onNetwork(it.target) && !QFileInfo::exists(it.target);
     if (!standIn)
         storePixmap(key, pm);
@@ -2264,7 +2327,9 @@ QPixmap AppCore::pixmapForNew(int category, const QString &target, const QString
     Item it;
     it.category = LH::Category(category);
     it.name = name;
-    it.target = it.category == LH::Web ? normalizeUrl(target) : QDir::toNativeSeparators(target.trimmed());
+    it.target = it.category == LH::Web ? normalizeUrl(target)
+                : it.category == LH::VSCode ? vsCodeLink(target)
+                                            : QDir::toNativeSeparators(target.trimmed());
     if (size <= 0 || (it.target.isEmpty() && it.category != LH::Collection))
         return {};
     return originalPixmap(it, size);
@@ -2283,6 +2348,14 @@ QPixmap AppCore::originalPixmap(const Item &it, int size)
         requestFaviconFor(it);
         if (pm.isNull())
             pm = letterTile(QUrl(it.target).host(), it.name, size);
+        break;
+    }
+    case LH::VSCode: {
+        const QString exe = vsCodeExe();
+        if (!exe.isEmpty())
+            pm = m_iconProvider.icon(QFileInfo(exe)).pixmap(size);
+        if (pm.isNull())
+            pm = letterTile(it.name, it.name, size);
         break;
     }
     case LH::Collection:

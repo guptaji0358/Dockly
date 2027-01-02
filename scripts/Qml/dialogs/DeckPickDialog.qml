@@ -303,7 +303,7 @@ AppDialog {
                                 Icon {   // default while the icon loads or when none exists
                                     anchors.centerIn: parent
                                     visible: rowIcon.status !== Image.Ready
-                                    name: modelData.cat === LH.Web ? "web" : modelData.cat === LH.Browser ? "browser" : "software"
+                                    name: modelData.cat === LH.VSCode ? "code" : modelData.cat === LH.Web ? "web" : modelData.cat === LH.Browser ? "browser" : "software"
                                     size: 22
                                     color: dlg.th.subtext
                                 }
@@ -327,7 +327,7 @@ AppDialog {
                                 color: dlg.th.subtext
                                 font.pixelSize: 11
                                 verticalAlignment: Text.AlignVCenter
-                                text: modelData.cat === LH.Browser ? "Browsers" : modelData.cat === LH.Web ? "Web" : "Apps"
+                                text: modelData.cat === LH.Browser ? "Browsers" : modelData.cat === LH.Web ? "Web" : modelData.cat === LH.VSCode ? "VS Code" : "Apps"
                             }
                             Item {
                                 Layout.preferredWidth: 124

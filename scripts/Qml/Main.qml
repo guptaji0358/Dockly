@@ -57,6 +57,7 @@ ApplicationWindow {
         {icon: "qrc:/lh/folder-small.png", name: "Folders", full: "Folders Hub"},
         {icon: "entertainment", name: "Entertainment", full: "Entertainment Hub"},
         {icon: "web", name: "Web", full: "Web Shortcuts"},
+        {icon: "code", name: "VS Code", full: "VS Code Projects"},
         {icon: "collections", name: "Collections", full: "Collections"},
         {icon: "collections", name: "Deck Tabs", full: "Deck Tabs"},
         {icon: "sites", name: "Sites", full: "Sites"},
@@ -72,6 +73,7 @@ ApplicationWindow {
         {key: "folders", alias: "folder", cat: LH.Folder, hint: "Folders"},
         {key: "entertainment", alias: "media", cat: LH.Entertainment, hint: "Music, video, games"},
         {key: "web", alias: "links", cat: LH.Web, hint: "Websites and shortcuts"},
+        {key: "vscode", alias: "code", cat: LH.VSCode, hint: "VS Code projects"},
         {key: "collections", alias: "workspaces", cat: LH.Collection, hint: "Groups of cards"}
     ]
 
@@ -86,7 +88,7 @@ ApplicationWindow {
                 .map(t => ({key: t.tag, alias: "", cat: -1, tag: true, hint: "Tag  ·  " + t.count + " item(s)"})))
 
     // Ctrl+1..9 -> tab index. Ctrl+1..8 keep their old pages; Ctrl+9 is the Browsers tab.
-    readonly property var shortcutTabs: [0, 1, 3, 5, 6, 7, 9, 10, 2]
+    readonly property var shortcutTabs: [0, 1, 3, 5, 6, 8, 10, 11, 2]
 
     // ---- actions shared by every page ---------------------------------
 
@@ -95,7 +97,7 @@ ApplicationWindow {
             return
         // Item exists? -> No: warn and offer the recovery actions.
         const i = core.itemInfo(id)
-        const isWeb = i.category === LH.Web
+        const isWeb = i.category === LH.Web || i.category === LH.VSCode
         const labels = isWeb ? ["Edit URL", "Delete", "Cancel"] : ["Locate Again", "Edit Path", "Delete", "Cancel"]
         const text = isWeb ? "The URL looks invalid:\n" + i.target : "Nothing was found at:\n" + i.target
         choice.ask(isWeb ? "Invalid link" : "Item missing", "\"" + i.name + "\" can't be opened.\n\n" + text, labels, k => {
@@ -202,6 +204,11 @@ ApplicationWindow {
     }
     function addSoftware() { softwareDialog.openPicker(LH.Software) }
     function addBrowsers() { softwareDialog.openPicker(LH.Browser) }
+    function addProject() {
+        const dir = core.pickFolder("Add VS Code Project")
+        if (dir !== "")
+            itemDialog.openAddTarget(LH.VSCode, dir, "")
+    }
     function addUrl() { itemDialog.openAdd(LH.Web) }
     function addCollection() { itemDialog.openAdd(LH.Collection) }
     function pickExisting(collectionId) { pickDialog.openFor(collectionId) }
@@ -255,7 +262,7 @@ ApplicationWindow {
             tab = startPage
         } else {
             const d = core.settings.values.defaultTab
-            tab = d === "software" ? 1 : (d === "custom" ? 6 : 0)
+            tab = d === "software" ? 1 : (d === "custom" ? 8 : 0)
         }
     }
 
@@ -647,11 +654,12 @@ ApplicationWindow {
         Loader { active: win.keep(4); sourceComponent: CategoryPage { host: win; category: LH.Folder } }
         Loader { active: win.keep(5); sourceComponent: CategoryPage { host: win; category: LH.Entertainment } }
         Loader { active: win.keep(6); sourceComponent: CategoryPage { host: win; category: LH.Web } }
-        Loader { active: win.keep(7); sourceComponent: CollectionsPage { host: win } }
-        Loader { active: win.keep(8); sourceComponent: DeckTabsPage { host: win } }
-        Loader { active: win.keep(9); sourceComponent: SitesPage { host: win } }
-        Loader { active: win.keep(10); sourceComponent: ConnectorsPage { host: win } }
-        Loader { active: win.keep(11); sourceComponent: SettingsPage { host: win } }
+        Loader { active: win.keep(7); sourceComponent: CategoryPage { host: win; category: LH.VSCode } }
+        Loader { active: win.keep(8); sourceComponent: CollectionsPage { host: win } }
+        Loader { active: win.keep(9); sourceComponent: DeckTabsPage { host: win } }
+        Loader { active: win.keep(10); sourceComponent: SitesPage { host: win } }
+        Loader { active: win.keep(11); sourceComponent: ConnectorsPage { host: win } }
+        Loader { active: win.keep(12); sourceComponent: SettingsPage { host: win } }
     }
 
     // ---- floating detail panel ---------------------------------------------------------
@@ -800,7 +808,7 @@ ApplicationWindow {
                 items.push(drop.text.trim())
             }
             // the tab you're on hints where files of an unknown type go
-            const hints = [-1, LH.Software, -1, LH.Document, -1, LH.Entertainment, LH.Web, -1, -1, -1, -1, -1]
+            const hints = [-1, LH.Software, -1, LH.Document, -1, LH.Entertainment, LH.Web, -1, -1, -1, -1, -1, -1]
             core.addDropped(items, hints[win.tab])
         }
     }
@@ -977,7 +985,7 @@ ApplicationWindow {
         }
         Entry {
             readonly property bool applies: win.ctx.category !== LH.Collection
-            text: win.ctx.category === LH.Web ? "Copy Link" : "Copy Path"
+            text: win.ctx.category === LH.Web || win.ctx.category === LH.VSCode ? "Copy Link" : "Copy Path"
             key: "C"
             visible: applies
             height: applies ? implicitHeight : 0
@@ -995,7 +1003,7 @@ ApplicationWindow {
             onTriggered: win.edit(win.ctx.id)
         }
         Entry {
-            readonly property bool applies: win.ctx.status !== 0 && win.ctx.category !== LH.Web
+            readonly property bool applies: win.ctx.status !== 0 && win.ctx.category !== LH.Web && win.ctx.category !== LH.VSCode
                                             && win.ctx.category !== LH.Collection
             text: "Locate Again..."
             key: "L"
@@ -1006,7 +1014,8 @@ ApplicationWindow {
             }
         }
         Entry {
-            readonly property bool applies: win.ctx.category !== LH.Web && win.ctx.category !== LH.Collection
+            readonly property bool applies: win.ctx.category !== LH.Web && win.ctx.category !== LH.VSCode
+                                            && win.ctx.category !== LH.Collection
             text: "Show in Folder"
             key: "S"
             visible: applies
