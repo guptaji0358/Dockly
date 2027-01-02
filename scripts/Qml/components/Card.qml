@@ -67,7 +67,8 @@ Item {
         y: bg.y + 4 + root.t
         width: bg.width
         height: bg.height
-        color: root.th.border
+        color: "#000000"   // not the ink colour: on dark that is a glaring white edge
+        opacity: 0.45
     }
     // soft shadow that grows with the lift
     Rectangle {
