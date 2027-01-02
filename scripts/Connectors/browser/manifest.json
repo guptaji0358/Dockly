@@ -5,7 +5,8 @@
   "description": "Add the current page, any link or all open tabs to Dockly as web shortcuts.",
   "permissions": ["activeTab", "contextMenus", "storage", "tabs"],
   "host_permissions": ["http://127.0.0.1/*"],
-  "background": { "service_worker": "background.js" },
+  "background": { "service_worker": "background.js", "scripts": ["dockly.js", "background.js"] },
+  "browser_specific_settings": { "gecko": { "id": "connector@dockly", "strict_min_version": "121.0" } },
   "commands": {
     "add-page": { "suggested_key": { "default": "Alt+Shift+D" }, "description": "Add this page to Dockly" },
     "add-tabs": { "suggested_key": { "default": "Alt+Shift+T" }, "description": "Add all tabs in this window to Dockly" }

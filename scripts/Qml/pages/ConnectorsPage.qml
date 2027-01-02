@@ -183,6 +183,7 @@ Item {
                         Small {
                             text: "1.  Open chrome://extensions (or edge://extensions) and switch on Developer mode.<br>"
                                 + "2.  Choose Load unpacked and select the extension folder (button below).<br>"
+                                + "Firefox: open about:debugging#/runtime/this-firefox, choose Load Temporary Add-on and select manifest.json in that folder (again after each Firefox restart).<br>"
                                 + "3.  Click the Dockly icon in the browser, paste the pairing code once, and you're connected.<br>"
                                 + "Then use the toolbar button, or right-click any page or link &gt; Add to Dockly."
                             textFormat: Text.StyledText

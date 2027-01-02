@@ -1,4 +1,5 @@
-importScripts("dockly.js");
+// Chrome runs this as a service worker; Firefox has none and loads both files from the manifest.
+if (typeof importScripts === "function") importScripts("dockly.js");
 
 // ok: true = added, false = failed, "same" = already in Dockly (nothing new stored)
 function flash(ok) {
